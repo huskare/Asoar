@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Asoar 图标基线核对 · Tabler v3.49.0</title>
+<style>
+  body { margin: 24px; font: 13px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif; color: #1c2430; background: #f4f6fa; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 20px; color: #5b6675; }
+  .grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; }
+  .cell { background: #fff; border: 1px solid #e2e8f2; border-radius: 10px; padding: 12px 8px 10px; text-align: center; }
+  .cell .row { display: flex; align-items: center; justify-content: center; gap: 10px; height: 40px; }
+  .cell img { display: block; }
+  .cell .nm { margin-top: 8px; font-size: 11px; color: #5b6675; font-family: Consolas, monospace; }
+</style>
+</head>
+<body>
+<h1>Asoar 图标基线 · Tabler Icons v3.49.0（outline）</h1>
+<p class="sub">56 枚 · 24 网格 · stroke 1.8（图内为 SVG 原始 2，仅看几何） · 每格依次 16 / 24 / 32 px</p>
+<div class="grid" id="g"></div>
+<script>
+const names = ["search","bell","plus","minus","arrow-left","arrow-right","undo","redo","play","export","download","close","chevron-down","chevron-right","cursor","frame","square","circle","line","text","hand","eye","eye-off","lock","unlock","layers","copy","trash","check","warning","link","image","group","align-left","align-center","align-right","align-top","align-middle","align-bottom","distribute-h","distribute-v","arrow-up","arrow-down","external","folder","code","grid","star","clock","user","settings","device","desktop","browser","zoom-in","zoom-out"];
+const src = {
+  "close":"x","undo":"arrow-back-up","redo":"arrow-forward-up","play":"player-play","export":"file-export",
+  "cursor":"pointer","text":"typography","hand":"hand-stop","unlock":"lock-open","layers":"stack-2",
+  "warning":"alert-triangle","image":"photo","group":"layout-grid","grid":"layout-grid",
+  "align-left":"layout-align-left","align-center":"layout-align-center","align-right":"layout-align-right",
+  "align-top":"layout-align-top","align-middle":"layout-align-middle","align-bottom":"layout-align-bottom",
+  "distribute-h":"layout-distribute-horizontal","distribute-v":"layout-distribute-vertical",
+  "external":"external-link","code":"file-code","clock":"history","device":"device-mobile",
+  "desktop":"device-desktop"
+};
+const g = document.getElementById('g');
+for (const n of names) {
+  const file = (src[n] || n) + '.svg';
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  cell.innerHTML = `<div class="row">
+      <img src="outline/${file}" width="16" height="16">
+      <img src="outline/${file}" width="24" height="24">
+      <img src="outline/${file}" width="32" height="32">
+    </div><div class="nm">${n}</div>`;
+  g.appendChild(cell);
+}
+</script>
+</body>
+</html>

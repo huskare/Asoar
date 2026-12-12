@@ -1,0 +1,33 @@
+# 依赖与构建产物
+node_modules/
+dist/
+dist-electron/
+release/
+*.tsbuildinfo
+
+# 本地验证与审计产物（可随时重建）
+.verify/
+_local/
+coverage/
+
+# 日志与临时文件
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.tmp
+*.bak
+*.swp
+
+# 编辑器与系统
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 本地环境变量（如需示例，提交 .env.example）
+.env
+.env.*
+!.env.example

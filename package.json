@@ -1,0 +1,117 @@
+{
+  "name": "asoar",
+  "productName": "Asoar",
+  "version": "0.2.1",
+  "private": true,
+  "license": "MIT",
+  "description": "Asoar · 离线优先的原型设计工作台（Electron + React + TypeScript + CanvasKit）",
+  "author": {
+    "name": "Asoar"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "dev:web": "vite",
+    "dev:electron": "wait-on tcp:5178 && cross-env VITE_DEV_SERVER_URL=http://localhost:5178 node scripts/start-electron.mjs",
+    "dev": "concurrently -k -n vite,electron -c cyan,green \"npm:dev:web\" \"npm:dev:electron\"",
+    "typecheck": "tsc --noEmit",
+    "build:renderer": "vite build",
+    "build:electron": "node scripts/build-electron.mjs",
+    "build": "npm run typecheck && npm run build:renderer && npm run build:electron && npm run build:cli",
+    "build:cli": "node scripts/build-cli.mjs",
+    "asoard": "node dist-electron/asoard.cjs",
+    "gen:icons": "node tools/gen-icons.mjs",
+    "start": "npm run build && node scripts/start-electron.mjs",
+    "icon": "node scripts/make-icon.mjs",
+    "dist": "npm run build && electron-builder --win nsis",
+    "dist:dir": "npm run build && electron-builder --win dir",
+    "verify:export": "node scripts/verify-export.mjs",
+    "verify:proto": "node scripts/verify-proto.mjs",
+    "verify:r9": "node scripts/verify-r9.mjs",
+    "verify:r11": "node scripts/start-electron.mjs --app scripts/verify-r11.cjs --no-sandbox",
+    "verify:r9:ui": "node scripts/start-electron.mjs --app scripts/verify-r9-ui.cjs --no-sandbox",
+    "verify:proto:ui": "node scripts/start-electron.mjs --app scripts/verify-proto-ui.cjs --no-sandbox",
+    "verify:offline": "node scripts/start-electron.mjs --app scripts/verify-offline.cjs",
+    "verify:editor": "node scripts/start-electron.mjs --app scripts/verify-editor.cjs",
+    "verify:features": "node scripts/start-electron.mjs --app scripts/verify-features.cjs",
+    "verify:style": "node scripts/start-electron.mjs --app scripts/verify-style-entry.cjs",
+    "verify:ux": "node scripts/start-electron.mjs --app scripts/verify-ux.cjs",
+    "verify:shortcuts": "node scripts/start-electron.mjs --app scripts/verify-shortcuts.cjs --no-sandbox",
+    "verify:ui2": "node scripts/start-electron.mjs --app scripts/verify-ui2.cjs --no-sandbox",
+    "verify:ui3": "node scripts/start-electron.mjs --app scripts/verify-ui3.cjs --no-sandbox",
+    "verify:table": "node scripts/start-electron.mjs --app scripts/verify-table.cjs",
+    "verify:form": "node scripts/verify-form.mjs",
+    "verify:form:ui": "node scripts/start-electron.mjs --app scripts/verify-form-ui.cjs --no-sandbox",
+    "verify:installed": "node scripts/verify-installed.mjs",
+    "verify:r12:cli": "node scripts/verify-r12-cli.cjs",
+    "verify:r12:mcp": "node scripts/verify-r12-mcp.cjs",
+    "dist:portable": "npm run build && electron-builder --win --config build/portable.json"
+  },
+  "build": {
+    "appId": "com.asoar.prototype",
+    "productName": "Asoar",
+    "copyright": "Copyright © 2026 Asoar",
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json",
+      "NOTICE",
+      "!node_modules/**/*"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Asoar-Setup-${version}-${arch}.${ext}",
+      "legalTrademarks": "Asoar"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Asoar",
+      "uninstallDisplayName": "Asoar"
+    }
+  },
+  "dependencies": {
+    "canvaskit-wasm": "0.42.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "electron": "^40.9.3",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.11",
+    "wait-on": "^8.0.2"
+  }
+}
+
+
+
+
+
