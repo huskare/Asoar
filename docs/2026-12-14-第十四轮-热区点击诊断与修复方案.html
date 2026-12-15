@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar 第十四轮 · 预览「点了没反应」诊断与修复方案</title>
+<style>
+  :root{--ink:#141a26;--mute:#6b7688;--line:#e3e8f0;--brand:#3E6BE0;--soft:#f4f6fa;--ok:#12a05c;--bad:#e5484d;--warn:#b7791f}
+  *{box-sizing:border-box}
+  body{margin:0;background:#f7f9fc;color:var(--ink);font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif}
+  .page{max-width:1060px;margin:0 auto;padding:36px 26px 76px}
+  header.hero{background:linear-gradient(135deg,#141a26,#243657 60%,#2f4f8f);color:#fff;border-radius:20px;padding:32px 32px 26px;position:relative;overflow:hidden}
+  header.hero:after{content:"";position:absolute;right:-70px;top:-70px;width:250px;height:250px;border-radius:50%;background:rgba(255,255,255,.06)}
+  .eyebrow{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#9fb3d9}
+  h1{margin:8px 0 10px;font-size:27px;line-height:1.35}
+  .sub{color:#cbd7ee;max-width:780px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .chip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);padding:4px 10px;border-radius:999px;font-size:12px}
+  h2{font-size:18px;margin:36px 0 10px;display:flex;align-items:center;gap:8px}
+  h2 .n{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;font-size:13px;align-items:center;justify-content:center;font-weight:600}
+  h3{font-size:14px;margin:18px 0 6px}
+  p{margin:8px 0}
+  .muted{color:var(--mute)}
+  .small{font-size:12px}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:10px}
+  th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:var(--soft);font-size:12px;color:var(--mute);font-weight:600}
+  tr:last-child td{border-bottom:none}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .tag{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .tag.ok{background:#e7f7ee;color:var(--ok)}
+  .tag.bad{background:#fdecec;color:var(--bad)}
+  .tag.warn{background:#fdf3e2;color:var(--warn)}
+  .tag.info{background:#eaf0fd;color:var(--brand)}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:12px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+  .diagram{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+  .stage{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
+  .stage h3{margin-top:0}
+  .cardmock{position:relative;height:112px;border-radius:12px;background:#EEF2FB;border:1px solid #dbe3f2;margin-top:8px}
+  .cardmock .layer{position:absolute;font-size:12px;border-radius:8px;padding:2px 6px}
+  .cardmock .l-rect{inset:0;border:2px dashed #3E6BE0;background:rgba(62,107,224,.06);display:flex;align-items:flex-end;justify-content:flex-start}
+  .cardmock .l-text{left:22px;top:30px;background:#fff;border:1px solid #cfd8ea;color:#141a26;box-shadow:0 1px 2px rgba(20,26,38,.06)}
+  .cardmock .l-hit{left:22px;top:30px;background:rgba(229,72,77,.14);border:2px dotted #e5484d;color:#e5484d;font-weight:600}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--mute)}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  code{background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  ul{margin:6px 0 6px 20px;padding:0}
+  li{margin:4px 0}
+  .opt{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:12px;position:relative}
+  .opt.rec{border-color:#b9caf9;box-shadow:0 6px 20px rgba(62,107,224,.10)}
+  .opt .badge{position:absolute;right:14px;top:-11px;background:var(--brand);color:#fff;font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px}
+  .opt h3{margin:0 0 4px;font-size:15px}
+  .kv{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .kv span{font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+  .foot{margin-top:34px;background:#fff;border:1px dashed #c8d3e6;border-radius:14px;padding:18px 20px}
+  .foot b{font-size:15px}
+  .ask{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+  .ask div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;background:var(--soft)}
+  .ask div b{display:block;font-size:13px;margin-bottom:2px}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="hero">
+  <div class="eyebrow">Asoar · 第十四轮 · 诊断（未改代码）</div>
+  <h1>预览里点卡片没反应，到底坏在哪</h1>
+  <div class="sub">用 4 份最小原型把「点击跳转」拆开验证：跨页跳转、文字层热区、画板热区、组热区都能跳；只有「底框挂交互、文案盖在上面」这一种写法会停在原地。结论是<strong>热区命中规则</strong>的问题，不是转场、不是 iframe、也不是文档数据坏了。</div>
+  <div class="chips">
+    <span class="chip">对照原型 · 4 组</span>
+    <span class="chip">复现率 · 3 跳 1 死</span>
+    <span class="chip">涉及文件 · src/export/exporter.ts</span>
+    <span class="chip">预览与导出 · 同一运行时</span>
+  </div>
+</header>
+
+<h2><span class="n">1</span>实验矩阵</h2>
+<p class="muted small">四份 HTML 都用同一份导航文档（首页 → 页面 2）导出，只改「热区挂在哪一层」；点击坐标取自目标元素中心，命中结果用 <code>elementFromPoint</code> 复核。</p>
+<table>
+  <thead>
+    <tr><th style="width:56px">案例</th><th>写法</th><th>点在哪</th><th>实际命中的元素</th><th style="width:96px">结果</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="mono">A</td>
+      <td>热区 = 文字层本身（跨页跳转）</td>
+      <td>文字中心</td>
+      <td class="mono small">nid=标题 · link=lA</td>
+      <td><span class="tag ok">跳转成功</span></td>
+    </tr>
+    <tr>
+      <td class="mono">B</td>
+      <td><strong>卡片底框挂交互，文案盖在上面</strong>（真实项目最常见）</td>
+      <td>文案中心</td>
+      <td class="mono small">nid=累计收益值 · <b>link=null</b></td>
+      <td><span class="tag bad">停在原地</span></td>
+    </tr>
+    <tr>
+      <td class="mono">C</td>
+      <td>连线挂在画板上，点画板空白</td>
+      <td>画板左上</td>
+      <td class="mono small">nid=画板 · link=lC</td>
+      <td><span class="tag ok">跳转成功</span></td>
+    </tr>
+    <tr>
+      <td class="mono">D</td>
+      <td>连线挂在组上，点组内文案</td>
+      <td>组内子层</td>
+      <td class="mono small">nid=tB · link=lD（下沉）</td>
+      <td><span class="tag ok">跳转成功</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2><span class="n">2</span>根因：热区只挂在「连线所在的那个节点」上</h2>
+<div class="diagram">
+  <div class="stage">
+    <h3>真实结构（B 案例）</h3>
+    <div class="cardmock">
+      <div class="layer l-rect"><span class="tag info" style="position:absolute;left:8px;bottom:8px">底框 rect · 挂了连线</span></div>
+      <div class="layer l-text">累计收益 +86,240.55</div>
+    </div>
+    <div class="legend"><span><i style="background:#EEF2FB;border:1px dashed #3E6BE0"></i>卡片底框（有 data-link-id）</span><span><i style="background:#fff;border:1px solid #cfd8ea"></i>文案层（无 link，兄弟关系）</span></div>
+    <p class="small muted">导出时 <code>renderNode()</code> 只给节点自身写 <code>data-link-id</code>；<code>hotspotNodeIds()</code> 仅对<strong>组 / 画板</strong>下沉到后代。文案是底框的兄弟，不是后代。</p>
+  </div>
+  <div class="stage">
+    <h3>点击发生了什么</h3>
+    <div class="cardmock">
+      <div class="layer l-rect"><span class="tag info" style="position:absolute;left:8px;bottom:8px">底框 rect</span></div>
+      <div class="layer l-hit">✳ 点击落点</div>
+    </div>
+    <div class="legend"><span><i style="background:#fdecec;border:1px dotted #e5484d"></i>命中文案 → 事件冒泡 → 祖先链里没有 link</span></div>
+    <p class="small muted">运行时的触发完全依赖浏览器原生冒泡：<code>el.addEventListener('click', … fire(link))</code>。落点元素和它的祖先都没挂连线时，<strong>没有任何兜底</strong>——于是既不跳转、也没有任何反馈，看起来就是「卡住了」。</p>
+  </div>
+</div>
+
+<h2><span class="n">3</span>会踩到这个坑的写法</h2>
+<div class="panel">
+  <ul>
+    <li><span class="tag bad">中招</span> 底框 + 文案 / 图标 / 徽标，且它们<strong>平级</strong>摆放（未编组）——最常见。</li>
+    <li><span class="tag bad">中招</span> 整块图片上压着标题与说明文字，连在图片上。</li>
+    <li><span class="tag bad">中招</span> 表格 / 列表行里，连线挂在行底框，行内文字是平级兄弟。</li>
+    <li><span class="tag ok">正常</span> 连线挂画板（点空白可以跳）、挂组 / 组件实例（下沉到子层）、直接挂在被点的那个图层上。</li>
+    <li><span class="tag warn">注意</span> 编辑器画布的选择语义是「取最上层那个节点」，和这里一致；所以用户从画布上并看不出「点了会不会跳」——只有预览里才发现。</li>
+  </ul>
+</div>
+
+<h2><span class="n">4</span>三个修法（等你选）</h2>
+
+<div class="opt rec">
+  <span class="badge">推荐</span>
+  <h3>A · 运行时「热区几何兜底」</h3>
+  <p>点击落入画板时，如果落点元素及其祖先链都没有 <code>data-link-id</code>，就用 <code>elementsFromPoint</code> 拿到该点的<strong>整条绘制栈</strong>，取最上层「挂了连线」的那一层补触发一次。原生路径优先，兜底只在未命中时跑。</p>
+  <div class="kv"><span>改动：exporter 运行时段 ≈ 30–40 行</span><span>迁移：零</span><span>预览=导出：不变</span><span>风险：低</span></div>
+  <ul class="small">
+    <li>顺手排除控件内部点击（<code>[data-ctl]</code>），输入框里点一下不会误跳。</li>
+    <li>只对 <code>click</code> 触发做兜底，dblclick / hover / drag 语义不变。</li>
+    <li>多层热区重叠时，命中「看得见的最上面那个热区」——和视觉直觉一致。</li>
+    <li>已知边界：圆角卡片会在四个角有一点误差（几何近似），可接受。</li>
+  </ul>
+</div>
+
+<div class="opt">
+  <h3>B · 导出时给热区补一层透明「命中层」</h3>
+  <p>为每个热区节点在其上方补一个绝对定位透明 div 携带 <code>data-link-id</code>。</p>
+  <div class="kv"><span>改动：中</span><span>风险：中高</span><span>副作用：会盖住上层控件 / 滚动容器要跟着滚 / 破坏导出结构门禁</span></div>
+  <ul class="small"><li>命中模型最直白，但「补层」会改变 <code>elementsFromPoint</code> 的既有结果，后续维护容易埋雷。</li></ul>
+</div>
+
+<div class="opt">
+  <h3>C · 编辑器侧「热区被遮挡」提示 + 一键编组</h3>
+  <p>在交互面板标出「此热区上方有 2 个平级图层」，并提供一键把它们编进卡片组。</p>
+  <div class="kv"><span>改动：中</span><span>根治：否</span><span>存量工程：无效</span></div>
+  <ul class="small"><li>体验上是好补充，但用户当下的工程还是点不动；建议作为 A 的后续增强。</li></ul>
+</div>
+
+<h2><span class="n">5</span>如果选 A，验收门禁</h2>
+<div class="panel">
+  <ul class="small">
+    <li>A/B/C/D 四案例全绿（B 必须从「停在原地」变成跳转成功，A/C/D 不回退）。</li>
+    <li>控件内点击不跳转；弹窗内的热区仍可点；双击 / 长按 / 拖拽触发不受影响。</li>
+    <li>多层热区重叠，取最上层；隐藏图层不参与兜底。</li>
+    <li>导出的 HTML 结构 / 体积不变（只改运行时段，不改 DOM）。</li>
+    <li>回归：现有 <code>verify:proto</code> / <code>verify:r9</code> / <code>verify:style</code> 全绿。</li>
+  </ul>
+</div>
+
+<div class="foot">
+  <b>需要你定一下方向</b>
+  <p class="small muted" style="margin-top:6px">按惯例，等你确认后我才动手改代码。回一句就行：</p>
+  <div class="ask">
+    <div><b>A（推荐）</b>运行时兜底，一次修好所有写法</div>
+    <div><b>A + C</b>先修命中，再加遮挡提示</div>
+    <div><b>只做 C</b>先不改运行时语义</div>
+  </div>
+  <p class="small muted" style="margin-top:12px">另外确认一下：你看到的「卡住」，是<strong>点了热区停在原页</strong>吧？如果其实是首帧一直停在「正在生成首帧…」的骨架，那是另一条线，我按那个方向查。</p>
+</div>
+
+</div>
+</body>
+</html>

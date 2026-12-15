@@ -4958,6 +4958,38 @@ body.is-electron .ed-top {
   color: var(--txt2);
   margin-top: 4px;
 }
+.ws-recent {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.ws-recent-label {
+  font-size: 10.5px;
+  color: var(--txt2);
+  margin-right: 2px;
+}
+.ws-recent-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 220px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--txt1);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ws-recent-item:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
 .ws1-grid {
   flex: 1;
   min-height: 0;
@@ -5441,3 +5473,89 @@ body.is-electron .ed-top {
 .pv-device.on .pv-frame{position:relative;inset:auto;flex:none;width:auto;height:auto}
 .pv-more-col{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#8B95A7}
 .pv-more-col .inp{width:150px;height:24px}
+
+/* ---------------- 第十四轮：交互命中 / 动作队列 / 列表数据集 ---------------- */
+.ix-warn {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fdeceb;
+  color: #d92d20;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: help;
+}
+.frame-pick { display: flex; flex-direction: column; gap: 4px; }
+.frame-pick-q { font-size: 11px; }
+.qstep {
+  margin-top: 6px;
+  border: 1px solid rgba(20, 26, 38, 0.08);
+  border-radius: 8px;
+  padding: 6px 7px;
+  background: rgba(20, 26, 38, 0.02);
+}
+.qstep-head { display: flex; align-items: center; gap: 5px; }
+.qstep-idx {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  background: rgba(62, 107, 224, 0.12);
+  color: #3e6be0;
+  font-size: 9.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+.qstep-btn {
+  border: none;
+  background: rgba(20, 26, 38, 0.06);
+  border-radius: 5px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  font-size: 11px;
+  color: var(--txt2);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.qstep-btn:hover { background: rgba(62, 107, 224, 0.16); color: #3e6be0; }
+.qstep-toggle {
+  margin-top: 5px;
+  border: none;
+  background: none;
+  padding: 0;
+  color: #3e6be0;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.qstep-body { margin-top: 4px; }
+.list-cfg { margin-top: 4px; }
+.warn-note { color: #b45309; }
+
+/* ---------------- 第十五轮：网页页面（编辑器与预览） ---------------- */
+
+/* 预览：页面模式不铺点阵，iframe 直接铺满，像打开一个网站。 */
+.pv-body.page {
+  background: #ffffff;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* 画布上的页面帧：不裁剪，用一条浅色细边表明“页面边界”。 */
+.as-frame-box[data-page='1'] {
+  box-shadow: none;
+  outline: 1px solid rgba(120, 140, 180, 0.35);
+  outline-offset: 0;
+}
+
+/* 页面模式的对齐按钮：两个图标按钮，选中的那个描成品牌色。 */
+.align-row[data-align-page='1'] button.on {
+  border-color: rgba(62, 107, 224, 0.55);
+  background: rgba(62, 107, 224, 0.1);
+  color: var(--brand);
+}

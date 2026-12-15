@@ -234,7 +234,7 @@ app.whenReady().then(async () => {
     tools: toolR === 'rect' && toolT === 'text' && toolV === 'select',
     mode: modeP === 'prototype' && modeBack === 'design',
     // 行数跟随 SHORTCUT_SPECS（V0.1.1 加入 原位粘贴 / Shift+0 / Shift+1 / Shift+2 / 对齐分布，共 50 行；第十一轮加「创建动态面板」= 51 行）
-    help: help.open && help.rows === 51 && help.title === '键盘快捷键' && helpClosed,
+    help: help.open && help.rows === 52 && help.title === '键盘快捷键' && helpClosed,
     exportAndPreview: exportOpened && previewOpened && previewClosed,
     noErrors: errs.length === 0,
   };

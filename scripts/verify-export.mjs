@@ -43,7 +43,8 @@ const result = globalThis.__result;
 const problems = [];
 if (result.frames.length !== 3) problems.push(`期望 3 帧，实际 ${result.frames.length}`);
 if (result.links < 3) problems.push(`期望至少 3 条连线，实际 ${result.links}`);
-if (!result.gate.every((g) => g.pass)) problems.push('一致性门禁存在未通过项');
+// 第十三轮 P0：warn 级（如游离样式）只提示、不阻断，与导出对话框同一口径。
+if (!result.gate.every((g) => g.pass || g.severity === 'warn')) problems.push('一致性门禁存在未通过项');
 if (result.bytes > 5 * 1024 * 1024) problems.push('产物超过 5MB');
 if (/https?:\/\//i.test(result.html)) problems.push('产物包含远程 URL');
 if (!/data-link-id=/.test(result.html)) problems.push('产物缺少热区绑定');

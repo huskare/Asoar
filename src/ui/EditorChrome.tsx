@@ -15,16 +15,21 @@ export function TopBar({
   onPreview,
   onExport,
   onShowHint,
+  onSave,
+  onSaveAs,
 }: {
   store: EditorStore;
   onBack: () => void;
   onPreview: () => void;
   onExport: () => void;
   onShowHint: () => void;
+  onSave: () => void;
+  onSaveAs: () => void;
 }): JSX.Element {
   useStoreVersion(store);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(store.doc.name);
+  const fileName = store.filePath ? store.filePath.split(/[\\/]/).pop() || store.doc.name : store.doc.name;
 
   useEffect(() => setDraft(store.doc.name), [store.doc.name]);
 
@@ -55,12 +60,16 @@ export function TopBar({
             }}
           />
         ) : (
-          <span className="nm" onClick={() => setEditing(true)} title="点击重命名">
+          <span className="nm" onClick={() => setEditing(true)} title="点击重命名文档">
             {store.doc.name}
           </span>
         )}
-        <span className={`save-state${store.dirty ? ' saving' : ''}`}>
-          {store.dirty ? '保存中…' : `已自动保存 ${clockTime(store.savedAt || Date.now())}`}
+        <span className={`save-state${store.fileDirty ? ' saving' : ''}`}>
+          {store.fileDirty
+            ? '未保存到文件'
+            : store.filePath
+              ? `${fileName} · 已保存 ${clockTime(store.savedAt || Date.now())}`
+              : '仅本地草稿'}
         </span>
       </div>
 
@@ -80,6 +89,12 @@ export function TopBar({
         <span className="divider" />
         <button type="button" className="tb-help" title="显示快捷键提示（?）" onClick={onShowHint}>
           ?
+        </button>
+        <button type="button" className="btn" onClick={onSave} title="保存工程（Ctrl+S）">
+          <Icon name="download" size={13} /> 保存
+        </button>
+        <button type="button" className="icon-btn" onClick={onSaveAs} title="另存为（Ctrl+Shift+S）">
+          <Icon name="folder" size={15} />
         </button>
         <button type="button" className="btn" onClick={onPreview}>
           <Icon name="play" size={13} /> 预览

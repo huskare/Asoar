@@ -171,3 +171,35 @@ export function topLevelSelection(doc: AsoarDoc, ids: NodeId[]): NodeId[] {
     return true;
   });
 }
+
+/* ---------------- 第十五轮：网页页面模式 ---------------- */
+
+/** 这帧是不是「网页页面」（宽高随内容无限延伸）。 */
+export const isPageFrame = (n: SceneNode | null | undefined): boolean => n?.page?.mode === 'page';
+
+/** 页面内容的外包框（相对帧原点）。没有任何可见子层时为 0×0。 */
+export function pageContentSize(
+  doc: AsoarDoc,
+  frame: SceneNode,
+): { w: number; h: number } {
+  let right = 0;
+  let bottom = 0;
+  for (const n of frameContent(doc, frame.id)) {
+    if (n.visible === false) continue;
+    right = Math.max(right, n.x - frame.x + n.w);
+    bottom = Math.max(bottom, n.y - frame.y + n.h);
+  }
+  return { w: Math.max(0, Math.round(right)), h: Math.max(0, Math.round(bottom)) };
+}
+
+/**
+ * 页面帧的目标尺寸：内容包围盒与「设计参考尺寸」取大。
+ *
+ * 为什么保留参考尺寸：页面是无限画布，但设计时总需要一个可见的起点
+ * （新建时 1440×900）。内容长出边界后画板跟着长，缩回去时不缩——
+ * 否则删掉一行字，整页会突然塌陷，画布上很难继续对齐。
+ */
+export function pageTargetSize(doc: AsoarDoc, frame: SceneNode): { w: number; h: number } {
+  const c = pageContentSize(doc, frame);
+  return { w: Math.max(frame.w, c.w), h: Math.max(frame.h, c.h) };
+}

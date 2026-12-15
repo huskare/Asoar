@@ -1,7 +1,7 @@
 {
   "name": "asoar",
   "productName": "Asoar",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "license": "MIT",
   "description": "Asoar · 离线优先的原型设计工作台（Electron + React + TypeScript + CanvasKit）",
@@ -25,7 +25,7 @@
     "gen:icons": "node tools/gen-icons.mjs",
     "start": "npm run build && node scripts/start-electron.mjs",
     "icon": "node scripts/make-icon.mjs",
-    "dist": "npm run build && electron-builder --win nsis",
+    "dist": "npm run dist:win",
     "dist:dir": "npm run build && electron-builder --win dir",
     "verify:export": "node scripts/verify-export.mjs",
     "verify:proto": "node scripts/verify-proto.mjs",
@@ -47,7 +47,19 @@
     "verify:installed": "node scripts/verify-installed.mjs",
     "verify:r12:cli": "node scripts/verify-r12-cli.cjs",
     "verify:r12:mcp": "node scripts/verify-r12-mcp.cjs",
-    "dist:portable": "npm run build && electron-builder --win --config build/portable.json"
+    "verify:as": "node scripts/start-electron.mjs --app scripts/verify-as.cjs --no-sandbox",
+    "verify:as:argv": "node scripts/start-electron.mjs --app scripts/verify-as-argv.cjs --no-sandbox .verify/as/工程测试.as",
+    "dist:portable": "npm run build && electron-builder --win --config build/portable.json",
+    "verify:preview:csp": "node scripts/verify-preview-csp.mjs",
+    "verify:r14": "node scripts/verify-r14.mjs",
+    "verify:r14:ui": "node scripts/start-electron.mjs --app scripts/verify-r14-ui.cjs --no-sandbox",
+    "verify:r14:run": "node scripts/start-electron.mjs --app scripts/verify-r14-run.cjs --no-sandbox",
+    "dist:win": "npm run build && node scripts/dist-win.mjs",
+    "dist:dir-only": "electron-builder --win nsis zip",
+    "dist:pkg": "node scripts/dist-win.mjs",
+    "verify:r15": "node scripts/verify-r15.mjs",
+    "verify:r15:ui": "node scripts/start-electron.mjs --app scripts/verify-r15-ui.cjs --no-sandbox",
+    "verify:r15:run": "node scripts/start-electron.mjs --app scripts/verify-r15-run.cjs --no-sandbox"
   },
   "build": {
     "appId": "com.asoar.prototype",
@@ -66,6 +78,15 @@
       "!node_modules/**/*"
     ],
     "asar": true,
+    "fileAssociations": [
+      {
+        "ext": "as",
+        "name": "Asoar 工程",
+        "description": "Asoar 原型工程文件",
+        "role": "Editor",
+        "icon": "build/icon.ico"
+      }
+    ],
     "win": {
       "target": [
         {
@@ -73,10 +94,16 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "Asoar-Setup-${version}-${arch}.${ext}",
+      "artifactName": "Asoar-${version}-win-${arch}.${ext}",
       "legalTrademarks": "Asoar"
     },
     "nsis": {
@@ -87,7 +114,9 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Asoar",
-      "uninstallDisplayName": "Asoar"
+      "uninstallDisplayName": "Asoar",
+      "artifactName": "Asoar-Setup-${version}-${arch}.${ext}",
+      "deleteAppDataOnUninstall": false
     }
   },
   "dependencies": {
@@ -110,8 +139,3 @@
     "wait-on": "^8.0.2"
   }
 }
-
-
-
-
-

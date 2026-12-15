@@ -27,7 +27,7 @@ import {
   TABLE_PAD_X,
   TABLE_ROW_H,
 } from './tableConstants';
-import { DEFAULT_TABLE_THEME, tableThemeById, type TableTheme } from './tableThemes';
+import { DEFAULT_TABLE_THEME, resolveTableTheme, tableThemeById, type TableTheme } from './tableThemes';
 
 export {
   CLEAR,
@@ -295,7 +295,9 @@ export function normalizeChildOrder(root: SceneNode, model: TableModel): void {
  *  注意：zebra / rowh 不在这里改——它们既是主题默认值、也是用户可手动覆盖的选项，
  *  由 store.setTableTheme() 先按主题取值、再由 setTableOption() 覆盖，避免互相洗掉。 */
 export function applyTableTheme(doc: AsoarDoc, root: SceneNode, model: TableModel, themeId: string): TableTheme {
-  const theme = tableThemeById(themeId || DEFAULT_TABLE_THEME);
+  // 系统主题在这里解析成令牌当前值：调用方拿到的仍是「已落地的普通属性」，
+  // 画布 / 预览 / 导出都不需要理解令牌引用（旧文档零迁移）。
+  const theme = resolveTableTheme(doc, tableThemeById(themeId || DEFAULT_TABLE_THEME));
   model.themeId = theme.id;
   applyTableThemeToNodes(doc, model, theme);
   layoutTable(doc, root, model);

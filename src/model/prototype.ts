@@ -14,6 +14,7 @@ import type {
   LinkCondition,
   NodeId,
   PrototypeLink,
+  PrototypeStep,
   PrototypeVar,
   SceneNode,
   TransitionType,
@@ -23,7 +24,7 @@ import { descendantsOf, frameOf } from './geometry';
 
 /* ------------------------------ 触发 ------------------------------ */
 
-export type PrototypeTrigger = 'click' | 'dblclick' | 'longpress' | 'hover' | 'delay' | 'drag' | 'leave' | 'down' | 'up' | 'hovering';
+export type PrototypeTrigger = 'click' | 'dblclick' | 'longpress' | 'hover' | 'delay' | 'drag' | 'leave' | 'down' | 'up' | 'hovering' | 'keydown' | 'load';
 
 export interface TriggerSpec {
   id: PrototypeTrigger;
@@ -47,6 +48,8 @@ export const TRIGGERS: TriggerSpec[] = [
   { id: 'down', label: '按下', hint: '指针按下的瞬间触发（早于单击）', p2: true },
   { id: 'up', label: '松开', hint: '指针抬起时触发，不带点击语义', p2: true },
   { id: 'hovering', label: '悬停时', hint: '进入立即触发、不做防抖；变体动作在移出时复原', p2: true },
+  { id: 'keydown', label: '按键按下时', hint: '全画板监听：在键盘上按下指定键时触发（Enter / Esc / a…）', p2: true },
+  { id: 'load', label: '载入时', hint: '每次进入该帧立即触发一次（与“延时”的区别：不等待）', p2: true },
 ];
 
 /** 第四轮的面板灰显列表在第五轮已全部落地，这里只保留分组标记。 */
@@ -56,7 +59,7 @@ export const triggerLabel = (t: string): string => TRIGGERS.find((x) => x.id ===
 
 /* ------------------------------ 操作 ------------------------------ */
 
-export type PrototypeAction = 'navigate' | 'back' | 'url' | 'scroll' | 'none' | 'variant' | 'scrollin' | 'setvar' | 'setvarmode' | 'cond' | 'openmodal' | 'switchmodal' | 'closemodal' | 'setstate' | 'submit';
+export type PrototypeAction = 'navigate' | 'back' | 'url' | 'scroll' | 'none' | 'variant' | 'scrollin' | 'setvar' | 'setvarmode' | 'cond' | 'openmodal' | 'switchmodal' | 'closemodal' | 'setstate' | 'submit' | 'show' | 'hide' | 'toggle' | 'settext' | 'setimage' | 'transform' | 'list';
 
 export interface ActionSpec {
   id: PrototypeAction;
@@ -84,6 +87,14 @@ export const ACTIONS: ActionSpec[] = [
   { id: 'closemodal', label: '关闭弹窗', hint: '关掉最上面那层弹窗', p2: true },
   { id: 'setstate', label: '设置面板状态', hint: '把动态面板切到指定状态，可自动轮播', p2: true },
   { id: 'submit', label: '提交表单', hint: '校验本帧全部控件，通过后下载 JSON/CSV 或复制，可再跳结果帧', p2: true, needsFrame: true },
+  /* ---------------- 第十四轮：Axure 主干动作 ---------------- */
+  { id: 'show', label: '显示', hint: '把指定图层显示出来（可淡入淡出 / 滑动）', p2: true },
+  { id: 'hide', label: '隐藏', hint: '把指定图层隐藏（可淡入淡出 / 滑动）', p2: true },
+  { id: 'toggle', label: '切换显隐', hint: '显示的就隐藏、隐藏的就显示（可做展开/收起）', p2: true },
+  { id: 'settext', label: '设置文本', hint: '把指定文本图层改成新文案，支持 {{变量}}', p2: true },
+  { id: 'setimage', label: '设置图像', hint: '把指定图像图层换成另一张图（文档内 / 外链）', p2: true },
+  { id: 'transform', label: '变换', hint: '移动 / 旋转 / 大小 / 透明度 / 层级，一次配齐', p2: true },
+  { id: 'list', label: '列表数据集', hint: '对绑定了数据集的列表排序 / 过滤 / 翻页 / 每页条数', p2: true },
 ];
 
 export const ACTIONS_P2 = ACTIONS.filter((a) => a.p2);
@@ -268,9 +279,19 @@ export function triggerMs(link: PrototypeLink): number {
 
 /* --------------------------- 文案描述 --------------------------- */
 
-/** 画布连线标签与交互清单共用的“一句人话”。 */
+/** 画布连线标签与交互清单共用的“一句人话”（含后续动作的数量）。 */
 export function describeLink(doc: AsoarDoc, link: PrototypeLink): string {
-  const t = triggerLabel(link.trigger);
+  const head = describeOne(doc, link, triggerLabel(link.trigger));
+  const more = link.then?.length ?? 0;
+  return more ? `${head} ＋${more} 步` : head;
+}
+
+/** 单步动作的一句话（动作队列的行、体检提示共用）。 */
+export function describeStep(doc: AsoarDoc, step: PrototypeStep): string {
+  return describeOne(doc, step, actionLabel(step.action));
+}
+
+function describeOne(doc: AsoarDoc, link: PrototypeStep, t: string): string {
   const when = link.when?.varName ? `〔${condText(doc, link.when)}〕` : '';
   if (link.action === 'back') return `${t} · 返回上一层`;
   if (link.action === 'url') return `${t} · 打开 ${shortUrl(link.url ?? '')}`;
@@ -327,6 +348,50 @@ export function describeLink(doc: AsoarDoc, link: PrototypeLink): string {
       return `${t} · 滚到${n ? '「' + n + '」' : '指定元素（未选）'}`;
     }
     return `${t} · 帧内滚到${tgt === 'bottom' ? '底部' : '顶部'}`;
+  }
+  /* ---------------- 第十四轮：图层类动作 ---------------- */
+  if (link.action === 'show' || link.action === 'hide' || link.action === 'toggle') {
+    const sid = link.showhide?.nodeId;
+    const name = sid ? doc.nodes[sid]?.name : '';
+    const verb = link.action === 'show' ? '显示' : link.action === 'hide' ? '隐藏' : '切换显隐';
+    return `${t} · ${verb}${name ? '「' + name + '」' : '（未选图层）'}`;
+  }
+  if (link.action === 'settext') {
+    const sid = link.settext?.nodeId;
+    const name = sid ? doc.nodes[sid]?.name : '';
+    const txt = link.settext?.text ?? '';
+    const brief = txt.length > 14 ? txt.slice(0, 14) + '…' : txt;
+    return `${t} · ${name ? '「' + name + '」' : '（未选图层）'} → ${brief || '空文案'}`;
+  }
+  if (link.action === 'setimage') {
+    const sid = link.setimage?.nodeId;
+    const name = sid ? doc.nodes[sid]?.name : '';
+    const src = link.setimage;
+    const from = src?.source === 'url' ? shortUrl(src.url ?? '') : src?.source === 'node' ? doc.nodes[src.fromNodeId ?? '']?.name ?? '另一张图' : '文档资源';
+    return `${t} · ${name ? '「' + name + '」' : '（未选图层）'} 换成 ${from}`;
+  }
+  if (link.action === 'transform') {
+    const tf = link.transform;
+    const name = tf?.nodeId ? doc.nodes[tf.nodeId]?.name : '';
+    const parts: string[] = [];
+    if (tf?.dx || tf?.dy) parts.push(`移动 ${tf.dx ?? 0},${tf.dy ?? 0}`);
+    if (typeof tf?.rotate === 'number') parts.push(`旋转 ${tf.rotate}°`);
+    if (tf?.w || tf?.h) parts.push(`大小 ${tf.w ?? '—'}×${tf.h ?? '—'}`);
+    if (typeof tf?.opacity === 'number') parts.push(`透明度 ${tf.opacity}%`);
+    if (tf?.z) parts.push(tf.z === 'front' ? '置顶' : '置底');
+    return `${t} · ${name ? '「' + name + '」' : '（未选图层）'} ${parts.join(' / ') || '未设置变换'}`;
+  }
+  if (link.action === 'list') {
+    const la = link.list;
+    const lname = la?.listId ? doc.nodes[la.listId]?.name : '';
+    const op =
+      la?.op === 'sort' ? `按 ${la.key || '?'} ${la.dir === 'desc' ? '降序' : '升序'}` :
+      la?.op === 'unsort' ? '清除排序' :
+      la?.op === 'filter' ? `筛选 ${la.key || '?'} ${la.cmp ?? 'eq'} ${la.value ?? ''}` :
+      la?.op === 'unfilter' ? '清除筛选' :
+      la?.op === 'page' ? `跳到第 ${(la.index ?? 0) + 1} 页` :
+      `每页 ${la?.size ?? 0} 条`;
+    return `${t} · ${lname ? '「' + lname + '」' : '（未选列表）'} ${op}`;
   }
   const target = link.targetFrameId ? doc.nodes[link.targetFrameId]?.name : '';
   return `${t} · ${when}${target || '未设置目标'}`;
@@ -528,12 +593,96 @@ export type LinkIssue =
   /** 第九轮 S1：智能动画依赖图层名，重名的层只能匹配到第一个。 */
   | 'name-duplicate'
   /** 第十一轮：面板状态动作指向了别的帧里的面板，运行时找不到。 */
-  | 'cross-frame-state';
+  | 'cross-frame-state'
+  /** 第十四轮：配了交互但动作是“无”（点了有反应区却什么都不发生，就是“点了不跳”的典型）。 */
+  | 'dead-action';
 
 export interface LinkDiagnostic {
   linkId: string;
   issue: LinkIssue;
   message: string;
+}
+
+/**
+ * 第十四轮：图层类动作 / 队列步骤的参数完整性。
+ * 主动作与后续动作用同一份规则，只覆盖最近新增的几种动作（旧动作在下面各自有一块）。
+ */
+function checkStepParams(
+  doc: AsoarDoc,
+  linkId: string,
+  step: PrototypeStep,
+  prefix: string,
+  out: LinkDiagnostic[],
+): void {
+  const label = prefix ? `${prefix}${actionLabel(step.action)}` : actionLabel(step.action);
+  const nodeOf = (id?: NodeId): SceneNode | null => (id ? doc.nodes[id] ?? null : null);
+  if (step.action === 'show' || step.action === 'hide' || step.action === 'toggle') {
+    const id = step.showhide?.nodeId;
+    if (!id) out.push({ linkId, issue: 'missing-param', message: `${label}：还没选要操作的图层` });
+    else if (!nodeOf(id)) out.push({ linkId, issue: 'dangling-target', message: `${label}：目标图层已删除` });
+  }
+  if (step.action === 'settext') {
+    const id = step.settext?.nodeId;
+    if (!id) out.push({ linkId, issue: 'missing-param', message: `${label}：还没选要改文本的图层` });
+    else if (!nodeOf(id)) out.push({ linkId, issue: 'dangling-target', message: `${label}：目标图层已删除` });
+  }
+  if (step.action === 'setimage') {
+    const si = step.setimage;
+    if (!si?.nodeId) out.push({ linkId, issue: 'missing-param', message: `${label}：还没选要换图的图层` });
+    else if (!nodeOf(si.nodeId)) out.push({ linkId, issue: 'dangling-target', message: `${label}：目标图层已删除` });
+    else if (nodeOf(si.nodeId)?.type !== 'image') {
+      out.push({ linkId, issue: 'missing-param', message: `${label}：目标不是图像图层，换图后看不到效果` });
+    }
+    if (si && si.source === 'node' && !si.fromNodeId) {
+      out.push({ linkId, issue: 'missing-param', message: `${label}：还没选“用哪张图”` });
+    }
+    if (si && si.source === 'url' && !si.url) {
+      out.push({ linkId, issue: 'missing-param', message: `${label}：还没填图片地址` });
+    }
+  }
+  if (step.action === 'transform') {
+    const tf = step.transform;
+    if (!tf?.nodeId) out.push({ linkId, issue: 'missing-param', message: `${label}：还没选要变换的图层` });
+    else if (!nodeOf(tf.nodeId)) out.push({ linkId, issue: 'dangling-target', message: `${label}：目标图层已删除` });
+    else {
+      const any =
+        (tf.dx ?? 0) !== 0 ||
+        (tf.dy ?? 0) !== 0 ||
+        typeof tf.rotate === 'number' ||
+        (tf.w ?? 0) > 0 ||
+        (tf.h ?? 0) > 0 ||
+        typeof tf.opacity === 'number' ||
+        !!tf.z;
+      if (!any) out.push({ linkId, issue: 'dead-action', message: `${label}：所有变换选项都留空了，点了不会变` });
+    }
+  }
+  if (step.action === 'list') {
+    const la = step.list;
+    if (!la?.listId) out.push({ linkId, issue: 'missing-param', message: `${label}：还没选列表数据集` });
+    else if (!nodeOf(la.listId)?.list) {
+      out.push({ linkId, issue: 'dangling-target', message: `${label}：目标不是列表数据集容器` });
+    } else {
+      const lname = nodeOf(la.listId)?.name ?? '';
+      const list = nodeOf(la.listId)!.list!;
+      const keys = new Set(((doc.datasets ?? []).find((d) => d.id === list.datasetId)?.fields ?? []).map((f) => f.key));
+      if ((la.op === 'sort' || la.op === 'filter') && (!la.key || !keys.has(la.key))) {
+        out.push({ linkId, issue: 'missing-param', message: `${label}：字段「${la.key || '未选'}」不在列表绑定的数据集里` });
+      }
+      if (la.op === 'filter' && !la.value) {
+        out.push({ linkId, issue: 'dead-action', message: `${label}：筛选值为空，结果可能被清空` });
+      }
+      if (la.op === 'page' && (la.index ?? 0) < 0) {
+        out.push({ linkId, issue: 'missing-param', message: `${label}：页码不能为负` });
+      }
+      if (la.op === 'pagesize' && (la.size ?? 0) < 0) {
+        out.push({ linkId, issue: 'missing-param', message: `${label}：每页条数不能为负` });
+      }
+      void lname;
+    }
+  }
+  if (step.action === 'navigate' && prefix && !step.targetFrameId) {
+    out.push({ linkId, issue: 'missing-param', message: `${label}：还没选目标帧` });
+  }
 }
 
 /**
@@ -640,7 +789,17 @@ export function diagnoseLinks(doc: AsoarDoc): LinkDiagnostic[] {
       }
     }
 
-    if (link.action !== 'navigate' && link.action !== 'submit') continue;
+    if (link.action !== 'navigate' && link.action !== 'submit') {
+      /* 第十四轮：图层类动作 + 动作队列的参数完整性。 */
+      if (link.action === 'none' && !(link.then?.length)) {
+        out.push({ linkId: link.id, issue: 'dead-action', message: '这条交互的动作是「无」，点了不会有任何反应' });
+      }
+      checkStepParams(doc, link.id, link, '', out);
+      (link.then ?? []).forEach((st, i) => checkStepParams(doc, link.id, st, `第 ${i + 2} 步·`, out));
+      continue;
+    }
+    checkStepParams(doc, link.id, link, '', out);
+    (link.then ?? []).forEach((st, i) => checkStepParams(doc, link.id, st, `第 ${i + 2} 步·`, out));
     // 提交可以不跳帧（只下载/复制），没有目标不算悬空。
     if (link.action === 'submit' && !link.targetFrameId) continue;
     const target = link.targetFrameId ? doc.nodes[link.targetFrameId] : null;
@@ -666,7 +825,7 @@ export function diagnoseLinks(doc: AsoarDoc): LinkDiagnostic[] {
       out.push({
         linkId: l.id,
         issue: 'trigger-conflict',
-        message: `同一元素上「${triggerLabel(l.trigger)}」配了 ${list.length} 条交互，执行顺序不确定`,
+        message: `同一元素上「${triggerLabel(l.trigger)}」配了 ${list.length} 条交互，顺序按列表从上到下；也可合成一条「＋后续动作」`,
       });
     }
   }
@@ -706,10 +865,29 @@ export function linksOfNode(doc: AsoarDoc, nodeId: NodeId): PrototypeLink[] {
   return doc.prototype.links.filter((l) => l.sourceNodeId === nodeId);
 }
 
-/** 热区节点集合（含组/帧下沉出的后代），供导出与校验统一口径。 */
+/**
+ * 第十四轮：一条连线的“全部动作”——第一个动作 + then 里的后续。
+ * 导出与体检共用这一口口径，避免面板上看到 3 步、运行时只跑 1 步。
+ */
+export function linkSteps(link: PrototypeLink): PrototypeStep[] {
+  const out: PrototypeStep[] = [link];
+  for (const s of link.then ?? []) out.push(s);
+  return out;
+}
+
+/**
+ * 热区节点集合（含组/帧下沉出的后代），供导出与校验统一口径。
+ *
+ * 第十四轮：帧的连线不再下沉到后代——整画板热区靠帧容器自己承载（点空白处也生效），
+ * 后代各自的热区优先，命中穿透负责把“没有热区的图层”透给下面。
+ */
 export function hotspotNodeIds(doc: AsoarDoc, link: PrototypeLink): NodeId[] {
   const source = doc.nodes[link.sourceNodeId];
   if (!source) return [];
-  if (source.type === 'group' || source.type === 'frame') return descendantsOf(doc, source.id).map((d) => d.id);
+  if (source.type === 'frame') return [source.id];
+  if (source.type === 'group') return descendantsOf(doc, source.id).map((d) => d.id);
   return [source.id];
 }
+
+/** 第十四轮：是否需要把帧当热区（面板里给入口，导出时把 data-link-id 写到帧容器上）。 */
+export const isFrameLink = (doc: AsoarDoc, link: PrototypeLink): boolean => doc.nodes[link.sourceNodeId]?.type === 'frame';

@@ -55,13 +55,19 @@ function storageKB(): string {
 
 export function Workspace({
   docs,
+  recentProjects,
   onOpen,
   onCreate,
+  onOpenFile,
+  onOpenRecent,
   onDelete,
 }: {
   docs: DocSummary[];
+  recentProjects: Array<{ path: string; name: string }>;
   onOpen: (id: string) => void;
   onCreate: (name: string, template: TemplateKind) => void;
+  onOpenFile: () => void;
+  onOpenRecent: (path: string) => void;
   onDelete: (id: string) => void;
 }): JSX.Element {
   const [query, setQuery] = useState('');
@@ -76,14 +82,17 @@ export function Workspace({
       if (key === 'n') {
         e.preventDefault();
         setDialog('blank');
-      } else if (key === 'o' || key === 'k') {
+      } else if (key === 'o') {
+        e.preventDefault();
+        onOpenFile();
+      } else if (key === 'k') {
         e.preventDefault();
         searchRef.current?.focus();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [onOpenFile]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -123,6 +132,9 @@ export function Workspace({
               />
               <kbd>Ctrl K</kbd>
             </div>
+            <button type="button" className="btn" onClick={onOpenFile} title="打开 .as 工程（Ctrl+O）">
+              <Icon name="folder" size={13} /> 打开工程
+            </button>
             <button type="button" className="btn" onClick={() => setDialog('mobile')}>
               从模板新建
             </button>
@@ -143,6 +155,17 @@ export function Workspace({
               </p>
             </div>
           </div>
+
+          {recentProjects.length > 0 && (
+            <div className="ws-recent" aria-label="最近打开的工程">
+              <span className="ws-recent-label">最近工程</span>
+              {recentProjects.slice(0, 4).map((r) => (
+                <button key={r.path} type="button" className="ws-recent-item" title={r.path} onClick={() => onOpenRecent(r.path)}>
+                  <Icon name="folder" size={12} /> {r.name}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="ws1-grid">
             <div className="ws1-col">

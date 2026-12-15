@@ -25,15 +25,19 @@ export class Session {
   }
 
   static create(workspace: string, file: string, opts: { name?: string; w?: number; h?: number } = {}): Session {
+    if (/\.asr\.json$/i.test(file)) {
+      throw new AsrError('E_VALIDATE', '旧 .asr.json 只读；新建请使用 .as', { hint: 'asoard migrate old.asr.json 可迁移为 .as' });
+    }
     const abs = asDocPath(workspace, file);
     if (fs.existsSync(abs)) throw new AsrError('E_CONFLICT', `文件已存在：${file}`, { hint: '换一个路径，或先删除旧文件' });
-    const doc = createBlankDoc(opts.name ?? file.replace(/\.asr\.json$/i, ''));
+    const base = (file.split(/[\\/]/).pop() ?? file).replace(/\.as$/i, '');
+    const doc = createBlankDoc(opts.name ?? base);
     const frame = doc.nodes[doc.prototype.startFrameId ?? ''];
     if (frame && (opts.w || opts.h)) {
       frame.w = opts.w ?? frame.w;
       frame.h = opts.h ?? frame.h;
     }
-    doc.meta.appVersion = '0.2.1';
+    doc.meta.appVersion = '0.2.3';
     const s = new Session(workspace, file, doc, false);
     s.save(true);
     return s;
@@ -68,6 +72,11 @@ export class Session {
 
   save(force = false): { bytes: number; hash: string } {
     if (this.readOnly) throw new AsrError('E_READONLY', '只读模式不能保存');
+    if (/\.asr\.json$/i.test(this.file)) {
+      throw new AsrError('E_VALIDATE', '旧 .asr.json 只读，不能覆盖写入', {
+        hint: '先用 asoard migrate 迁移为 .as，再修改新文件',
+      });
+    }
     if (!force && this.stamp) {
       const now = statOf(this.workspace, this.file);
       if (now && (now.mtimeMs !== this.stamp.mtimeMs || now.size !== this.stamp.size)) {
@@ -81,9 +90,9 @@ export class Session {
     return res;
   }
 
-  exportHtml(out: string, opts: { presenter?: boolean; hotspots?: boolean } = {}): { file: string; bytes: number } {
+  exportHtml(out: string, opts: { presenter?: boolean; hotspots?: boolean; shell?: boolean } = {}): { file: string; bytes: number } {
     const html = exportHtml(this.doc, {
-      shell: true,
+      shell: opts.shell !== false,
       hotspots: opts.hotspots !== false,
       watermark: false,
       presenter: opts.presenter === true,
@@ -94,17 +103,17 @@ export class Session {
     return { file: out, bytes: Buffer.byteLength(html) };
   }
 
-  html(opts: { presenter?: boolean; hotspots?: boolean } = {}): string {
+  html(opts: { presenter?: boolean; hotspots?: boolean; shell?: boolean } = {}): string {
     return exportHtml(this.doc, {
-      shell: true,
+      shell: opts.shell !== false,
       hotspots: opts.hotspots !== false,
       watermark: false,
       presenter: opts.presenter === true,
     });
   }
 
-  gate(opts: { presenter?: boolean } = {}): GateItem[] {
-    return runGate(this.doc, this.html(opts), { shell: true, hotspots: true, watermark: false });
+  gate(opts: { presenter?: boolean; shell?: boolean } = {}): GateItem[] {
+    return runGate(this.doc, this.html(opts), { shell: opts.shell !== false, hotspots: true, watermark: false });
   }
 
   fingerprint(): string {

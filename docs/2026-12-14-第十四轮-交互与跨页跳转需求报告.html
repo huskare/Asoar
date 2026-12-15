@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar 第十四轮 · 交互命中与跨页面跳转 · 需求报告</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9ca3af;
+    --line:#e5e9f2;--soft:#f5f7fb;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--part:#b45309;--partbg:#fdf3e3;
+    --miss:#d92d20;--missbg:#fdeceb;--no:#6b7280;--nobg:#f1f3f7;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:#f4f6fb;color:var(--ink);
+    font:14px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1120px;margin:0 auto;padding:36px 26px 80px}
+  /* ---------- hero ---------- */
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:38px 38px 32px;
+    background:
+      radial-gradient(120% 140% at 100% 0%,rgba(73,112,215,.55),transparent 55%),
+      linear-gradient(135deg,#0d1424 0%,#17233d 55%,#1f3157 100%);
+    color:#fff}
+  .hero:after{content:"";position:absolute;right:-80px;bottom:-120px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.16),transparent 62%)}
+  .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#a9bad9;font-weight:600}
+  h1{margin:10px 0 12px;font-size:30px;line-height:1.3;letter-spacing:-.02em;font-weight:700}
+  .sub{color:#c9d5ec;max-width:800px;font-size:14.5px}
+  .sub b{color:#fff}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+  .chip{padding:5px 11px;border-radius:999px;font-size:12px;background:rgba(255,255,255,.1);
+    border:1px solid rgba(255,255,255,.16);color:#e6edfa}
+  .chip.warn{background:rgba(255,190,90,.14);border-color:rgba(255,190,90,.35);color:#ffd9a2}
+  /* ---------- stats ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:-18px 18px 0;position:relative;z-index:2}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;
+    box-shadow:0 12px 30px rgba(17,24,39,.06)}
+  .stat b{display:block;font-size:26px;letter-spacing:-.03em;line-height:1.2}
+  .stat b small{font-size:13px;color:var(--mute);font-weight:600;letter-spacing:0;margin-left:3px}
+  .stat span{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+  /* ---------- section ---------- */
+  section{margin-top:46px}
+  .shead{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:16px}
+  .sno{font:600 12px/1 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--brand);
+    background:#e8edfb;border-radius:6px;padding:5px 7px}
+  h2{font-size:20px;margin:0;letter-spacing:-.01em}
+  h3{font-size:14.5px;margin:26px 0 8px;color:var(--ink2)}
+  p{margin:9px 0;color:#374151}
+  .lead{font-size:14.5px;color:#374151;max-width:940px}
+  .muted{color:var(--mute)}
+  .small{font-size:12.5px}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+  code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px;
+    background:#eef2f9;border-radius:5px;padding:1px 6px;color:#243b63}
+  /* ---------- pills ---------- */
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .pill.ok{background:var(--okbg);color:var(--ok)}
+  .pill.part{background:var(--partbg);color:var(--part)}
+  .pill.miss{background:var(--missbg);color:var(--miss)}
+  .pill.no{background:var(--nobg);color:var(--no)}
+  /* ---------- table ---------- */
+  .tbl{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);
+    border-radius:14px;overflow:hidden;font-size:13.5px}
+  .tbl th{background:#f7f9fd;color:#5b667a;font-size:12px;font-weight:600;text-align:left;padding:10px 12px;
+    border-bottom:1px solid var(--line);white-space:nowrap}
+  .tbl td{padding:10px 12px;border-bottom:1px solid #f0f3f9;vertical-align:top}
+  .tbl tr:last-child td{border-bottom:none}
+  .tbl tr.grp td{background:#fafbfe;font-weight:600;font-size:12px;color:#4b5563;letter-spacing:.04em}
+  .tbl td.name{font-weight:600;color:var(--ink2);white-space:nowrap}
+  .tbl td.dim{color:var(--mute)}
+  .tbl .why{color:#4b5563}
+  .center{text-align:center}
+  /* ---------- probe ---------- */
+  .probes{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .probe{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;position:relative}
+  .probe .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .probe b{font-size:13.5px}
+  .probe p{margin:6px 0 0;font-size:12.5px;color:var(--mute);line-height:1.6}
+  .probe .verdict{margin-top:10px;padding-top:9px;border-top:1px dashed var(--line);font-size:12.5px;color:#374151}
+  .probe.fail{border-color:#f6d2cf;background:linear-gradient(180deg,#fff9f8,#fff)}
+  .probe.pass{border-color:#cde9dc;background:linear-gradient(180deg,#f7fdfa,#fff)}
+  /* ---------- callout ---------- */
+  .call{display:flex;gap:12px;border-radius:14px;padding:14px 16px;margin-top:14px;font-size:13.5px;line-height:1.7}
+  .call .ic{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;
+    font-size:12px;font-weight:700;color:#fff;margin-top:2px}
+  .call.key{background:#eef4ff;border:1px solid #d3e0ff}
+  .call.key .ic{background:var(--brand)}
+  .call.warn{background:#fff8ea;border:1px solid #f3e0bb}
+  .call.warn .ic{background:#b45309}
+  .call.good{background:#eefaf3;border:1px solid #cdebd9}
+  .call.good .ic{background:var(--ok)}
+  .call b{color:var(--ink)}
+  /* ---------- lanes ---------- */
+  .lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+  .lane{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 16px 10px;display:flex;flex-direction:column}
+  .lane.p0{border-top:4px solid var(--miss)}
+  .lane.p1{border-top:4px solid var(--part)}
+  .lane.p2{border-top:4px solid var(--brand)}
+  .lane header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .lane header b{font-size:14px}
+  .lane header span{font-size:11.5px;color:var(--mute)}
+  .lane ol{margin:4px 0 10px;padding-left:18px;font-size:13px;color:#374151}
+  .lane li{margin:5px 0}
+  .lane .foot{margin-top:auto;font-size:11.5px;color:var(--mute2);border-top:1px solid var(--line);padding:8px 0 4px}
+  /* ---------- decisions ---------- */
+  .dec{background:#fff;border:1px solid var(--line);border-radius:16px;padding:6px 18px 10px}
+  .dec-row{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid #f0f3f9}
+  .dec-row:last-child{border-bottom:none}
+  .dec-row .n{flex:none;width:26px;height:26px;border-radius:8px;background:#eef2fb;color:var(--brand);
+    display:grid;place-items:center;font:700 12px/1 ui-monospace,monospace}
+  .dec-row .bd{flex:1}
+  .dec-row b{display:block;font-size:13.5px;margin-bottom:2px}
+  .dec-row p{margin:0;font-size:12.5px;color:var(--mute)}
+  .dec-row .opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+  .dec-row .opts label{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:#374151;
+    background:#f7f9fd;border:1px solid var(--line);border-radius:8px;padding:4px 9px;cursor:pointer}
+  .dec-row .opts label:hover{border-color:#c9d6f5;background:#f2f6ff}
+  .dec-row .opts input{accent-color:var(--brand);margin:0}
+  .dec-note{font-size:12px;color:var(--mute);margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+  /* ---------- misc ---------- */
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .box h3{margin:0 0 6px}
+  .box ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:#374151}
+  .box li{margin:4px 0}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin:10px 0 6px}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:1px}
+  .two{display:grid;grid-template-columns:1.25fr .75fr;gap:14px}
+  footer{margin-top:52px;border-top:1px solid var(--line);padding-top:14px;color:var(--mute2);font-size:12px;
+    display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  @media (max-width:900px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .probes,.cols,.two{grid-template-columns:1fr}
+    .lanes{grid-template-columns:1fr}
+    h1{font-size:24px}
+    .page{padding:22px 16px 60px}
+    .hero{padding:28px 24px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">Asoar · Round 14 · Interaction Requirements</div>
+    <h1>点了不跳：先分清是「没配」还是「点不中」</h1>
+    <p class="sub">按你给的两张 Axure 交互清单，我把现有原型引擎逐项对了一遍，并用导出运行时做了 4 组真实点击探针。结论是：<b>跳转链路本身没坏，跨页面也能跳</b>；真正卡住的是「热区被上层文案挡住就点不到」「画板空白处没有可点的元素」「空动作不告警」，以及 Axure 那 24 个动作 / 20 个触发器里我们还缺的那一大截。</p>
+    <div class="chips">
+      <span class="chip">4 组点击探针实测</span>
+      <span class="chip">现役 15 动作 · 10 触发器</span>
+      <span class="chip">Axure 清单 24 动作 · 20 触发器 · 5 样式</span>
+      <span class="chip warn">待你确认后开工</span>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><b>2<small>组</small></b><span>实测失效：文案遮挡 / 空白处</span></div>
+    <div class="stat"><b>1<small>个</small></b><span>完整可用的 Axure 动作（设置面板状态）</span></div>
+    <div class="stat"><b>13<small>个</small></b><span>Axure 触发器完全缺失</span></div>
+    <div class="stat"><b>0<small>个</small></b><span>中继器动作承诺（建议用表格替代）</span></div>
+  </div>
+
+  <!-- 01 -->
+  <section>
+    <div class="shead"><span class="sno">01</span><h2>实测：跳转链路没坏，坏在「点得中」</h2></div>
+    <p class="lead">我用当前导出器生成最小原型（两帧，第二帧放在「页面 2」上），在真实 Chromium 里按坐标点击、再看当前帧有没有切换。四组场景分别对应：跨页面跳、卡片底框挂交互、画板空白点击、组热区。</p>
+
+    <div class="probes">
+      <div class="probe pass">
+        <div class="top"><b>A · 跨页面跳转</b><span class="pill ok">通过</span></div>
+        <p>热区是一层文字，目标帧在另一页。点文字中心。</p>
+        <div class="verdict">当前帧 → 页面 2 的目标帧，<code>goTo</code> 正常。跨页面没有额外成本。</div>
+      </div>
+      <div class="probe fail">
+        <div class="top"><b>B · 卡片底框挂交互</b><span class="pill miss">失效</span></div>
+        <p>交互挂在卡片底框 rect 上，文案/数值层盖在上面。点文案中心。</p>
+        <div class="verdict">命中的是文案层（无交互），不会向下找底框 → 点了没反应。<b>这就是「卡片点不动」的典型现场。</b></div>
+      </div>
+      <div class="probe fail">
+        <div class="top"><b>C · 画板空白处点击</b><span class="pill miss">失效</span></div>
+        <p>连线直接挂在画板（帧）上，点画板空白区域。</p>
+        <div class="verdict">空白处没有元素可命中，帧级监听不存在 → 无反应。而且面板里现在还<b>不允许</b>把画板当热区。</div>
+      </div>
+      <div class="probe pass">
+        <div class="top"><b>D · 组热区</b><span class="pill ok">通过</span></div>
+        <p>交互挂在一个组上，点组里的子层。</p>
+        <div class="verdict">组上的连线会下沉到后代，子层点击正常跳转。成组是眼下最稳的绕法。</div>
+      </div>
+    </div>
+
+    <div class="call key">
+      <div class="ic">!</div>
+      <div><b>先给结论：</b>运行时 <code>goTo</code>、转场、返回栈、跨页面帧索引都是通的；B / C 两组失败说明问题在<b>命中口径</b>——现在只认「鼠标正下方的那个元素」，没有「热区优先 / 穿透 / 整页热区」这三件事。再叠加截图 1 里那条<b>「单击 · 无动作」</b>（动作是空的），就会表现成「明明连了线，怎么点都不跳」。</div>
+    </div>
+
+    <div class="call warn">
+      <div class="ic">?</div>
+      <div><b>你手上那份原型，3 步就能对号入座：</b>① 点「演示」进预览，按 <code>L</code> 开热区高亮，看你要点的位置有没有绿框；② 右栏看这条交互的动作是不是「无」、目标帧是不是空；③ 点卡片<b>边角</b>能跳、点中间文字不跳 → 就是 B 组（被上层文案盖住），临时办法是把卡片各层成组后在组上挂交互。</div>
+    </div>
+  </section>
+
+  <!-- 02 -->
+  <section>
+    <div class="shead"><span class="sno">02</span><h2>现状盘点：15 个动作、10 个触发器、9 种转场</h2></div>
+    <p class="lead">这些都是代码里现成、导出运行时也认的（<span class="mono">src/model/prototype.ts</span> 的 <code>ACTIONS</code> / <code>TRIGGERS</code> / <code>TRANSITIONS</code>）。先列清楚，避免把「已有」重复做成新需求。</p>
+
+    <div class="two">
+      <div class="box">
+        <h3>动作（15）</h3>
+        <table class="tbl">
+          <tr><th>动作</th><th>说明</th><th>跨页</th></tr>
+          <tr><td class="name">跳转到</td><td>切到另一个画板</td><td><span class="pill ok">是</span></td></tr>
+          <tr><td class="name">返回上一帧</td><td>按进入栈回退，弹窗优先关</td><td class="dim">—</td></tr>
+          <tr><td class="name">打开链接</td><td>新窗口打开外部地址</td><td class="dim">外部</td></tr>
+          <tr><td class="name">滚动到</td><td>当前帧滚到顶部 / 底部</td><td class="dim">—</td></tr>
+          <tr><td class="name">变体切换</td><td>状态组内互斥显隐</td><td class="dim">—</td></tr>
+          <tr><td class="name">容器内滚动</td><td>滚到顶部 / 底部 / 某个元素（带偏移）</td><td class="dim">—</td></tr>
+          <tr><td class="name">设置变量</td><td>赋值 / 取反 / +1</td><td class="dim">—</td></tr>
+          <tr><td class="name">设置变量模式</td><td>整组切值（明暗 / 登录态）</td><td class="dim">—</td></tr>
+          <tr><td class="name">条件判断</td><td>与 / 或 / 非，可嵌套</td><td><span class="pill ok">是</span></td></tr>
+          <tr><td class="name">打开弹窗</td><td>画板作为覆盖层</td><td><span class="pill ok">是</span></td></tr>
+          <tr><td class="name">切换到弹窗</td><td>换窗不闪</td><td><span class="pill ok">是</span></td></tr>
+          <tr><td class="name">关闭弹窗</td><td>关最上层</td><td class="dim">—</td></tr>
+          <tr><td class="name">设置面板状态</td><td>上 / 下 / 指定 / 停止 + 轮播</td><td class="dim">—</td></tr>
+          <tr><td class="name">提交表单</td><td>校验后下载 / 复制，可再跳帧</td><td><span class="pill ok">是</span></td></tr>
+          <tr><td class="name">无</td><td>只占位、不执行（死交互的温床）</td><td class="dim">—</td></tr>
+        </table>
+      </div>
+      <div class="box">
+        <h3>触发器（10）</h3>
+        <table class="tbl">
+          <tr><th>触发</th><th>口径</th></tr>
+          <tr><td class="name">单击</td><td>按下即触发</td></tr>
+          <tr><td class="name">双击</td><td>与单击共存时单击延后 220ms</td></tr>
+          <tr><td class="name">长按</td><td>按住超过阈值（默认 300ms，可调）</td></tr>
+          <tr><td class="name">悬停</td><td>移入后延时（默认 150ms）</td></tr>
+          <tr><td class="name">延时</td><td>进入帧后自动触发（默认 800ms）</td></tr>
+          <tr><td class="name">拖拽</td><td>位移 &gt; 6px 触发一次</td></tr>
+          <tr><td class="name">鼠标移出</td><td>离开热区</td></tr>
+          <tr><td class="name">按下 / 松开</td><td>指针按下 / 抬起，不带点击语义</td></tr>
+          <tr><td class="name">悬停时</td><td>移入立即触发，变体类动作移出复原</td></tr>
+        </table>
+        <h3 style="margin-top:16px">转场 / 缓动</h3>
+        <p class="small muted" style="margin:4px 0 0">9 种转场（即时 / 溶解 / 智能动画 / 移入 / 移出 / 推移 / 滑入 / 滑出 / 淡入）× 13 档缓动（含自定义贝塞尔与弹性），方向 4 向，时长 120–800ms。</p>
+      </div>
+    </div>
+
+    <div class="call">
+      <div class="ic" style="background:#6b7280">i</div>
+      <div><b>口径提醒：</b>已有能力里有 4 项其实已经覆盖了 Axure 的部分条目，只是叫法/入口不同——<code>容器内滚动</code> 能滚到元素（≈ 锚点）、<code>延时</code> 可当载入时（最小 80ms）、<code>悬停 + 2000ms</code> ≈ 悬停超过 2 秒、<code>长按 + 2000ms</code> ≈ 按住 2 秒。报告里按「部分覆盖」计，不重复造。</div>
+    </div>
+  </section>
+
+  <!-- 03 -->
+  <section>
+    <div class="shead"><span class="sno">03</span><h2>对照你给的两张图：24 个动作、20 个触发器、5 种样式</h2></div>
+    <p class="lead">判定标准：<b>完整</b>=行为与参数都对得上；<b>部分</b>=能做但语义/入口/参数不全；<b>缺失</b>=没有任何等价能力；<b>不做</b>=明确不建议用这套模型实现。右侧「归属」是本轮建议放进 P0 / P1 / P2 的位置。</p>
+    <div class="legend">
+      <span><i style="background:var(--ok)"></i>完整</span>
+      <span><i style="background:var(--part)"></i>部分</span>
+      <span><i style="background:var(--miss)"></i>缺失</span>
+      <span><i style="background:#9ca3af"></i>不做</span>
+    </div>
+
+    <h3>3.1 动作清单（图 2）</h3>
+    <table class="tbl">
+      <tr><th style="width:180px">Axure 动作</th><th style="width:110px">Asoar 现状</th><th>差在哪</th><th style="width:64px">归属</th></tr>
+      <tr class="grp"><td colspan="4">链接</td></tr>
+      <tr><td class="name">打开链接</td><td><span class="pill part">部分</span></td><td class="why">有「跳转到画板」和「打开外部链接」，但后者只在新窗口开；没有「链接到某页 + 目标帧（父级/画板）」的页面级语义，导出物是单文件也没有"页面"概念，需明确成「跳转到页面/画板」。</td><td class="center">P0</td></tr>
+      <tr><td class="name">关闭窗口</td><td><span class="pill miss">缺失</span></td><td class="why">导出是浏览器标签页，可 <code>window.close()</code>（仅脚本打开的窗口有效），需要明确降级文案。</td><td class="center">P1</td></tr>
+      <tr><td class="name">在内部框架打开链接</td><td><span class="pill miss">缺失</span></td><td class="why">没有 iframe/内嵌框架容器。建议：把"内部框架"落成一种「网页容器」图层（嵌入 URL 或另一份导出的原型），再支持指定目标。</td><td class="center">P2</td></tr>
+      <tr><td class="name">滚动到元件（锚点链接）</td><td><span class="pill part">部分</span></td><td class="why">运行时 <code>scrollin</code> 已能按元素滚动并带偏移，但入口叫「容器内滚动」、只列当前帧元素、没有"锚点"叙事。建议独立成「滚动到元件」。</td><td class="center">P1</td></tr>
+
+      <tr class="grp"><td colspan="4">元件动作</td></tr>
+      <tr><td class="name">显示 / 隐藏</td><td><span class="pill part">部分</span></td><td class="why">只有「变体切换」（组内互斥）和「面板状态」；不能单独显隐任意元素，也没有淡入/滑动。</td><td class="center">P1</td></tr>
+      <tr><td class="name">设置面板状态</td><td><span class="pill ok">完整</span></td><td class="why">上/下/指定/停止、循环轮播、过渡动画都有，是唯一完全对齐的一项。</td><td class="center">—</td></tr>
+      <tr><td class="name">设置文本</td><td><span class="pill miss">缺失</span></td><td class="why">需要"目标文字层 + 新文案（支持变量插值）+ 保留原样式"。</td><td class="center">P1</td></tr>
+      <tr><td class="name">设置图像</td><td><span class="pill miss">缺失</span></td><td class="why">文档有 assets 体系，动作层没有换图入口。</td><td class="center">P1</td></tr>
+      <tr><td class="name">设置选择 / 选中</td><td><span class="pill miss">缺失</span></td><td class="why">有 复选框/单选/评分 控件，但没有"设为选中/取消"的动作。</td><td class="center">P1</td></tr>
+      <tr><td class="name">设置选定的列表项</td><td><span class="pill miss">缺失</span></td><td class="why">有下拉控件，但没有"选中第 N 项"的列表语义动作。</td><td class="center">P2</td></tr>
+      <tr><td class="name">启用 / 禁用</td><td><span class="pill miss">缺失</span></td><td class="why">控件有禁用样式 token，但没有运行时切换动作。</td><td class="center">P1</td></tr>
+      <tr><td class="name">移动</td><td><span class="pill miss">缺失</span></td><td class="why">需要目标元素 + 位移 + 时长/缓动，与转场共用缓动表。</td><td class="center">P1</td></tr>
+      <tr><td class="name">旋转</td><td><span class="pill miss">缺失</span></td><td class="why">节点已有 <code>rotation</code> 字段，加上动作即可。</td><td class="center">P1</td></tr>
+      <tr><td class="name">设置大小</td><td><span class="pill miss">缺失</span></td><td class="why">宽高插值动画，需处理文字层溢出策略。</td><td class="center">P1</td></tr>
+      <tr><td class="name">置于顶层 / 底层</td><td><span class="pill miss">缺失</span></td><td class="why">扁平绝对定位结构里改 z-index 即可，成本低。</td><td class="center">P1</td></tr>
+      <tr><td class="name">设置不透明度</td><td><span class="pill miss">缺失</span></td><td class="why">节点已有 <code>opacity</code>，补动作与动画。</td><td class="center">P1</td></tr>
+      <tr><td class="name">获得焦点</td><td><span class="pill miss">缺失</span></td><td class="why">输入类控件可 <code>focus()</code>，同时要处理滚动到可视区。</td><td class="center">P2</td></tr>
+      <tr><td class="name">展开 / 折叠树节点</td><td><span class="pill miss">缺失</span></td><td class="why">目前没有树控件，先有控件再谈动作。</td><td class="center">P2</td></tr>
+
+      <tr class="grp"><td colspan="4">中继器动作</td></tr>
+      <tr><td class="name">新增 / 移除排序</td><td><span class="pill no">不做</span></td><td class="why" rowspan="2">Asoar 的数据模型是「表格 + 数据集」，不是中继器。建议改造成一组「表格动作」：设置筛选、设置排序、设置页码、设置每页条数。</td><td class="center">P3</td></tr>
+      <tr><td class="name">新增 / 移除过滤器</td><td><span class="pill no">不做</span></td><td class="center">P3</td></tr>
+      <tr><td class="name">设置当前页</td><td><span class="pill no">不做</span></td><td class="why" rowspan="2">表格已有分页与每页条数的内部能力（<code>setTablePageSize</code>），本轮先不暴露成交互动作。</td><td class="center">P3</td></tr>
+      <tr><td class="name">设置每页项目数</td><td><span class="pill no">不做</span></td><td class="center">P3</td></tr>
+    </table>
+
+    <h3>3.2 触发器清单（图 3）</h3>
+    <table class="tbl">
+      <tr><th style="width:200px">Axure 触发</th><th style="width:110px">Asoar 现状</th><th>差在哪</th><th style="width:64px">归属</th></tr>
+      <tr><td class="name">鼠标按键按下时</td><td><span class="pill ok">完整</span></td><td class="why"><code>down</code></td><td class="center">—</td></tr>
+      <tr><td class="name">鼠标按键释放时</td><td><span class="pill ok">完整</span></td><td class="why"><code>up</code></td><td class="center">—</td></tr>
+      <tr><td class="name">鼠标移动时</td><td><span class="pill miss">缺失</span></td><td class="why">需要节流（≥16ms）与"只触发一次 / 持续触发"参数。</td><td class="center">P2</td></tr>
+      <tr><td class="name">鼠标移入时</td><td><span class="pill part">部分</span></td><td class="why"><code>hover</code> 是延时触发（默认 150ms），<code>hovering</code> 是立即触发；语义分裂，建议合并成「移入」并在参数里给延时。</td><td class="center">P1</td></tr>
+      <tr><td class="name">鼠标移出时</td><td><span class="pill ok">完整</span></td><td class="why"><code>leave</code></td><td class="center">—</td></tr>
+      <tr><td class="name">悬停超过 2 秒</td><td><span class="pill part">部分</span></td><td class="why">用 <code>hover</code> 把时长设为 2000ms 即可，但面板没有"悬停 2 秒"的预设/提示。</td><td class="center">P1</td></tr>
+      <tr><td class="name">点击并保持超过 2 秒</td><td><span class="pill part">部分</span></td><td class="why">用 <code>longpress</code> 设 2000ms，同理缺预设与"按住中"视觉反馈。</td><td class="center">P1</td></tr>
+      <tr><td class="name">键盘按键按下 / 松开</td><td><span class="pill miss">缺失</span></td><td class="why">现在只有箭头/Tab/Esc/R/L 等全局演示快捷键，没有"绑定某个键到某热区"。</td><td class="center">P1</td></tr>
+      <tr><td class="name">移动 / 旋转 / 改变大小</td><td><span class="pill miss">缺失</span></td><td class="why">需要"元素自身几何变化"的监听，先补移动类动作，再补监听。</td><td class="center">P2</td></tr>
+      <tr><td class="name">显示 / 隐藏</td><td><span class="pill miss">缺失</span></td><td class="why">依赖「显示/隐藏」动作先落地。</td><td class="center">P2</td></tr>
+      <tr><td class="name">获得焦点 / 失去焦点</td><td><span class="pill miss">缺失</span></td><td class="why">控件层已有 focus/blur 事件，可以桥接成触发器。</td><td class="center">P2</td></tr>
+      <tr><td class="name">选中项改变 / 选中 / 未选中</td><td><span class="pill miss">缺失</span></td><td class="why">需要控件"选中态"先有动作可设置。</td><td class="center">P2</td></tr>
+      <tr><td class="name">载入时</td><td><span class="pill part">部分</span></td><td class="why"><code>delay</code> 最小 80ms，能近似；应提供 0ms 的「进入页面/画板时」并区分"每次进入"与"仅首次"。</td><td class="center">P1</td></tr>
+      <tr class="grp"><td colspan="4">样式效果（伪类态）</td></tr>
+      <tr><td class="name">:鼠标悬停 / 按下 / 选定 / 禁用 / 获得焦点</td><td><span class="pill miss">缺失</span></td><td class="why">Asoar 有样式库与令牌，但没有"交互态样式"层：现在只能用悬停动作去改透明度/变体模拟。建议做成节点上的 5 个可选状态样式，导出成 CSS 伪类，零 JS 成本。</td><td class="center">P2</td></tr>
+    </table>
+
+    <div class="call">
+      <div class="ic" style="background:#3E6BE0">Σ</div>
+      <div><b>覆盖率小结：</b>动作完整 1 / 部分 3 / 缺失 14 / 不做 6；触发器完整 3 / 部分 4 / 缺失 13；样式效果 0 / 5。真正挡在你这次「点了不跳」前面的是命中口径，不是动作数量——所以 P0 先修点击，P1 再补动作。</div>
+    </div>
+  </section>
+
+  <!-- 04 -->
+  <section>
+    <div class="shead"><span class="sno">04</span><h2>需求清单：P0 修点击、P1 补能力、P2 做质感</h2></div>
+
+    <div class="lanes">
+      <div class="lane p0">
+        <header><b>P0 · 让「点了就该跳」成立</b><span>本轮必做</span></header>
+        <ol>
+          <li><b>命中穿透</b>：点击点下方若最上层元素没交互，按 z 序继续向下找带交互的元素。</li>
+          <li><b>整卡热区</b>：一键在卡片顶部生成透明热区（不挡视觉、默认不参与图层树选中）。</li>
+          <li><b>整画板热区</b>：允许画板作为交互源，空白处点击也能触发（含"点击任意处关闭"）。</li>
+          <li><b>跨页面目标</b>：目标帧下拉按「页面」分组 + 搜索，显示"页面 2 / 收益趋势"，并标注跨页。</li>
+          <li><b>死交互显性化</b>：动作=无、目标帧为空 → 连线标红、右栏警告、预览热区清单标红、导出体检 warn。</li>
+          <li><b>多动作有序队列</b>：同一触发可挂多条动作，按 1/2/3 顺序执行并支持"等待 N ms"。</li>
+        </ol>
+        <div class="foot">预计 3–4 天 · 影响 exporter / prototype / store / PrototypePanel · 旧文档零迁移</div>
+      </div>
+      <div class="lane p1">
+        <header><b>P1 · 对齐 Axure 主干</b><span>建议本轮选 6 项</span></header>
+        <ol>
+          <li><b>显示 / 隐藏</b>（任意元素，带淡入/滑动）</li>
+          <li><b>设置文本 / 设置图像</b>（支持变量插值）</li>
+          <li><b>基础变换</b>：移动 / 旋转 / 大小 / 不透明度 / 层级</li>
+          <li><b>控件态</b>：启用/禁用、选中/取消、设置下拉项</li>
+          <li><b>键盘触发</b>（任意键 / Enter / Esc）+ <b>载入时</b>（0ms）</li>
+          <li><b>链接三件套</b>：整页锚点滚动、关闭窗口、内部框架打开</li>
+        </ol>
+        <div class="foot">预计 6–8 天 · 可拆两批：动作类 / 触发类</div>
+      </div>
+      <div class="lane p2">
+        <header><b>P2 · 质感与高级态</b><span>下一轮</span></header>
+        <ol>
+          <li><b>样式效果</b>：<code>:hover</code> / <code>:active</code> / <code>:selected</code> / <code>:disabled</code> / <code>:focus</code>（导出成 CSS 伪类）</li>
+          <li><b>更多触发器</b>：鼠标移动、选中项改变、显示/隐藏、获得/失去焦点</li>
+          <li><b>移动/旋转/改变大小</b>触发（依赖 P1 变换动作）</li>
+          <li><b>树节点展开/折叠</b>（需先有树控件）</li>
+          <li><b>表格动作</b>替代中继器：筛选/排序/页码/每页条数</li>
+        </ol>
+        <div class="foot">预计 5–7 天 · 建议等 P0/P1 稳定后再排</div>
+      </div>
+    </div>
+
+    <h3>4.1 P0 验收标准（可跑，不靠肉眼）</h3>
+    <table class="tbl">
+      <tr><th style="width:190px">验收项</th><th>判定</th></tr>
+      <tr><td class="name">探针 B 转 PASS</td><td>卡片底框挂交互、点文案中心，当前帧切到目标帧。</td></tr>
+      <tr><td class="name">探针 C 转 PASS</td><td>连线挂画板，点空白处（画板无内容区域）仍能跳。</td></tr>
+      <tr><td class="name">跨页面 3 条</td><td>页面 1 画板 → 页面 2 画板 / 弹窗 / 条件分支，三条都能到；目标下拉能按页分组选中。</td></tr>
+      <tr><td class="name">穿透优先级 1 条</td><td>上下两层都带交互时，触发最上层；上层只带"无动作"时不拦截下层。</td></tr>
+      <tr><td class="name">动作队列 1 条</td><td>单击 → 设置变量 → 等待 300ms → 跳转，顺序与间隔可验证。</td></tr>
+      <tr><td class="name">死交互告警 1 条</td><td>新建「＋其它交互」不配置动作时，预览热区清单/画布/门禁三处都能看见。</td></tr>
+      <tr><td class="name">回归</td><td><code>verify:proto</code> 现有 36 条全绿；旧 <code>.as</code> 导出字节不变（无新字段时）。</td></tr>
+    </table>
+  </section>
+
+  <!-- 05 -->
+  <section>
+    <div class="shead"><span class="sno">05</span><h2>怎么落：模型与运行时的改动面</h2></div>
+    <div class="cols">
+      <div class="box">
+        <h3>数据模型（向前兼容）</h3>
+        <ul>
+          <li><code>PrototypeLink.action</code> 保留；新增可选 <code>actions: ActionStep[]</code>，旧文档读单动作，新文档读队列。</li>
+          <li><code>sourceKind: 'node' | 'frame'</code>：允许画板作为热区；<code>hitThrough</code> 默认 true，可关。</li>
+          <li>目标统一成 <code>target: {kind:'frame'|'url'|'node', id}</code>，页面只作为分组展示，不新增层级。</li>
+          <li>触发器枚举扩展：<code>keydown/keyup/enter/load/move/rotate/resize/show/hide/focus/blur/change</code>。</li>
+          <li>样式效果放节点 <code>states?: {hover?,active?,selected?,disabled?,focus?}</code>，导出成 CSS 伪类。</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>运行时与编辑器</h3>
+        <ul>
+          <li>导出侧在帧上挂一层点击代理：先取 <code>elementFromPoint</code>，无 link 时按 bbox + z 序向下找（数据里预生成命中级联表，避免 DOM 遍历）。</li>
+          <li><code>fire(link)</code> 改成 <code>runQueue(steps)</code>：逐步执行，支持 <code>wait</code>，弹窗/切帧会中断后续步骤。</li>
+          <li>新增 <code>applyElementAction</code>：显隐/文本/图像/变换/控件态共用一张动作表。</li>
+          <li>画布命中与运行时命中用同一份几何规则（现在画布选中最上层、运行时点最上层，二者一致；加穿透后要同步）。</li>
+          <li>导出体积预算：空文档 +0；常规 +2–6KB（不含图片）。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="call warn">
+      <div class="ic">!</div>
+      <div><b>最大风险点：</b>导出运行时是一段内联字符串脚本（<span class="mono">src/export/exporter.ts</span>），所有动作都从同一个 <code>fire()</code> 分派。加队列时若顺序处理不当，会连带影响现有的延时/长按/双击共存逻辑。我的做法是先补一层薄队列（只包现有动作），跑通 36 条旧验收后再往里加新动作。</div>
+    </div>
+  </section>
+
+  <!-- 06 -->
+  <section>
+    <div class="shead"><span class="sno">06</span><h2>需要你拍板的 4 件事</h2></div>
+    <div class="dec">
+      <div class="dec-row">
+        <div class="n">1</div>
+        <div class="bd">
+          <b>P0 是否按 6 项全做？</b>
+          <p>命中穿透 + 整卡热区 + 整画板热区 + 跨页面分组 + 死交互告警 + 动作队列。前两项直接解决你这次的"点了不跳"。</p>
+          <div class="opts">
+            <label><input type="radio" name="q1" checked /> 全做（推荐）</label>
+            <label><input type="radio" name="q1" /> 只做命中/热区（1–3）</label>
+            <label><input type="radio" name="q1" /> 先只做命中穿透</label>
+          </div>
+        </div>
+      </div>
+      <div class="dec-row">
+        <div class="n">2</div>
+        <div class="bd">
+          <b>命中穿透默认开还是默认关？</b>
+          <p>默认开：存量原型立刻变好点，但"上层元素故意挡住下层"的场景会变成可点；默认关：更可控，但用户仍会踩坑。</p>
+          <div class="opts">
+            <label><input type="radio" name="q2" checked /> 默认开，可单条关闭</label>
+            <label><input type="radio" name="q2" /> 默认关，面板里开</label>
+          </div>
+        </div>
+      </div>
+      <div class="dec-row">
+        <div class="n">3</div>
+        <div class="bd">
+          <b>P1 本轮做哪几项？</b>
+          <p>建议先做「显隐 / 文本 / 图像 / 变换 / 控件态 / 键盘+载入 / 链接三件套」里挑 6 项，一次做完再验。</p>
+          <div class="opts">
+            <label><input type="checkbox" checked /> 显隐 + 文本 + 图像</label>
+            <label><input type="checkbox" checked /> 移动/旋转/大小/透明度/层级</label>
+            <label><input type="checkbox" checked /> 键盘 + 载入时</label>
+            <label><input type="checkbox" /> 链接三件套（锚点/关窗/内框）</label>
+          </div>
+        </div>
+      </div>
+      <div class="dec-row">
+        <div class="n">4</div>
+        <div class="bd">
+          <b>中继器怎么处理？</b>
+          <p>Axure 的中继器动作（排序/筛选/分页）在 Asoar 里没有对应模型。建议明确不做，改用「表格动作」在 P3 补。</p>
+          <div class="opts">
+            <label><input type="radio" name="q4" checked /> 不做，改表格动作（推荐）</label>
+            <label><input type="radio" name="q4" /> 做一个简化版列表数据集</label>
+          </div>
+        </div>
+      </div>
+      <div class="dec-note">勾选只是给我看的方向标记；直接回一句「P0 全做、P1 按推荐」也可以。确认后我先出实现清单与文件级改动，再动代码。</div>
+    </div>
+  </section>
+
+  <footer>
+    <span>依据：Asoar V0.2.3 源码实测 · 探针产物见 <span class="mono">.verify/r14-nav/</span></span>
+    <span>2026-12-14 · 需求报告（未开工）</span>
+  </footer>
+</div>
+</body>
+</html>

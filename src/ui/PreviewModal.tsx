@@ -122,7 +122,9 @@ export function PreviewModal({ store, onClose }: { store: EditorStore; onClose: 
   const links = store.doc.prototype.links;
   const present = store.doc.prototype.present ?? { model: 'none', bg: '#000000' };
   const model = DEVICE_MODELS.find((m) => m.id === present.model) ?? DEVICE_MODELS[0];
-  const hasDevice = model.id !== 'none';
+  /* 第十五轮：网页页面不套机型外壳、不缩放，iframe 直接铺满预览区。 */
+  const pageMode = current?.page?.mode === 'page';
+  const hasDevice = !pageMode && model.id !== 'none';
   /* B3 修正：外壳按“画板尺寸 + 24px 机身”定尺寸，再整体等比缩放到预览区；
      iframe 始终保持画板原始 px，交给运行时按 1:1 渲染，避免和运行时 fit 叠成两次缩放。 */
   const frameW = current?.w || 390;
@@ -195,7 +197,7 @@ export function PreviewModal({ store, onClose }: { store: EditorStore; onClose: 
         </button>
       </header>
 
-      <div className="pv-body" ref={bodyRef}>
+      <div className={`pv-body${pageMode ? ' page' : ''}`} ref={bodyRef}>
         {frames.length === 0 ? (
           <div className="ws-empty" style={{ margin: 'auto', maxWidth: 420 }}>
             <b>还没有可预览的帧</b>
@@ -284,7 +286,7 @@ export function PreviewModal({ store, onClose }: { store: EditorStore; onClose: 
         </span>
 
         <div className="pv-right">
-          <div className="pv-zoom" role="group" aria-label="缩放">
+          <div className="pv-zoom" role="group" aria-label="缩放" style={pageMode ? { display: 'none' } : undefined}>
             {([75, 100, 'fit'] as ZoomMode[]).map((z) => (
               <button
                 key={String(z)}
@@ -360,6 +362,7 @@ export function PreviewModal({ store, onClose }: { store: EditorStore; onClose: 
             </button>
             {more && (
               <div className="pv-more">
+                {!pageMode && (
                 <label>
                   设备外壳
                   <Switch
@@ -370,6 +373,7 @@ export function PreviewModal({ store, onClose }: { store: EditorStore; onClose: 
                     }}
                   />
                 </label>
+                )}
                 <label>
                   热区高亮
                   <Switch
@@ -380,7 +384,9 @@ export function PreviewModal({ store, onClose }: { store: EditorStore; onClose: 
                     }}
                   />
                 </label>
-                {/* 第九轮 B3：演示机型与背景色（只影响预览，不改画板）。 */}
+                {/* 第九轮 B3：演示机型与背景色（只影响预览，不改画板）。
+                    网页页面没有“机型”这个概念，整块隐藏。 */}
+                {!pageMode && (
                 <label className="pv-more-col">
                   演示机型
                   <select
@@ -397,6 +403,7 @@ export function PreviewModal({ store, onClose }: { store: EditorStore; onClose: 
                     ))}
                   </select>
                 </label>
+                )}
                 {hasDevice && (
                   <label className="pv-more-col">
                     演示背景

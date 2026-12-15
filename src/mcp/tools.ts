@@ -43,7 +43,7 @@ export function toolList(): ToolDef[] {
       inputSchema: obj(
         {
           action: { type: 'string', enum: ['list', 'open', 'new', 'save', 'status', 'close'] },
-          path: { type: 'string', description: '相对工作区的 .asr.json 路径' },
+          path: { type: 'string', description: '相对工作区的 .as 路径（兼容旧 .asr.json）' },
           name: S,
           size: { type: 'string', description: '390x844' },
         },
@@ -186,7 +186,7 @@ export function callTool(ctx: McpCtx, name: string, args: Record<string, unknown
       const action = str('action');
       if (action === 'list') {
         const items = listDocs(ctx.workspace);
-        return { structured: { ok: true, docs: items }, text: items.length ? items.map((d) => `${d.file} · ${d.name} · ${d.frames} 帧`).join('\n') : '工作区里还没有 .asr.json' };
+        return { structured: { ok: true, docs: items }, text: items.length ? items.map((d) => `${d.file} · ${d.name} · ${d.frames} 帧`).join('\n') : '工作区里还没有 .as 工程' };
       }
       if (action === 'open') {
         const p = str('path');

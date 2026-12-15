@@ -6,6 +6,7 @@ const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
+const PKG_VERSION = require(path.join(ROOT, 'package.json')).version;
 const CLI = path.join(ROOT, 'dist-electron', 'asoard.cjs');
 const WS = path.join(ROOT, '.verify', 'r12', 'verify-mcp');
 const RESULT = [];
@@ -67,7 +68,7 @@ const toolCall = (mcp, name, args) => mcp.rpc('tools/call', { name, arguments: a
 async function main() {
   fs.rmSync(WS, { recursive: true, force: true });
   fs.mkdirSync(path.join(WS, 'proto'), { recursive: true });
-  spawnSync(process.execPath, [CLI, 'new', 'proto/ro.asr.json', '--workspace', WS], { encoding: 'utf8' });
+  spawnSync(process.execPath, [CLI, 'new', 'proto/ro.as', '--workspace', WS], { encoding: 'utf8' });
 
   const mcp = startMcp();
 
@@ -81,7 +82,13 @@ async function main() {
 
   // M02 legacy initialize 回退
   const init = await mcp.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'verify', version: '1' } });
-  check('M02 initialize 兼容', init.result?.protocolVersion === '2025-06-18' && init.result?.serverInfo?.name === 'asoard', init.result?.serverInfo);
+  check(
+    'M02 initialize 兼容',
+    init.result?.protocolVersion === '2025-06-18' &&
+      init.result?.serverInfo?.name === 'asoard' &&
+      init.result?.serverInfo?.version === PKG_VERSION,
+    init.result?.serverInfo,
+  );
 
   // M03 tools/list：14 个，全部带 outputSchema
   const tl = await mcp.rpc('tools/list', {});
@@ -110,7 +117,7 @@ async function main() {
   );
 
   // M06 新建文档 + status
-  const created = await toolCall(mcp, 'asr_doc', { action: 'new', path: 'proto/mcp.asr.json', name: 'MCP 演示' });
+  const created = await toolCall(mcp, 'asr_doc', { action: 'new', path: 'proto/mcp.as', name: 'MCP 演示' });
   const status = await toolCall(mcp, 'asr_doc', { action: 'status' });
   check('M06 建文档', created.result?.structuredContent?.ok === true && status.result?.structuredContent?.frames === 1, created.result?.structuredContent);
 
@@ -148,7 +155,7 @@ async function main() {
   mcp.child.kill();
 
   // M10 只读模式拒写
-  const ro = startMcp(['--doc', 'proto/ro.asr.json', '--read-only']);
+  const ro = startMcp(['--doc', 'proto/ro.as', '--read-only']);
   const write = await toolCall(ro, 'asr_batch', { ops: [{ op: 'frame.add', name: 'X' }] });
   ro.child.kill();
   check(

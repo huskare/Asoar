@@ -5,7 +5,7 @@ import { callTool, promptGet, promptList, readResource, resourceList, toolList, 
 
 const MODERN = '2026-07-28';
 const LEGACY = ['2025-11-25', '2025-06-18', '2024-11-05'];
-const SERVER_INFO = { name: 'asoard', title: 'Asoar', version: '0.2.1' };
+const SERVER_INFO = { name: 'asoard', title: 'Asoar', version: '0.2.3' };
 
 export interface McpOptions {
   workspace: string;

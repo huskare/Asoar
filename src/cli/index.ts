@@ -6,14 +6,15 @@ import { installHeadlessShim } from './core/shim';
 import { Session } from './core/session';
 import { runOps, type Op } from './core/ops';
 import { outline, frameDetail } from './core/inspect';
-import { listDocs, restoreLastSnapshot } from './core/io';
+import { listDocs, readDoc, restoreLastSnapshot, writeDoc } from './core/io';
+import { asDocPath, withProjectExt } from './core/paths';
 import { AsrError, toAsrError } from './core/errors';
 import { electronBinary } from './core/electron';
 import { startMcpServer } from '../mcp/server';
 
 installHeadlessShim();
 
-const VERSION = '0.2.1';
+const VERSION = '0.2.3';
 
 interface Args {
   _: string[];
@@ -89,9 +90,31 @@ function sizeOf(a: Args, dflt: [number, number]): [number, number] {
   return [Number(m[1]), Number(m[2])];
 }
 
+function cmdMigrate(a: Args): number {
+  const src = a._[1];
+  if (!src) throw new AsrError('E_ARGS', '用法：asoard migrate <old.asr.json> [out.as]');
+  const out = a._[2] || src.replace(/\.asr\.json$/i, '.as');
+  if (!/\.as$/i.test(out)) throw new AsrError('E_VALIDATE', `迁移目标必须是 .as：${out}`);
+  if (out === src) throw new AsrError('E_VALIDATE', '源和目标相同，迁移不会覆盖原文件');
+  const workspace = workspaceOf(a);
+  const loaded = readDoc(workspace, src);
+  loaded.doc.meta.appVersion = VERSION;
+  const abs = asDocPath(workspace, out);
+  if (fs.existsSync(abs) && !has(a, 'force')) {
+    throw new AsrError('E_CONFLICT', `目标已存在：${out}`, { hint: '换一个目标，或加 --force 覆盖' });
+  }
+  const res = writeDoc(workspace, out, loaded.doc);
+  print({ ok: true, from: src, to: out, bytes: res.bytes }, has(a, 'json'));
+  return 0;
+}
+
 function cmdNew(a: Args): number {
-  const file = a._[1];
-  if (!file) throw new AsrError('E_ARGS', '用法：asoard new <file.asr.json> [--name 名称] [--size 390x844]');
+  const raw = a._[1];
+  if (!raw) throw new AsrError('E_ARGS', '用法：asoard new <file.as> [--name 名称] [--size 390x844]');
+  if (/\.asr\.json$/i.test(raw)) {
+    throw new AsrError('E_VALIDATE', '旧 .asr.json 只读；新建请使用 .as', { hint: 'asoard migrate old.asr.json' });
+  }
+  const file = withProjectExt(raw);
   const [w, h] = sizeOf(a, [390, 844]);
   const s = Session.create(workspaceOf(a), file, { name: flag(a, 'name') || undefined, w, h });
   const frames = Number(flag(a, 'frames') || '1');
@@ -108,14 +131,14 @@ function cmdNew(a: Args): number {
 function cmdList(a: Args): number {
   const items = listDocs(workspaceOf(a));
   if (has(a, 'json')) print(items, true);
-  else if (!items.length) print('（工作区里还没有 .asr.json）', false);
+  else if (!items.length) print('（工作区里还没有 .as）', false);
   else print(items.map((d) => `${d.file}  ${d.name}  ${d.frames} 帧  ${(d.bytes / 1024).toFixed(1)}KB  v${d.appVersion}`).join('\n'), false);
   return 0;
 }
 
 function cmdInspect(a: Args): number {
   const file = a._[1];
-  if (!file) throw new AsrError('E_ARGS', '用法：asoard inspect <file.asr.json> [--frame id] [--depth 2]');
+  if (!file) throw new AsrError('E_ARGS', '用法：asoard inspect <file.as> [--frame id] [--depth 2]');
   const s = Session.open(workspaceOf(a), file, true);
   const out = flag(a, 'frame') ? frameDetail(s, flag(a, 'frame'), Number(flag(a, 'depth') || '2')) : outline(s);
   print(out, true);
@@ -124,7 +147,7 @@ function cmdInspect(a: Args): number {
 
 function cmdGate(a: Args): number {
   const file = a._[1];
-  if (!file) throw new AsrError('E_ARGS', '用法：asoard gate <file.asr.json>');
+  if (!file) throw new AsrError('E_ARGS', '用法：asoard gate <file.as>');
   const s = Session.open(workspaceOf(a), file, true);
   const items = s.gate();
   print(items, true);
@@ -133,11 +156,11 @@ function cmdGate(a: Args): number {
 
 function cmdExport(a: Args): number {
   const file = a._[1];
-  if (!file) throw new AsrError('E_ARGS', '用法：asoard export <file.asr.json> --html out.html [--png out.png]');
+  if (!file) throw new AsrError('E_ARGS', '用法：asoard export <file.as> --html out.html [--png out.png]');
   const s = Session.open(workspaceOf(a), file, true);
   const htmlOut = flag(a, 'html');
   if (!htmlOut) throw new AsrError('E_ARGS', '缺少 --html out.html');
-  const res = s.exportHtml(htmlOut, { presenter: has(a, 'presenter') });
+  const res = s.exportHtml(htmlOut, { presenter: has(a, 'presenter'), shell: !has(a, 'no-shell'), hotspots: !has(a, 'no-hotspots') });
   const out: Record<string, unknown> = { ok: true, html: res.file, bytes: res.bytes };
   if (has(a, 'gate')) {
     const items = s.gate();
@@ -165,7 +188,12 @@ function cmdShot(a: Args): number {
 
 function cmdUndo(a: Args): number {
   const file = a._[1];
-  if (!file) throw new AsrError('E_ARGS', '用法：asoard undo <file.asr.json>');
+  if (!file) throw new AsrError('E_ARGS', '用法：asoard undo <file.as>');
+  if (/\.asr\.json$/i.test(file)) {
+    throw new AsrError('E_VALIDATE', '旧 .asr.json 只读；先迁移为 .as 再回退', {
+      hint: `asoard migrate ${file}`,
+    });
+  }
   const r = restoreLastSnapshot(workspaceOf(a), file);
   if (!r.restored) {
     print({ ok: true, undone: 0, note: '没有留档可回退（第一次保存前没有旧版本）' }, has(a, 'json'));
@@ -186,7 +214,7 @@ function cmdRun(a: Args): number {
     size?: string;
     create?: boolean;
     ops?: Op[];
-    export?: { html?: string; png?: string; frame?: number; w?: number; h?: number; presenter?: boolean };
+    export?: { html?: string; png?: string; frame?: number; w?: number; h?: number; presenter?: boolean; shell?: boolean };
     gate?: boolean;
   };
   if (!plan.doc) throw new AsrError('E_VALIDATE', 'plan 缺少 doc 字段');
@@ -202,7 +230,7 @@ function cmdRun(a: Args): number {
   s.save(true);
   const out: Record<string, unknown> = { ok: true, doc: plan.doc, ops: results.length, saved: true, results: results.map((r) => r.note) };
   if (plan.export?.html) {
-    const r = s.exportHtml(plan.export.html, { presenter: plan.export.presenter === true });
+    const r = s.exportHtml(plan.export.html, { presenter: plan.export.presenter === true, shell: plan.export.shell !== false });
     out.html = { file: r.file, bytes: r.bytes };
     if (plan.export.png) {
       const absHtml = path.resolve(ws, plan.export.html);
@@ -234,6 +262,7 @@ function main(): void {
   }
   const table: Record<string, (x: Args) => number> = {
     new: cmdNew,
+    migrate: cmdMigrate,
     list: cmdList,
     inspect: cmdInspect,
     run: cmdRun,
@@ -251,15 +280,16 @@ function main(): void {
       [
         'asoard — Asoar 的 AI 直连入口',
         '',
-        '  asoard new <file.asr.json> [--name 名称] [--size 390x844] [--frames 3]',
+        '  asoard new <file.as> [--name 名称] [--size 390x844] [--frames 3]',
+        '  asoard migrate <old.asr.json> [out.as] [--force]',
         '  asoard list [--json]',
-        '  asoard inspect <file.asr.json> [--frame id] [--depth 2]',
+        '  asoard inspect <file.as> [--frame id] [--depth 2]',
         '  asoard run <plan.json> [--json]',
-        '  asoard export <file.asr.json> --html out.html [--png out.png] [--gate]',
-        '  asoard gate <file.asr.json>            # 退出码 2 = 有阻断项',
+        '  asoard export <file.as> --html out.html [--png out.png] [--gate]',
+        '  asoard gate <file.as>            # 退出码 2 = 有阻断项',
         '  asoard shot <page.html> --png out.png [--w 390 --h 844 --scale 2]',
-        '  asoard undo <file.asr.json>',
-        '  asoard mcp [--doc file.asr.json] [--read-only] [--workspace 目录]',
+        '  asoard undo <file.as>',
+        '  asoard mcp [--doc file.as] [--read-only] [--workspace 目录]',
         '',
         '公共参数：--workspace <目录>（默认当前目录） --json（机器可读输出）',
       ].join('\n'),

@@ -19,6 +19,23 @@ interface AsoarNativeApi {
     suggestedName: string,
   ) => Promise<{ ok: true; path: string; bytes: number } | { ok: false; canceled: true }>;
   reveal: (filePath: string) => Promise<boolean>;
+  openProject: (filePath?: string) => Promise<
+    | { ok: true; path: string; text: string; bytes: number; large: boolean }
+    | { ok: false; canceled?: true; error?: string }
+  >;
+  saveProject: (payload: {
+    path?: string | null;
+    text: string;
+    suggestedName: string;
+    forceDialog?: boolean;
+  }) => Promise<
+    { ok: true; path: string; bytes: number } | { ok: false; canceled?: true; error?: string }
+  >;
+  onSaveRequest: (cb: () => void) => () => void;
+  reportSaveResult: (ok: boolean) => Promise<boolean>;
+  onOpenPath: (cb: (filePath: string) => void) => () => void;
+  projectReady: () => void;
+  setDirty: (dirty: boolean) => void;
 }
 
 interface Window {

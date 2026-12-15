@@ -18,6 +18,7 @@ export const SHORTCUT_SPECS: ShortcutSpec[] = [
   { group: '文件', label: '新建原型', keys: ['Ctrl', 'N'] },
   { group: '文件', label: '打开本地文件', keys: ['Ctrl', 'O'] },
   { group: '文件', label: '立即保存', keys: ['Ctrl', 'S'] },
+  { group: '文件', label: '另存为', keys: ['Ctrl', 'Shift', 'S'] },
   { group: '文件', label: '导出 HTML', keys: ['Ctrl', 'Shift', 'E'] },
   { group: '编辑', label: '撤销', keys: ['Ctrl', 'Z'] },
   { group: '编辑', label: '重做', keys: ['Ctrl', 'Shift', 'Z'] },
@@ -74,6 +75,8 @@ export interface ShortcutActions {
   onShowShortcuts: () => void;
   onNew: () => void;
   onOpen: () => void;
+  onSave: () => void;
+  onSaveAs: () => void;
 }
 
 const isTypingTarget = (target: EventTarget | null): boolean => {
@@ -211,8 +214,10 @@ export function useEditorShortcuts(
           else store.deleteSelection();
           break;
         case 'Ctrl+S':
-          store.flushSave();
-          store.showHint('已保存到本地');
+          actions.onSave();
+          break;
+        case 'Ctrl+Shift+S':
+          actions.onSaveAs();
           break;
         case 'Ctrl+N':
           store.flushSave();

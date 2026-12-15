@@ -18,7 +18,7 @@ export function ensureInside(workspace: string, target: string): string {
   const realBase = fs.existsSync(probe) ? fs.realpathSync.native(probe) : probe;
   const real = tail.length ? path.join(realBase, ...tail) : realBase;
   const rel = path.relative(ws, real);
-  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+  if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
     throw new AsrError('E_PATH', `路径不在工作区内：${target}`, {
       hint: `允许的根目录是 ${ws}`,
     });
@@ -28,12 +28,18 @@ export function ensureInside(workspace: string, target: string): string {
 
 export function asDocPath(workspace: string, p: string): string {
   const abs = ensureInside(workspace, p);
-  if (!/\.asr\.json$/i.test(abs)) {
-    throw new AsrError('E_VALIDATE', `原型文件必须用 .asr.json 结尾：${p}`, {
-      hint: '例如 proto/settle.asr.json',
+  if (!/\.(as|asr\.json)$/i.test(abs)) {
+    throw new AsrError('E_VALIDATE', `原型文件必须用 .as 或 .asr.json 结尾：${p}`, {
+      hint: '例如 proto/settle.as',
     });
   }
   return abs;
+}
+
+/** `new` 未写扩展名时补 `.as`；显式写了别的后缀则原样交给 asDocPath 拒绝。 */
+export function withProjectExt(p: string): string {
+  if (/\.as$/i.test(p)) return p;
+  return path.extname(p) ? p : `${p}.as`;
 }
 
 export function ensureDirFor(file: string): void {

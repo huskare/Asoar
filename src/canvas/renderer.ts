@@ -1,6 +1,6 @@
 import type { CanvasKit, Canvas, Paint, Surface } from 'canvaskit-wasm';
 import type { AsoarDoc, NodeId, SceneNode } from '../model/types';
-import { descendantsOf, frameContent, framesOf } from '../model/geometry';
+import { descendantsOf, frameContent, framesOf, isPageFrame } from '../model/geometry';
 import type { EditorMode, Viewport } from '../model/store';
 import type { SnapGuide } from '../model/snapping';
 import { shadowSpecOf } from '../model/shadow';
@@ -191,16 +191,20 @@ export class CanvasRenderer {
     const r = Math.max(0, frame.radius);
     const rect = this.ck.XYWHRect(frame.x, frame.y, frame.w, frame.h);
     const rrect = this.ck.RRectXY(rect, r, r);
+    // 第十五轮：网页页面不投影、不裁剪——它是“无限画布”，不是浮起来的卡片。
+    const pageMode = isPageFrame(frame);
 
     // 帧投影：与设计稿的 lg 阴影一致，让画板从浅色底上“浮”起来。
-    this.shadowPaint.setShader(null);
-    this.shadowPaint.setColor(this.ck.Color4f(0.08, 0.12, 0.24, 0.22));
-    const blur = this.ck.MaskFilter.MakeBlur(this.ck.BlurStyle.Normal, 22, true);
-    this.shadowPaint.setMaskFilter(blur);
-    const shadowRect = this.ck.XYWHRect(frame.x, frame.y + 16, frame.w, frame.h);
-    ctx.drawRRect(this.ck.RRectXY(shadowRect, r, r), this.shadowPaint);
-    this.shadowPaint.setMaskFilter(null);
-    blur.delete();
+    if (!pageMode) {
+      this.shadowPaint.setShader(null);
+      this.shadowPaint.setColor(this.ck.Color4f(0.08, 0.12, 0.24, 0.22));
+      const blur = this.ck.MaskFilter.MakeBlur(this.ck.BlurStyle.Normal, 22, true);
+      this.shadowPaint.setMaskFilter(blur);
+      const shadowRect = this.ck.XYWHRect(frame.x, frame.y + 16, frame.w, frame.h);
+      ctx.drawRRect(this.ck.RRectXY(shadowRect, r, r), this.shadowPaint);
+      this.shadowPaint.setMaskFilter(null);
+      blur.delete();
+    }
 
     // 帧底色（支持渐变）。
     this.fillWith(frame, this.fillPaint);
@@ -213,9 +217,9 @@ export class CanvasRenderer {
       for (const n of descendantsOf(state.doc, id, true)) looseIds.add(n.id);
     }
 
-    // 帧内容裁剪。
+    // 帧内容裁剪（页面帧不裁剪）。
     ctx.save();
-    ctx.clipRRect(rrect, this.ck.ClipOp.Intersect, true);
+    if (!pageMode) ctx.clipRRect(rrect, this.ck.ClipOp.Intersect, true);
     const content = frameContent(state.doc, frame.id);
     for (const node of content) {
       if (looseIds.has(node.id)) continue;

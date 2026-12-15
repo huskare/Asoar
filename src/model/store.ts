@@ -1,12 +1,17 @@
 import type {
   AsoarDoc,
+  AssetId,
   Dataset,
   DatasetField,
   ControlSpec,
+  ListOp,
   NodeId,
   Page,
+  PageStyle,
   PanelSpec,
+  PrototypeActionId,
   PrototypeLink,
+  PrototypeStep,
   PrototypeVar,
   PinSide,
   SceneNode,
@@ -33,6 +38,8 @@ import {
   nodesBounds,
   pageFrames,
   pageOfFrame,
+  pageTargetSize,
+  isPageFrame,
   pointInNode,
   topLevelSelection,
   type Bounds,
@@ -59,12 +66,15 @@ import { controlFromGroup, nextControlName } from './control';
 import type { SnapGuide, SnapMeasure } from './snapping';
 // 样式令牌：控制中心用「旧值 → 新值」的字面量映射横扫全文档，避免给节点加引用字段。
 import {
+  parseThemePack,
   resolveComponentStyles,
   resolveTokens,
+  themePackFromDoc,
   type ComponentStyle,
   type StylePatch,
   type StyleScope,
   type StyleToken,
+  type ThemePack,
 } from './styles';
 // 表格（第五轮）：结构 → 几何重建 → 角色主题。全部是纯函数，store 只负责挂历史与选区。
 import {
@@ -81,7 +91,7 @@ import {
   TABLE_MIN_COL_W,
   TABLE_MAX_COL_W,
 } from './table';
-import { DEFAULT_TABLE_THEME, tableThemeById } from './tableThemes';
+import { DEFAULT_TABLE_THEME, isTableRoleToken, tableThemeById } from './tableThemes';
 // 第六轮 T1：历史栈增量（浅索引 + 字段级 delta，ASOAR_LEGACY_HISTORY=1 回退全量）。
 import { applyDelta, diffDocs, snapshotDoc, type Delta, type DocSnap } from './history';
 // 第六轮 T0：文本度量与自动高度。
@@ -214,7 +224,12 @@ export class EditorStore {
   hint = '';
   version = 0;
   savedAt = 0;
+  /** localStorage 自动保存是否还在等写盘（决定顶栏“保存中…”）。 */
   dirty = false;
+  /** 当前工程对应的 `.as` 文件；null = 还没落过盘，只存在本机草稿里。 */
+  filePath: string | null = null;
+  /** 相对 `.as` 文件是否有未保存修改；只有 markFileSaved() 会清掉。 */
+  fileDirty = false;
 
   private listeners = new Set<() => void>();
   private undoStack: HistoryEntry[] = [];
@@ -245,6 +260,9 @@ export class EditorStore {
     if (!this.doc.activePageId || !this.doc.pages.some((p) => p.id === this.doc.activePageId)) {
       this.doc.activePageId = this.doc.pages[0].id;
     }
+    /* 第十五轮：打开的旧文档里，页面帧的尺寸可能落后于内容（比如模板升级过），
+       构造时先收敛一次，画布与导出才不会出现两套尺寸。 */
+    this.syncPageFrames();
     this.fitQueued = true;
   }
 
@@ -265,6 +283,7 @@ export class EditorStore {
 
   private scheduleSave(): void {
     this.dirty = true;
+    this.fileDirty = true;
     window.clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => {
       // 预览期间内存里的 doc 是“假样子”，此刻落盘会把预览当成真实样式存下来。
@@ -283,6 +302,21 @@ export class EditorStore {
     saveDoc(this.doc, true);
     this.savedAt = Date.now();
     this.dirty = false;
+  }
+
+  /** 打开 `.as` 后绑定路径：不改变文档内容，也不动脏标记。 */
+  setFilePath(path: string | null): void {
+    this.filePath = path;
+    this.notify();
+  }
+
+  /** 主进程写盘成功后调用：此时 localStorage 草稿与文件内容一致。 */
+  markFileSaved(path: string): void {
+    this.filePath = path;
+    this.fileDirty = false;
+    this.dirty = false;
+    this.savedAt = Date.now();
+    this.notify();
   }
 
   touch(): void {
@@ -325,6 +359,8 @@ export class EditorStore {
     if (!this.pendingChanged) return;
     // 主组件改动后同步所有实例；必须放在快照之前，撤销才能回到同步后的完整状态。
     this.syncInstances();
+    // 第十五轮：页面帧的宽高由内容决定，几何变化后在这里一次性收敛。
+    this.syncPageFrames();
     // 同步可能删掉主组件已移除的子图层，选区要跟着收敛。
     this.pruneSelection();
 
@@ -1073,6 +1109,64 @@ export class EditorStore {
     return f;
   }
 
+  /**
+   * 第十五轮：新建「网页页面」画板。
+   * 与设备画板的区别只有一个字段（page），但尺寸语义完全不同：
+   * 这里给的 1440×900 只是设计起点，内容长出边界后自动变大。
+   */
+  addPageFrame(at?: { x: number; y: number }): SceneNode {
+    const x = Math.round(at?.x ?? this.viewport.x + 80);
+    const y = Math.round(at?.y ?? this.viewport.y + 60);
+    let frame: SceneNode | null = null;
+    this.run('新建网页页面', () => {
+      const f = this.addFrame({ x, y, w: 1440, h: 900 }, `页面 ${this.pageFrames().length + 1}`);
+      f.page = { mode: 'page', align: 'center', fill: '#FFFFFF' };
+      f.radius = 0;
+      f.shadow = 'none';
+      frame = f;
+    });
+    return frame as unknown as SceneNode;
+  }
+
+  /** 把普通画板切成网页页面（右栏开关），或改回设备画板。 */
+  setPageMode(id: NodeId, on: boolean): void {
+    const f = this.doc.nodes[id];
+    if (!f || f.type !== 'frame') return;
+    this.run(on ? '切换为网页页面' : '切换为设备画板', () => {
+      if (on) {
+        f.page = { mode: 'page', align: f.page?.align ?? 'center', fill: f.page?.fill ?? f.fill ?? '#FFFFFF' };
+      } else {
+        delete f.page;
+      }
+    });
+  }
+
+  /** 页面样式：对齐 / 填充 / 背景图。只对页面帧生效。 */
+  setPageStyle(id: NodeId, patch: Partial<PageStyle>): void {
+    const f = this.doc.nodes[id];
+    if (!f || f.type !== 'frame' || f.page?.mode !== 'page') return;
+    this.run('调整页面样式', () => {
+      f.page = { ...(f.page ?? { mode: 'page', align: 'center', fill: '#FFFFFF' }), ...patch, mode: 'page' };
+    });
+  }
+
+  /**
+   * 页面帧尺寸收敛：宽高 = max(当前, 内容包围盒)。
+   * 只放大不缩小，避免删掉一行字后整页突然塌陷、画布上的对齐全乱。
+   */
+  syncPageFrames(): number {
+    let changed = 0;
+    for (const f of framesOf(this.doc)) {
+      if (!isPageFrame(f)) continue;
+      const t = pageTargetSize(this.doc, f);
+      if (t.w === f.w && t.h === f.h) continue;
+      f.w = t.w;
+      f.h = t.h;
+      changed++;
+    }
+    return changed;
+  }
+
   /** 切换“新建画板”使用的设备预设（右栏与画布空拖共用）。 */
   setFramePreset(id: string): void {
     if (!devicePresetById(id)) return;
@@ -1106,6 +1200,11 @@ export class EditorStore {
   setFrameSize(id: NodeId, w: number, h: number): void {
     const f = this.doc.nodes[id];
     if (!f || f.type !== 'frame') return;
+    // 页面帧的宽高由内容决定，手动改尺寸没有意义，直接忽略（UI 侧已置灰）。
+    if (isPageFrame(f)) {
+      this.showHint('网页页面的宽高随内容自动延伸，不需要手动设置');
+      return;
+    }
     const nextW = Math.max(24, Math.round(w));
     const nextH = Math.max(24, Math.round(h));
     if (f.w === nextW && f.h === nextH) return;
@@ -2489,6 +2588,68 @@ export class EditorStore {
     return touched;
   }
 
+  /**
+   * 第十三轮 P0 T1：一次把某套主题刷到作用域内**所有**表格。
+   *
+   * 为什么需要它：setTableTheme 一次只认一张表，而「按系统规范出原型」的客户
+   * 往往有 5–20 张表；逐张点选既慢又容易漏。这里复用同一条主题落地链路
+   * （applyTableTheme → layoutTable），所以批量与单张的外观逐像素一致，
+   * 且整批只占一条撤销记录。
+   */
+  applyTableThemeAll(themeId: string, scope: StyleScope = 'doc'): { tables: number; cells: number } {
+    const theme = tableThemeById(themeId);
+    const roots = this.scopeNodes(scope).filter((n) => isTableRoot(n));
+    if (!roots.length) {
+      this.showHint('当前范围里没有表格：先插入一张表格，或把范围切到「全部页面」');
+      return { tables: 0, cells: 0 };
+    }
+    let tables = 0;
+    let cells = 0;
+    this.run(`全部表格换主题「${theme.name}」`, () => {
+      const res = this.applyAllTablesSilently(theme.id);
+      tables = res.tables;
+      cells = res.cells;
+    });
+    this.showHint(`已把「${theme.name}」应用到 ${tables} 张表格：${cells} 个单元格文案不变`);
+    return { tables, cells };
+  }
+
+  /** 无历史的批量落地：供 applyTableThemeAll 与主题包导入复用（事务由调用方开）。 */
+  private applyAllTablesSilently(themeId: string): { tables: number; cells: number } {
+    const theme = tableThemeById(themeId);
+    let tables = 0;
+    let cells = 0;
+    const roots = this.scopeNodes('doc').filter((n) => isTableRoot(n));
+    for (const root of roots) {
+      const model = (root as SceneNode & { table: TableModel }).table;
+      model.zebra = theme.zebra ?? false;
+      model.rowh = theme.rowh ?? 54;
+      applyTableTheme(this.doc, root, model, theme.id);
+      tables += 1;
+      cells += model.cells.length * model.cols.length;
+    }
+    return { tables, cells };
+  }
+
+  /**
+   * 第十三轮 P0 T0：令牌改动后重刷所有「系统主题」表格。
+   *
+   * 普通令牌横扫只改字面量相同的地方；系统主题的表格颜色是上一次解析的旧值，
+   * 若不只重刷，会出现「容器换了、表头没换」的半套效果。重刷走同一条
+   * applyTableTheme，幂等且不碰文案。
+   */
+  private reapplyTokenizedTables(scope: StyleScope = 'doc'): number {
+    let count = 0;
+    for (const root of this.scopeNodes(scope)) {
+      if (!isTableRoot(root)) continue;
+      const model = (root as SceneNode & { table: TableModel }).table;
+      if (!tableThemeById(model.themeId).tokenized) continue;
+      applyTableTheme(this.doc, root, model, model.themeId);
+      count += 1;
+    }
+    return count;
+  }
+
   /** 表格开关类选项：表头 / 斑马纹 / 行高 / 首列标题。 */
   setTableOption(
     rootId: NodeId,
@@ -3375,14 +3536,24 @@ export class EditorStore {
     return count;
   }
 
-  /** 批量统一所有组件/实例的样式（控制中心的“统一组件样式”）。 */
+  /**
+   * 批量统一所有组件/实例的样式（控制中心的“统一组件样式”）。
+   *
+   * 第十三轮 P0 T2：表格是「角色树」而不是普通组件——扁平补丁会把表头/斑马/线
+   * 压成同一个颜色（第十三轮实测：残留 5 种颜色，半灰半主题）。因此这里显式跳过
+   * 表格根及其子树，并把跳过的张数回报给用户，引导改用表格主题。
+   */
   restyleComponents(patch: StylePatch, scope: StyleScope = 'doc'): number {
     if (!Object.keys(patch).length) return 0;
-    const roots = this.scopeNodes(scope).filter((n) => n.isComponent || n.instanceOf);
+    const all = this.scopeNodes(scope).filter((n) => n.isComponent || n.instanceOf);
+    const tables = all.filter((n) => isTableRoot(n));
+    const roots = all.filter((n) => !isTableRoot(n));
     let count = 0;
     this.run('统一组件样式', () => {
       for (const root of roots) {
         for (const n of [root, ...descendantsOf(this.doc, root.id)]) {
+          // 实例内部的表格同样受保护（表格根可以作为实例子树出现）。
+          if (isTableRoot(n) || ancestorsOf(this.doc, n.id).some((a) => isTableRoot(a))) continue;
           const next = this.stylePatchFor(n, patch);
           if (!next) continue;
           this.patchNode(n.id, next);
@@ -3390,6 +3561,9 @@ export class EditorStore {
         }
       }
     });
+    if (tables.length) {
+      this.showHint(`已统一 ${count} 个图层；跳过 ${tables.length} 张表格（表格请用「表格主题」改，避免表头/斑马纹被压平）`);
+    }
     return count;
   }
 
@@ -3430,11 +3604,64 @@ export class EditorStore {
         this.doc.styles = { ...(this.doc.styles ?? {}), [id]: next };
         // 联动命名样式库：否则下次套用旧样式会把刚改掉的旧颜色又贴回来。
         this.rewriteStyleLibrary(token, prev, next);
+        // P0 T0：表格角色令牌改动后，重刷所有「系统主题」表格（避免半套换皮）。
+        if (isTableRoleToken(id)) this.reapplyTokenizedTables(scope);
       });
     } finally {
       this.applyingStyle = prevFlag;
     }
     return count;
+  }
+
+  /**
+   * 第十三轮 P0 T3：导出当前文档的主题包（.asr-theme.json）。
+   *
+   * 只导出「与默认值不同」的令牌 + 样式库 + 首个表格的默认主题，
+   * 因此同一个客户的设计系统可以压成几百字节，贴进 IM 就能交付。
+   */
+  exportThemePack(name?: string): ThemePack {
+    const firstTable = Object.values(this.doc.nodes).find((n) => isTableRoot(n)) as
+      | (SceneNode & { table: TableModel })
+      | undefined;
+    return themePackFromDoc(
+      this.doc,
+      name?.trim() || this.doc.name || '未命名主题',
+      firstTable?.table.themeId ?? DEFAULT_TABLE_THEME,
+    );
+  }
+
+  /**
+   * 导入主题包：令牌 + 样式库 + 表格默认主题，一个事务、一步撤销。
+   * 校验失败不会写半个文档（parseThemePack 先全量校验，再落地）。
+   */
+  applyThemePack(raw: unknown): { ok: boolean; errors: string[]; warnings: string[]; tables: number } {
+    const checked = parseThemePack(raw);
+    if (!checked.pack) {
+      const first = checked.errors[0] ?? '主题包格式不正确';
+      this.showHint(`主题包导入失败：${first}`);
+      return { ok: false, errors: checked.errors, warnings: checked.warnings, tables: 0 };
+    }
+    const pack = checked.pack;
+    let tables = 0;
+    this.run(`导入主题包「${pack.name}」`, () => {
+      this.doc.styles = { ...(this.doc.styles ?? {}), ...pack.tokens };
+      if (pack.componentStyles?.length) {
+        // 按 id 合并：包里没有的旧样式保留，包里的覆盖同名项。
+        const current = this.doc.componentStyles?.length
+          ? this.doc.componentStyles
+          : resolveComponentStyles(this.doc);
+        const byId = new Map(current.map((s) => [s.id, s]));
+        for (const s of pack.componentStyles) byId.set(s.id, { ...s, patch: { ...s.patch } });
+        this.doc.componentStyles = [...byId.values()];
+      }
+      if (pack.tableThemeId) tables = this.applyAllTablesSilently(pack.tableThemeId).tables;
+      // 令牌变了：没有指定表格主题时，至少把系统主题的表格重刷一遍。
+      tables = Math.max(tables, this.reapplyTokenizedTables('doc'));
+    });
+    this.showHint(
+      `已导入主题包「${pack.name}」：${Object.keys(pack.tokens).length} 个令牌${tables ? `、${tables} 张表格` : ''}`,
+    );
+    return { ok: true, errors: [], warnings: checked.warnings, tables };
   }
 
   /** 令牌变化时同步改写落盘的样式库（与节点横扫同一套“旧值 → 新值”规则）。 */
@@ -3946,15 +4173,21 @@ export class EditorStore {
     transition: PrototypeLink['transition']['type'] = 'slide',
   ): string | null {
     const source = this.doc.nodes[sourceNodeId];
-    if (!source || source.type === 'frame') {
-      this.showHint('请用帧内的元素作为热区，再连到目标帧');
+    /* 第十五轮：网页页面之间是“整页替换”，默认淡入比滑动自然。 */
+    const srcFrameForTransition = source ? frameOf(this.doc, source.id) : null;
+    if (srcFrameForTransition && isPageFrame(srcFrameForTransition) && transition === 'slide') {
+      transition = 'fade';
+    }
+    if (!source) {
+      this.showHint('先选中一个热区（元素或画板），再连到目标帧');
       return null;
     }
     if (!targetFrameId) {
       this.showHint('先选择目标帧');
       return null;
     }
-    if (sourceNodeId === targetFrameId) {
+    // 第十四轮：整画板热区——帧上的连线只防「点自己」，不再禁止帧当热区。
+    if (source.type !== 'frame' && sourceNodeId === targetFrameId) {
       this.showHint('热区不能跳到自己所在的帧');
       return null;
     }
@@ -3973,7 +4206,11 @@ export class EditorStore {
         trigger: 'click',
         action: 'navigate',
         targetFrameId,
-        transition: { type: transition, duration: 260, direction: 'left', easing: 'ease-out' },
+        // 整画板热区默认不做转场（点空白就闪一下，比整页滑走更不吓人）。
+        transition:
+          source.type === 'frame'
+            ? { type: 'fade', duration: 180, easing: 'ease-out' }
+            : { type: transition, duration: 260, direction: 'left', easing: 'ease-out' },
       });
       this.selectedLinkId = id;
       this.selection = [];
@@ -4009,8 +4246,8 @@ export class EditorStore {
    */
   addBlankLink(sourceNodeId: NodeId): string | null {
     const source = this.doc.nodes[sourceNodeId];
-    if (!source || source.type === 'frame') {
-      this.showHint('请用帧内的元素作为热区');
+    if (!source) {
+      this.showHint('先选中一个热区（元素或画板）');
       return null;
     }
     const id = uid('l');
@@ -4026,6 +4263,70 @@ export class EditorStore {
       this.selection = [];
     });
     return id;
+  }
+
+  /* ---------------- 第十四轮：动作队列（一个触发的多步动作） ---------------- */
+
+  /** 在主动作后追加一步；返回新步骤的下标（失败 -1）。 */
+  addStep(linkId: string, action: PrototypeActionId = 'none'): number {
+    const link = this.doc.prototype.links.find((l) => l.id === linkId);
+    if (!link) return -1;
+    let index = -1;
+    this.run('加一步动作', () => {
+      if (!link.then) link.then = [];
+      link.then.push({ action });
+      index = link.then.length - 1;
+    });
+    return index;
+  }
+
+  updateStep(linkId: string, index: number, patch: Partial<PrototypeStep>): void {
+    this.run('修改动作', () => {
+      const link = this.doc.prototype.links.find((l) => l.id === linkId);
+      const step = link?.then?.[index];
+      if (!step) return;
+      Object.assign(step, patch);
+      if (patch.action) {
+        // 与 updateLink 同一口径：换动作就把上一个动作的专属参数收干净。
+        if (patch.action !== 'openmodal' && patch.action !== 'switchmodal') delete step.modal;
+        if (patch.action !== 'variant') delete step.variant;
+        if (patch.action !== 'scrollin') delete step.scrollin;
+        if (patch.action !== 'setvar') delete step.setvar;
+        if (patch.action !== 'setvarmode') delete step.varMode;
+        if (patch.action !== 'cond') {
+          delete step.when;
+          delete step.cond;
+        }
+        if (patch.action !== 'show' && patch.action !== 'hide' && patch.action !== 'toggle') delete step.showhide;
+        if (patch.action !== 'settext') delete step.settext;
+        if (patch.action !== 'setimage') delete step.setimage;
+        if (patch.action !== 'transform') delete step.transform;
+        if (patch.action !== 'list') delete step.list;
+        if (patch.action !== 'navigate' && patch.action !== 'cond') delete step.targetFrameId;
+      }
+    });
+  }
+
+  removeStep(linkId: string, index: number): void {
+    this.run('删除一步动作', () => {
+      const link = this.doc.prototype.links.find((l) => l.id === linkId);
+      if (!link?.then) return;
+      link.then.splice(index, 1);
+      if (link.then.length === 0) delete link.then;
+    });
+  }
+
+  /** 上移 / 下移一步（dir = -1 / +1）。 */
+  moveStep(linkId: string, index: number, dir: -1 | 1): void {
+    this.run('调整动作顺序', () => {
+      const link = this.doc.prototype.links.find((l) => l.id === linkId);
+      const arr = link?.then;
+      if (!arr) return;
+      const j = index + dir;
+      if (j < 0 || j >= arr.length) return;
+      const [item] = arr.splice(index, 1);
+      arr.splice(j, 0, item);
+    });
   }
 
   /* ---------------- 变量（第五轮 P2） ---------------- */
@@ -4101,8 +4402,83 @@ export class EditorStore {
           delete l.when;
           delete l.cond;
         }
+        /* 第十四轮：图层类动作与列表动作的专属参数同样要收。 */
+        if (patch.action !== 'show' && patch.action !== 'hide' && patch.action !== 'toggle') delete l.showhide;
+        if (patch.action !== 'settext') delete l.settext;
+        if (patch.action !== 'setimage') delete l.setimage;
+        if (patch.action !== 'transform') delete l.transform;
+        if (patch.action !== 'list') delete l.list;
       }
     });
+  }
+
+  /* ---------------- 第十四轮：列表数据集（中继器简化版） ---------------- */
+
+  /** 把选中的容器标成「列表数据集」；模板默认取第一个直接子层。 */
+  bindList(nodeId: NodeId): boolean {
+    const n = this.doc.nodes[nodeId];
+    if (!n || (n.type !== 'group' && n.type !== 'frame')) {
+      this.showHint('先选中一个容器（组），列表要有一个模板子层');
+      return false;
+    }
+    if (!n.children?.length) {
+      this.showHint('这个容器里还没有模板：先画一行卡片并编组，再设为列表');
+      return false;
+    }
+    const ds = this.doc.datasets?.[0];
+    this.run('设为列表数据集', () => {
+      n.list = {
+        datasetId: ds?.id ?? '',
+        templateId: n.children![0],
+        rowGap: 8,
+        pageSize: 0,
+        sortDir: 'asc',
+        filterOp: 'eq',
+      };
+    });
+    return true;
+  }
+
+  updateList(nodeId: NodeId, patch: Partial<NonNullable<SceneNode['list']>>): void {
+    const n = this.doc.nodes[nodeId];
+    if (!n?.list) return;
+    this.run('修改列表数据集', () => {
+      n.list = { ...n.list!, ...patch };
+    });
+  }
+
+  unbindList(nodeId: NodeId): void {
+    const n = this.doc.nodes[nodeId];
+    if (!n?.list) return;
+    this.run('取消列表数据集', () => {
+      delete n.list;
+    });
+  }
+
+  /** 图片资源：设置图像动作要用的“换图”目标（dataUrl 直接存文档，导出内联）。 */
+  addAsset(dataUrl: string, name = '图片'): AssetId | null {
+    if (!dataUrl.startsWith('data:image/')) return null;
+    const id = uid('a') as AssetId;
+    this.run('添加图片资源', () => {
+      this.doc.assets[id] = { id, kind: 'image', mime: dataUrl.slice(5, dataUrl.indexOf(';')), dataUrl, name };
+    });
+    return id;
+  }
+
+  /** 列表数据集运行期操作的默认参数（面板选动作时用它补齐，避免半截配置）。 */
+  defaultListAction(listId: NodeId, op: ListOp = 'sort'): NonNullable<PrototypeStep['list']> {
+    const list = this.doc.nodes[listId]?.list;
+    const ds = (this.doc.datasets ?? []).find((d) => d.id === list?.datasetId);
+    return {
+      listId,
+      op,
+      key: ds?.fields[0]?.key ?? '',
+      dir: op === 'sort' ? list?.sortDir ?? 'asc' : undefined,
+      cmp: op === 'filter' ? list?.filterOp ?? 'eq' : undefined,
+      value: op === 'filter' ? list?.filterValue ?? '' : undefined,
+      index: 0,
+      size: list?.pageSize ?? 0,
+    };
   }
 
   /** 拖连线端点改目标：只换目标，不动触发与转场（用户的设置要留住）。 */

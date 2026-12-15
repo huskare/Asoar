@@ -25,10 +25,16 @@ export function Editor({
   store,
   onExit,
   onCreateNew,
+  onSave,
+  onSaveAs,
+  onOpenFile,
 }: {
   store: EditorStore;
   onExit: () => void;
   onCreateNew: (name: string, template: TemplateKind) => void;
+  onSave: () => Promise<boolean>;
+  onSaveAs: () => Promise<boolean>;
+  onOpenFile: () => void;
 }): JSX.Element {
   useStoreVersion(store);
   const [preview, setPreview] = useState(false);
@@ -86,9 +92,11 @@ export function Editor({
       onExport: showExport,
       onShowShortcuts: showShortcuts,
       onNew: showNewDoc,
-      onOpen: goWorkspace,
+      onOpen: onOpenFile,
+      onSave: () => void onSave(),
+      onSaveAs: () => void onSaveAs(),
     }),
-    [showPreview, showExport, showShortcuts, showNewDoc, goWorkspace],
+    [showPreview, showExport, showShortcuts, showNewDoc, onOpenFile, onSave, onSaveAs],
   );
   useEditorShortcuts(store, shortcutActions, !preview && !exportOpen && !shortcutsOpen && !newOpen);
 
@@ -152,6 +160,8 @@ export function Editor({
             onPreview={showPreview}
             onExport={showExport}
             onShowHint={showHint}
+            onSave={() => void onSave()}
+            onSaveAs={() => void onSaveAs()}
           />
           <div className="ed-body">
             <LayersPanel store={store} tab={panelTab} onTab={setPanelTab} />

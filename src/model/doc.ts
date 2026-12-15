@@ -9,6 +9,7 @@ import type {
   TemplateKind,
   TextStyle,
 } from './types';
+import { pageContentSize } from './geometry';
 
 /** 轻量 ID 生成：前缀 + 随机串，便于在 JSON 里肉眼区分节点/帧/连线。 */
 export const uid = (prefix: string): string =>
@@ -360,6 +361,119 @@ function buildWebDoc(doc: AsoarDoc): void {
 }
 
 /* ------------------------------------------------------------------ */
+/* 模板：网页页面（第十五轮）                                             */
+/* 页面帧不固定尺寸：这里给的 1440×900 只是设计起点，内容长出边界会自动变大。 */
+/* ------------------------------------------------------------------ */
+
+function buildPageDoc(doc: AsoarDoc): void {
+  const C = {
+    ink: '#0F1B2D',
+    ink2: '#16224A',
+    navy2: '#22407A',
+    body: '#3C4658',
+    muted: '#6B7688',
+    line: '#E4EAF4',
+    soft: '#F3F6FC',
+    brand: '#3E6BE0',
+    brand2: '#2F55C4',
+    white: '#FFFFFF',
+  };
+
+  const f = frame(doc, '首页', 0, 0, 1440, 900, C.white, 0);
+  f.shadow = 'none';
+  // 页面模式：宽高随内容、导出铺满视口、内容居中。
+  f.page = { mode: 'page', align: 'center', fill: C.soft };
+
+  const nodes: SceneNode[] = [
+    /* ---------------- 顶部导航 ---------------- */
+    rect(f.id, '导航底', 0, 0, 1440, 64, C.white),
+    rect(f.id, '导航分割线', 0, 63, 1440, 1, C.line),
+    text(f.id, 'Logo', 'NORTHWIND', 88, 21, 180, 22, 15, 800, C.ink2, 'left', { letterSpacing: 0.6 }),
+    text(f.id, '菜单·产品', '产品', 330, 23, 60, 18, 13.5, 500, C.body),
+    text(f.id, '菜单·方案', '解决方案', 398, 23, 78, 18, 13.5, 400, C.body),
+    text(f.id, '菜单·客户', '客户案例', 484, 23, 78, 18, 13.5, 400, C.body),
+    text(f.id, '菜单·价格', '价格', 570, 23, 60, 18, 13.5, 400, C.body),
+    text(f.id, '登录', '登录', 1236, 23, 44, 18, 13.5, 500, C.body),
+    rect(f.id, '试用按钮底', 1296, 15, 112, 34, C.brand, 17),
+    text(f.id, '试用按钮字', '免费试用', 1296, 23, 112, 18, 13, 600, C.white, 'center'),
+
+    /* ---------------- Hero ---------------- */
+    rect(f.id, 'Hero底', 0, 64, 1440, 440, { type: 'linear', from: C.ink2, to: C.navy2, angle: 130 }),
+    text(f.id, 'Hero标签', 'NEW · 3.0 已发布', 120, 138, 220, 16, 11.5, 700, '#8FB4F5', 'left', { letterSpacing: 1 }),
+    text(f.id, 'Hero标题A', '把想法直接', 120, 168, 620, 62, 46, 800, C.white, 'left', { lineHeight: 1.2, letterSpacing: -0.5 }),
+    text(f.id, 'Hero标题B', '变成可交付的网页', 120, 232, 620, 62, 46, 800, C.white, 'left', { lineHeight: 1.2, letterSpacing: -0.5 }),
+    text(f.id, 'Hero副标题', '不用写代码，画完就能发布。原型、交互、数据在一个文件里跑起来。', 120, 314, 520, 44, 15, 400, '#C4D2E8', 'left', { lineHeight: 1.6 }),
+    rect(f.id, '主按钮底', 120, 388, 152, 46, C.white, 23),
+    text(f.id, '主按钮字', '免费开始', 120, 400, 152, 20, 14, 600, C.ink2, 'center'),
+    rect(f.id, '次按钮底', 288, 388, 140, 46, { type: 'linear', from: 'rgba(255,255,255,0.14)', to: 'rgba(255,255,255,0.14)', angle: 0 }, 23, { stroke: { color: '#5C7BB8', width: 1 } }),
+    text(f.id, '次按钮字', '看演示', 288, 400, 140, 20, 14, 500, '#D8E2F4', 'center'),
+
+    /* 右侧产品窗口 */
+    rect(f.id, '产品窗', 816, 122, 504, 336, C.white, 16, { shadow: 'lg' }),
+    rect(f.id, '产品窗顶栏', 828, 134, 480, 30, C.soft, 8),
+    rect(f.id, '窗点1', 840, 145, 8, 8, '#F2B8B5', 4),
+    rect(f.id, '窗点2', 854, 145, 8, 8, '#F5D9A8', 4),
+    rect(f.id, '窗点3', 868, 145, 8, 8, '#B7DCC8', 4),
+    rect(f.id, '产品窗侧栏', 828, 176, 104, 270, C.soft, 8),
+    text(f.id, '侧栏项1', '总览', 844, 192, 74, 16, 11.5, 600, C.brand),
+    text(f.id, '侧栏项2', '项目', 844, 216, 74, 16, 11.5, 400, C.muted),
+    text(f.id, '侧栏项3', '报表', 844, 240, 74, 16, 11.5, 400, C.muted),
+    rect(f.id, '产品窗卡1', 944, 176, 352, 74, C.white, 8, { stroke: { color: C.line, width: 1 } }),
+    rect(f.id, '产品窗卡1条', 960, 194, 120, 8, C.line, 4),
+    rect(f.id, '产品窗卡1条2', 960, 210, 200, 8, C.soft, 4),
+    rect(f.id, '产品窗卡2', 944, 262, 352, 74, C.white, 8, { stroke: { color: C.line, width: 1 } }),
+    rect(f.id, '产品窗卡2条', 960, 280, 160, 8, C.line, 4),
+    rect(f.id, '产品窗卡2条2', 960, 296, 240, 8, C.soft, 4),
+    rect(f.id, '产品窗图', 944, 348, 352, 98, C.soft, 8),
+    rect(f.id, '图柱1', 976, 396, 26, 34, '#AFC4F0', 4),
+    rect(f.id, '图柱2', 1018, 380, 26, 50, '#7E9DE8', 4),
+    rect(f.id, '图柱3', 1060, 366, 26, 64, C.brand, 4),
+    rect(f.id, '图柱4', 1102, 388, 26, 42, '#AFC4F0', 4),
+    rect(f.id, '图柱5', 1144, 374, 26, 56, '#7E9DE8', 4),
+    rect(f.id, '图柱6', 1186, 356, 26, 74, C.brand, 4),
+
+    /* ---------------- 三列特性 ---------------- */
+    text(f.id, '特性标题', '为什么选 Northwind', 120, 552, 640, 34, 26, 800, C.ink, 'left', { letterSpacing: -0.3 }),
+    text(f.id, '特性副标题', '从画第一笔到交付给客户，中间不需要换工具。', 120, 592, 640, 24, 14, 400, C.muted),
+    rect(f.id, '特性卡1', 120, 636, 384, 186, C.white, 16, { stroke: { color: C.line, width: 1 } }),
+    rect(f.id, '特性卡1图标', 148, 664, 40, 40, '#E7EEFF', 12),
+    text(f.id, '特性卡1标题', '画完即交付', 148, 720, 320, 22, 15.5, 700, C.ink),
+    text(f.id, '特性卡1描述', '画布上的每个元素都能挂交互，导出就是能点的网页，不用另做一版。', 148, 748, 328, 56, 13, 400, C.muted, 'left', { lineHeight: 1.65 }),
+    rect(f.id, '特性卡2', 528, 636, 384, 186, C.white, 16, { stroke: { color: C.line, width: 1 } }),
+    rect(f.id, '特性卡2图标', 556, 664, 40, 40, '#E6F6F0', 12),
+    text(f.id, '特性卡2标题', '数据直接绑', 556, 720, 320, 22, 15.5, 700, C.ink),
+    text(f.id, '特性卡2描述', '表格、列表、字段都指向同一份数据集，改一处全页同步。', 556, 748, 328, 56, 13, 400, C.muted, 'left', { lineHeight: 1.65 }),
+    rect(f.id, '特性卡3', 936, 636, 384, 186, C.white, 16, { stroke: { color: C.line, width: 1 } }),
+    rect(f.id, '特性卡3图标', 964, 664, 40, 40, '#FDF0E4', 12),
+    text(f.id, '特性卡3标题', '离线可开', 964, 720, 320, 22, 15.5, 700, C.ink),
+    text(f.id, '特性卡3描述', '导出的文件不依赖网络，双击就能演示，客户现场也不怕断网。', 964, 748, 328, 56, 13, 400, C.muted, 'left', { lineHeight: 1.65 }),
+
+    /* ---------------- 数据条 ---------------- */
+    rect(f.id, '数据底', 0, 874, 1440, 128, C.ink2),
+    text(f.id, '数据1', '2.4×', 120, 902, 240, 40, 30, 800, C.white),
+    text(f.id, '数据1说明', '平均交付周期缩短', 120, 946, 240, 18, 12.5, 400, '#9FB3D4'),
+    text(f.id, '数据2', '12,800+', 520, 902, 260, 40, 30, 800, C.white),
+    text(f.id, '数据2说明', '团队正在使用', 520, 946, 240, 18, 12.5, 400, '#9FB3D4'),
+    text(f.id, '数据3', '99.2%', 940, 902, 240, 40, 30, 800, C.white),
+    text(f.id, '数据3说明', '原型一次通过', 940, 946, 240, 18, 12.5, 400, '#9FB3D4'),
+
+    /* ---------------- 页脚 ---------------- */
+    rect(f.id, '页脚底', 0, 1002, 1440, 120, C.white),
+    rect(f.id, '页脚线', 0, 1002, 1440, 1, C.line),
+    text(f.id, '页脚Logo', 'NORTHWIND', 88, 1038, 180, 20, 13.5, 800, C.ink2, 'left', { letterSpacing: 0.6 }),
+    text(f.id, '页脚版权', '© 2026 Northwind Studio. 保留所有权利。', 88, 1068, 420, 18, 12, 400, C.muted),
+    text(f.id, '页脚链接1', '隐私政策', 1180, 1044, 80, 18, 12, 400, C.muted, 'right'),
+    text(f.id, '页脚链接2', '服务条款', 1272, 1044, 80, 18, 12, 400, C.muted, 'right'),
+  ];
+  attach(doc, f.id, nodes);
+  // 内容比 900 高：页面尺寸立刻按内容收敛，避免“导出时底部被截掉”。
+  const size = pageContentSize(doc, f);
+  f.w = Math.max(f.w, size.w);
+  f.h = Math.max(f.h, size.h);
+  doc.prototype.startFrameId = f.id;
+}
+
+/* ------------------------------------------------------------------ */
 
 export function createDoc(name: string, template: TemplateKind = 'mobile'): AsoarDoc {
   const now = new Date().toISOString();
@@ -373,10 +487,11 @@ export function createDoc(name: string, template: TemplateKind = 'mobile'): Asoa
     nodes: {},
     assets: {},
     prototype: { startFrameId: undefined, links: [] },
-    meta: { createdAt: now, updatedAt: now, appVersion: '0.2.1' },
+    meta: { createdAt: now, updatedAt: now, appVersion: '0.2.3' },
   };
   if (template === 'mobile') buildMobileDoc(doc);
   if (template === 'web') buildWebDoc(doc);
+  if (template === 'page') buildPageDoc(doc);
   return doc;
 }
 

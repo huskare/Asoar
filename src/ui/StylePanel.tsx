@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { EditorStore } from '../model/store';
 import { useStoreVersion } from '../model/useStore';
 import {
@@ -376,6 +376,10 @@ function TokenPanel({ store }: { store: EditorStore }): JSX.Element {
   const [shadow, setShadow] = useState<ShadowKind>('sm');
 
   const components = Object.values(store.doc.nodes).filter((n) => n.isComponent || n.instanceOf);
+  // P0 T1/T3：表格主题一次刷全表 + 主题包导入导出。
+  const [tableThemeId, setTableThemeId] = useState('table-system');
+  const [packMsg, setPackMsg] = useState('');
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
   const applyToken = (token: StyleToken) => {
     const raw = drafts[token.id] ?? String(token.value);
@@ -469,6 +473,82 @@ function TokenPanel({ store }: { store: EditorStore }): JSX.Element {
           </div>
         ))}
       </div>
+
+      <div className="sm-sec-head">表格主题 · 一次刷全表</div>
+      <div className="sm-batch">
+        <select
+          className="sc-input"
+          value={tableThemeId}
+          onChange={(e) => setTableThemeId(e.target.value)}
+          title="选一套表格主题，再点右侧按钮刷到当前范围内的全部表格"
+        >
+          {TABLE_THEMES.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={() => {
+            const r = store.applyTableThemeAll(tableThemeId, scope);
+            setPackMsg(r.tables ? `已把「${tableThemeById(tableThemeId).name}」应用到 ${r.tables} 张表格` : '当前范围没有表格');
+          }}
+        >
+          应用到{STYLE_SCOPE_LABEL[scope]}
+        </button>
+        <span className="sm-hint" style={{ margin: 0 }}>
+          「系统主题」的颜色全部读上方表格令牌
+        </span>
+      </div>
+
+      <div className="sm-sec-head">主题包 .asr-theme.json</div>
+      <div className="sm-batch">
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => {
+            const pack = store.exportThemePack();
+            const blob = new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${pack.name || 'theme'}.asr-theme.json`;
+            a.click();
+            URL.revokeObjectURL(a.href);
+            setPackMsg(`已导出主题包「${pack.name}」：${Object.keys(pack.tokens).length} 个令牌`);
+          }}
+          title="把令牌 + 样式库 + 表格主题导出成一个文件，交给同事或客户"
+        >
+          导出主题包
+        </button>
+        <button type="button" className="btn btn-sm" onClick={() => fileRef.current?.click()}>
+          导入主题包
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          style={{ display: 'none' }}
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (!f) return;
+            try {
+              const raw = JSON.parse(await f.text());
+              const r = store.applyThemePack(raw);
+              setPackMsg(
+                r.ok
+                  ? `已导入：${Object.keys((raw as { tokens?: object }).tokens ?? {}).length} 个令牌${r.tables ? `、${r.tables} 张表格` : ''}${r.warnings.length ? `（${r.warnings[0]}）` : ''}`
+                  : `导入失败：${r.errors[0] ?? '格式不正确'}`,
+              );
+            } catch {
+              setPackMsg('导入失败：不是合法的 JSON 文件');
+            }
+          }}
+        />
+      </div>
+      {packMsg && <div className="sm-msg">{packMsg}</div>}
 
       <div className="sm-sec-head">统一组件样式</div>
       <div className="sm-batch">

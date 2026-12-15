@@ -1,6 +1,8 @@
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell, nativeTheme } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { APP_CSP } from '../src/shared/csp';
 
 /**
  * Asoar 桌面壳，有意接受 Chromium 外壳（包体 / 内存 / 版本跟随），
@@ -35,14 +37,31 @@ const MIME: Record<string, string> = {
   '.map': 'application/json; charset=utf-8',
 };
 
+function isAllowedNavigation(url: string): boolean {
+  if (DEV_URL) {
+    try {
+      return new URL(url).origin === new URL(DEV_URL).origin;
+    } catch {
+      return false;
+    }
+  }
+  return url.startsWith(`${APP_SCHEME}://app/`);
+}
+
 async function serveRenderer(request: Request): Promise<Response> {
   const url = new URL(request.url);
-  let pathname = decodeURIComponent(url.pathname);
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    return new Response('Bad Request', { status: 400 });
+  }
   if (pathname === '/' || pathname === '') pathname = '/index.html';
 
-  // 目录穿越防护：解析后的路径必须仍在 dist 内。
-  const filePath = path.normalize(path.join(RENDERER_DIR, pathname));
-  if (!filePath.startsWith(RENDERER_DIR)) {
+  // 目录穿越防护：解析后的路径必须仍在 dist 内（用分隔符判断，避免 dist-evil 误判）。
+  const root = path.resolve(RENDERER_DIR);
+  const filePath = path.normalize(path.join(root, pathname));
+  if (filePath !== root && !filePath.startsWith(root + path.sep)) {
     return new Response('Forbidden', { status: 403 });
   }
   try {
@@ -61,8 +80,78 @@ async function serveRenderer(request: Request): Promise<Response> {
 }
 
 let mainWindow: BrowserWindow | null = null;
+/** 渲染层报告的“有未保存文件修改”，只用于关闭窗口时决定是否拦一下。 */
+let fileDirty = false;
+let closePromptOpen = false;
+let forceClose = false;
+let pendingClose = false;
+let pendingOpenPath: string | null = null;
+
+const PROJECT_EXTS = ['.as', '.asr.json'];
+const MAX_PROJECT_BYTES = 200 * 1024 * 1024;
+
+function isProjectPath(p: string): boolean {
+  const lower = p.toLowerCase();
+  return PROJECT_EXTS.some((ext) => lower.endsWith(ext));
+}
+
+/** 从 argv 里挑出双击/拖到图标上打开的文件；开发模式下 argv 还带脚本路径，所以必须存在性校验。 */
+function projectFromArgv(argv: string[]): string | null {
+  for (const arg of argv.slice(1)) {
+    if (arg.startsWith('-')) continue;
+    if (isProjectPath(arg) && existsSync(arg)) return path.resolve(arg);
+  }
+  return null;
+}
+
+function sendPendingOpenPath(): void {
+  if (!pendingOpenPath || !mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send('project:open-path', pendingOpenPath);
+  pendingOpenPath = null;
+}
+
+function deliverOpenPath(filePath: string): void {
+  pendingOpenPath = filePath;
+  // 页面还在加载时等渲染层 project:ready，避免事件发在 React 订阅之前被丢掉。
+  if (mainWindow && !mainWindow.webContents.isLoading()) sendPendingOpenPath();
+}
+
+/** 原子写：临时文件 + fsync + 旧文件备份 + rename；失败时原文件保持原样。 */
+async function atomicWriteProject(target: string, text: string): Promise<void> {
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
+  const bak = `${target}.bak`;
+  const handle = await fs.open(tmp, 'w');
+  try {
+    await handle.writeFile(text, 'utf8');
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  try {
+    await fs.copyFile(target, bak);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+      await fs.unlink(tmp).catch(() => undefined);
+      throw err;
+    }
+  }
+  try {
+    await fs.rename(tmp, target);
+  } catch (err) {
+    await fs.unlink(tmp).catch(() => undefined);
+    throw err;
+  }
+}
+
+function projectWindow(): BrowserWindow | undefined {
+  return BrowserWindow.getFocusedWindow() ?? mainWindow ?? undefined;
+}
 
 function createWindow(): void {
+  forceClose = false;
+  pendingClose = false;
+  fileDirty = false;
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -94,18 +183,50 @@ function createWindow(): void {
 
   mainWindow.once('ready-to-show', () => mainWindow?.show());
 
+  mainWindow.on('close', (event) => {
+    if (forceClose || !fileDirty) return;
+    if (closePromptOpen) {
+      event.preventDefault();
+      return;
+    }
+    event.preventDefault();
+    closePromptOpen = true;
+    const choice = dialog.showMessageBoxSync(mainWindow!, {
+      type: 'warning',
+      title: '保存修改',
+      message: '当前工程有未保存的修改。',
+      detail: '保存后关闭，或放弃这次修改。',
+      buttons: ['保存', '不保存', '取消'],
+      defaultId: 0,
+      cancelId: 2,
+      noLink: true,
+    });
+    closePromptOpen = false;
+    if (choice === 0) {
+      pendingClose = true;
+      mainWindow?.webContents.send('project:save-request');
+      // 渲染层如果因为对话框卡住/崩溃没有回报，不要让窗口永远关不掉。
+      setTimeout(() => {
+        pendingClose = false;
+      }, 30_000);
+    } else if (choice === 1) {
+      forceClose = true;
+      mainWindow?.close();
+    }
+  });
+
   if (DEV_URL) {
     void mainWindow.loadURL(DEV_URL);
   } else {
     void mainWindow.loadURL(`${APP_SCHEME}://app/index.html`);
     // 生产环境收紧 CSP：允许 wasm 编译与内联样式，禁止任何远程请求。
+    // 第十四轮：预览 iframe（srcdoc）会继承这份 CSP，所以运行时脚本用固定 nonce 放行，
+    // 而不是为了预览把 unsafe-inline 放给整个应用。策略与导出器共用一份常量。
     mainWindow.webContents.session.webRequest.onHeadersReceived((details, callback) => {
       callback({
         responseHeaders: {
           ...details.responseHeaders,
-          'Content-Security-Policy': [
-            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'",
-          ],
+          'Content-Security-Policy': [APP_CSP],
         },
       });
     });
@@ -117,8 +238,7 @@ function createWindow(): void {
     return { action: 'deny' };
   });
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    const allowed = DEV_URL ? url.startsWith(DEV_URL) : url.startsWith(`${APP_SCHEME}://app/`);
-    if (!allowed) {
+    if (!isAllowedNavigation(url)) {
       event.preventDefault();
       if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
     }
@@ -162,6 +282,102 @@ ipcMain.handle('shell:reveal', async (_event, filePath: string) => {
   return true;
 });
 
+/** 打开 `.as`：带路径 = 文件关联/最近文件；不带路径 = 弹系统选择框。 */
+ipcMain.handle(
+  'project:open',
+  async (_event, payload?: { path?: string }) => {
+    let target = payload?.path;
+    if (!target) {
+      const win = projectWindow();
+      const options: Electron.OpenDialogOptions = {
+        title: '打开 Asoar 工程',
+        properties: ['openFile'],
+        filters: [
+          { name: 'Asoar 工程', extensions: ['as'] },
+          { name: '兼容旧原型', extensions: ['json'] },
+          { name: '所有文件', extensions: ['*'] },
+        ],
+      };
+      const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+      if (result.canceled || result.filePaths.length === 0) return { ok: false as const, canceled: true as const };
+      target = result.filePaths[0];
+    }
+    try {
+      const stat = await fs.stat(target);
+      if (!stat.isFile()) return { ok: false as const, error: '目标不是文件。' };
+      if (stat.size > MAX_PROJECT_BYTES) {
+        return { ok: false as const, error: `文件超过 200 MB（${Math.round(stat.size / 1024 / 1024)} MB），已拒绝打开。` };
+      }
+      const text = await fs.readFile(target, 'utf8');
+      return { ok: true as const, path: target, text, bytes: stat.size, large: stat.size > 50 * 1024 * 1024 };
+    } catch (err) {
+      return { ok: false as const, error: `读取失败：${(err as Error).message}` };
+    }
+  },
+);
+
+/** 保存 `.as`：forceDialog=true 走另存为；未写扩展名时自动补 `.as`。 */
+ipcMain.handle(
+  'project:save',
+  async (
+    _event,
+    payload: { path?: string | null; text: string; suggestedName: string; forceDialog?: boolean },
+  ) => {
+    const text = typeof payload?.text === 'string' ? payload.text : '';
+    if (!text) return { ok: false as const, error: '工程内容为空，未写入。' };
+    if (Buffer.byteLength(text, 'utf8') > MAX_PROJECT_BYTES) {
+      return { ok: false as const, error: '工程超过 200 MB，未写入。' };
+    }
+    let target = payload.path ?? null;
+    if (!target || payload.forceDialog) {
+      const safeName =
+        (payload.suggestedName || '未命名原型')
+          .replace(/[\\/:*?"<>|]/g, '_')
+          .replace(/[. ]+$/g, '')
+          .slice(0, 80) || '未命名原型';
+      const defaultDir = path.join(app.getPath('documents'), 'Asoar');
+      await fs.mkdir(defaultDir, { recursive: true });
+      const options: Electron.SaveDialogOptions = {
+        title: payload.forceDialog ? '工程另存为' : '保存 Asoar 工程',
+        defaultPath: target ?? path.join(defaultDir, `${safeName}.as`),
+        filters: [{ name: 'Asoar 工程', extensions: ['as'] }],
+        properties: ['createDirectory', 'showOverwriteConfirmation'],
+      };
+      const win = projectWindow();
+      const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+      if (result.canceled || !result.filePath) return { ok: false as const, canceled: true as const };
+      target = result.filePath;
+    }
+    if (!/\.as$/i.test(target)) target = `${target}.as`;
+    try {
+      await atomicWriteProject(target, text);
+      return { ok: true as const, path: target, bytes: Buffer.byteLength(text, 'utf8') };
+    } catch (err) {
+      return { ok: false as const, error: `写入失败：${(err as Error).message}` };
+    }
+  },
+);
+
+ipcMain.on('project:set-dirty', (event, dirty: boolean) => {
+  if (mainWindow && event.sender === mainWindow.webContents) fileDirty = !!dirty;
+});
+
+/** 渲染层挂好 project:open-path 监听后再来取待打开文件。 */
+ipcMain.on('project:ready', (event) => {
+  if (mainWindow && event.sender === mainWindow.webContents) sendPendingOpenPath();
+});
+
+ipcMain.handle('project:save-result', (_event, ok: boolean) => {
+  if (!pendingClose) return true;
+  pendingClose = false;
+  if (ok) {
+    forceClose = true;
+    mainWindow?.close();
+  }
+  return true;
+});
+
+
 app.whenReady().then(() => {
   nativeTheme.themeSource = 'light';
   protocol.handle(APP_SCHEME, serveRenderer);
@@ -171,19 +387,29 @@ app.whenReady().then(() => {
   });
 });
 
+// macOS 双击文件：open-file 可能早于 ready 到达，先记下来等窗口。
+app.on('open-file', (event, filePath) => {
+  event.preventDefault();
+  if (isProjectPath(filePath)) deliverOpenPath(filePath);
+});
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
 // 防止误开第二个实例导致 localStorage 写入竞争。
+const initialProject = projectFromArgv(process.argv);
+if (initialProject) pendingOpenPath = initialProject;
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
     }
+    const next = projectFromArgv(argv);
+    if (next) deliverOpenPath(next);
   });
 }
 

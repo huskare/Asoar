@@ -1,10 +1,12 @@
-import type { AsoarDoc, ControlSpec, PrototypeLink, SceneNode } from '../model/types';
-import { frameContent, framesOf } from '../model/geometry';
+import type { AsoarDoc, ControlSpec, Dataset, DatasetField, ListSpec, PrototypeLink, PrototypeStep, SceneNode } from '../model/types';
+import { frameContent, frameOf, framesOf, isPageFrame, pageTargetSize } from '../model/geometry';
 import { DEFAULT_FONT } from '../model/doc';
-import { activeMode, docModes, easingCssOf, effectiveVars, hotspotNodeIds, resolveTransition, subtreeIds, triggerMs, unreachableFrames, diagnoseLinks } from '../model/prototype';
+import { activeMode, docModes, easingCssOf, effectiveVars, hotspotNodeIds, linkSteps, resolveTransition, subtreeIds, triggerMs, unreachableFrames, diagnoseLinks } from '../model/prototype';
 import { cssText, fillToCss, nodeStyle, SHADOW_CSS } from './styles';
 import { contextOf, nearestField, resolveTemplate } from '../model/textResolve';
 import { isPanel, panelBox, panelStateNodes } from '../model/panel';
+import { resolveTokens } from '../model/styles';
+import { RUNTIME_NONCE } from '../shared/csp';
 
 export interface ExportOptions {
   shell: boolean;
@@ -57,6 +59,136 @@ export function buildPrototypeHtml(doc: AsoarDoc, options: ExportOptions): strin
       if (arr) arr.push(link);
       else linksByNode.set(id, [link]);
     }
+  }
+
+  /* ---------------- 第十四轮：命中 / 整卡 / 显隐 ---------------- */
+
+  /**
+   * 被「显示 / 切换显隐」动作点名的图层（含子树）。
+   * 这些节点即使设计期是隐藏的，也必须导出（display:none），否则运行时 show 找不到元素。
+   */
+  const revealIds = new Set<string>();
+  for (const link of doc.prototype.links) {
+    for (const step of linkSteps(link)) {
+      if (step.action !== 'show' && step.action !== 'toggle') continue;
+      const nid = step.showhide?.nodeId;
+      if (!nid) continue;
+      for (const id of subtreeIds(doc, nid)) revealIds.add(id);
+    }
+  }
+
+  /* ---------------- 第十四轮：列表数据集（中继器简化版） ---------------- */
+
+  /** 列表绑定的数据集与字段（缺数据集 = 空，不报错）。 */
+  const listFieldsOf = (spec: ListSpec): { ds?: Dataset; fields: DatasetField[] } => {
+    const ds = (doc.datasets ?? []).find((d) => d.id === spec.datasetId);
+    return { ds, fields: ds?.fields ?? [] };
+  };
+
+  /** 排序 + 过滤 + 首页切片（导出首屏用；运行时会按同样规则重算）。 */
+  const listRowsOf = (spec: ListSpec): string[][] => {
+    const { ds, fields } = listFieldsOf(spec);
+    if (!ds) return [];
+    let rows = ds.rows.map((r) => r.slice());
+    if (spec.sortKey) {
+      const i = fields.findIndex((f) => f.key === spec.sortKey);
+      if (i >= 0) {
+        rows.sort((a, b) => {
+          const av = a[i] ?? '';
+          const bv = b[i] ?? '';
+          const na = Number(av);
+          const nb = Number(bv);
+          const numeric = av !== '' && bv !== '' && !Number.isNaN(na) && !Number.isNaN(nb);
+          const cmp = numeric ? na - nb : String(av).localeCompare(String(bv), 'zh');
+          return spec.sortDir === 'desc' ? -cmp : cmp;
+        });
+      }
+    }
+    if (spec.filterKey) {
+      const i = fields.findIndex((f) => f.key === spec.filterKey);
+      if (i >= 0) {
+        const v = spec.filterValue ?? '';
+        rows = rows.filter((r) => {
+          const cell = r[i] ?? '';
+          if (spec.filterOp === 'neq') return cell !== v;
+          if (spec.filterOp === 'has') return cell.indexOf(v) >= 0;
+          if (spec.filterOp === 'gt') return Number(cell) > Number(v);
+          if (spec.filterOp === 'lt') return Number(cell) < Number(v);
+          return cell === v;
+        });
+      }
+    }
+    if (spec.pageSize > 0) rows = rows.slice(0, spec.pageSize);
+    return rows;
+  };
+
+  /** 把一行的 {{字段}} 换成真实值（找不到的占位原样留着）。 */
+  const fillRowText = (content: string, fields: DatasetField[], row: string[] | null): string =>
+    content.replace(/\{\{\s*([^{}\s][^{}]*?)\s*\}\}/g, (all, k: string) => {
+      if (!row) return all;
+      const i = fields.findIndex((f) => f.key === k);
+      return i >= 0 ? row[i] ?? '' : all;
+    });
+
+  /**
+   * 列表容器：包一层可重复的定位框，模板放进 <template>，首屏行直接渲染好。
+   * 行坐标相对容器的原点，所以内部子层仍用 renderNode 的帧坐标系就对齐了。
+   */
+  const renderListBlock = (node: SceneNode, frame: SceneNode): string => {
+    const spec = node.list!;
+    const { fields } = listFieldsOf(spec);
+    const tplNode = doc.nodes[spec.templateId ?? node.children?.[0] ?? ''];
+    if (!tplNode) return '';
+    const leaves = descendantsOfExport(doc, tplNode.id).filter((n) => n.type !== 'group');
+    const rowHtml = (row: string[] | null): string =>
+      leaves
+        .map((n) =>
+          renderNode(
+            n,
+            frame,
+            undefined,
+            n.type === 'text' && n.text ? { text: fillRowText(n.text.content, fields, row), rtpl: n.text.content } : undefined,
+            hiddenTextIds.has(n.id),
+          ),
+        )
+        .join('');
+    const rows = listRowsOf(spec);
+    const rowH = Math.max(1, tplNode.h);
+    const gap = spec.rowGap ?? 8;
+    const body = rows
+      .map(
+        (r, i) =>
+          `<div class="asr-lrow" data-row="${i}" style="position:absolute;left:0;top:${i * (rowH + gap)}px;width:${node.w}px;height:${rowH}px">${rowHtml(r)}</div>`,
+      )
+      .join('');
+    const left = node.x - frame.x;
+    const top = node.y - frame.y;
+    const height = Math.max(node.h, rows.length * (rowH + gap));
+    return `<div class="asr-list" data-list="${esc(node.id)}" data-row-h="${rowH}" data-gap="${gap}" style="position:absolute;left:${left}px;top:${top}px;width:${node.w}px;height:${height}px">` +
+      `<template data-ltpl="1">${rowHtml(null)}</template>` +
+      `<div class="asr-lrows" data-lrows="1">${body}</div></div>`;
+  };
+
+  const coverBoxes: Record<string, [number, number, number, number]> = {};
+  for (const link of doc.prototype.links) {
+    if (!link.coverBox) continue;
+    const src = doc.nodes[link.sourceNodeId];
+    if (!src) continue;
+    const f = frameOf(doc, src.id);
+    if (!f) continue;
+    let x0 = src.x;
+    let y0 = src.y;
+    let x1 = src.x + src.w;
+    let y1 = src.y + src.h;
+    for (const id of subtreeIds(doc, src.id)) {
+      const n = doc.nodes[id];
+      if (!n || n.type === 'group') continue;
+      x0 = Math.min(x0, n.x);
+      y0 = Math.min(y0, n.y);
+      x1 = Math.max(x1, n.x + n.w);
+      y1 = Math.max(y1, n.y + n.h);
+    }
+    coverBoxes[link.id] = [Math.round(x0 - f.x), Math.round(y0 - f.y), Math.round(x1 - x0), Math.round(y1 - y0)];
   }
 
   /* ---------------- 第六轮：插值 / 状态 / 演示 ---------------- */
@@ -145,9 +277,15 @@ export function buildPrototypeHtml(doc: AsoarDoc, options: ExportOptions): strin
         `background:${fillToCss(frame.fill)}`,
         `border-radius:${radius}px`,
       ].join(';');
+      /* 第十四轮：整画板热区——帧自己的连线直接落在帧容器上（点空白也生效）。 */
+      const frameLinks = linksByNode.get(frame.id);
+      const frameLinkAttr = frameLinks?.length ? ` data-link-id="${frameLinks.map((l) => esc(l.id)).join(' ')}"` : '';
       const children =
-        frameContent(doc, frame.id)
+        frameContent(doc, frame.id, revealIds.size > 0)
+          .filter((n) => n.visible !== false || revealIds.has(n.id))
           .map((n) => {
+            // 第十四轮：列表数据集容器（组）单独一块，模板与行由它自己排。
+            if (n.list) return renderListBlock(n, frame);
             // 第十一轮：面板自己一块；面板里的层由面板块按状态渲染，平铺循环跳过。
             if (isPanel(n)) return renderPanelBlock(doc, n, frame, linksByNode, textRenders, hiddenTextIds, controlNodes, options.shell);
             if (hasPanels && panelOwned(n.id)) return '';
@@ -163,9 +301,135 @@ export function buildPrototypeHtml(doc: AsoarDoc, options: ExportOptions): strin
       // 运行时不需要再查一份表；旧帧没有这两个字段，取默认值 none / 1。
       const scroll = frame.scroll ?? 'none';
       const reset = frame.scrollReset === false ? '0' : '1';
-      return `<div class="asr-frame${isStart ? ' on' : ''}" data-id="${esc(frame.id)}" data-w="${frame.w}" data-h="${frame.h}" data-r="${radius}" data-scroll="${scroll}" data-reset="${reset}" style="${style}">${children}</div>`;
+      /* 第十五轮：网页页面帧。
+         - 帧自己铺满视口（min-width:100vw / min-height:100vh），背景就是页面底色；
+         - 子层放进 .asr-page-body（定宽定高），居中/左对齐靠它整体位移，
+           子层坐标仍相对帧原点，和画布、命中解析保持一致。 */
+      if (isPageFrame(frame)) {
+        const pg = frame.page!;
+        const sz = pageTargetSize(doc, frame);
+        /* 页面底色 + 可选背景图（cover / contain / tile），铺满整个视口。 */
+        const bgAsset = pg.image ? doc.assets[pg.image.assetId] : null;
+        const solid = typeof pg.fill === 'string' ? pg.fill : pg.fill?.from ?? '#FFFFFF';
+        let pageBg = `background-color:${solid}`;
+        if (bgAsset) {
+          // 有图时底色留作兜底，图铺在上面。
+          const fit = pg.image!.fit;
+          const size = fit === 'tile' ? 'auto' : fit;
+          const repeat = fit === 'tile' ? 'repeat' : 'no-repeat';
+          pageBg += `;background-image:url('${bgAsset.dataUrl}');background-position:center center;background-size:${size};background-repeat:${repeat}`;
+        } else if (typeof pg.fill !== 'string') {
+          // 纯渐变：用 background 简写，避免 background-color 收到 linear-gradient 而失效。
+          pageBg = `background:${fillToCss(pg.fill)}`;
+        }
+        const pageStyle = `--pw:${sz.w}px;--ph:${sz.h}px;${pageBg}`;
+        return `<div class="asr-frame${isStart ? ' on' : ''}" data-id="${esc(frame.id)}"${frameLinkAttr} data-page="${pg.align}" data-w="${sz.w}" data-h="${sz.h}" data-reset="${reset}" style="${pageStyle}"><div class="asr-page-body" style="width:${sz.w}px;height:${sz.h}px">${children}</div></div>`;
+      }
+      return `<div class="asr-frame${isStart ? ' on' : ''}" data-id="${esc(frame.id)}"${frameLinkAttr} data-w="${frame.w}" data-h="${frame.h}" data-r="${radius}" data-scroll="${scroll}" data-reset="${reset}" style="${style}">${children}</div>`;
     })
     .join('');
+
+  /** 一步动作 → 运行时对象（连线与后续步骤共用一份映射，避免两套口径）。 */
+  const stepRuntime = (s: PrototypeStep): Record<string, unknown> => {
+    const e: Record<string, unknown> = {
+      action: s.action,
+      target: s.targetFrameId ?? '',
+      url: s.url ?? '',
+      scrollTo: s.scrollTo ?? 'top',
+    };
+    if (s.setvar) e.setvar = { name: s.setvar.name, value: s.setvar.value ?? '', op: s.setvar.op ?? 'set' };
+    if (s.varMode) e.varMode = s.varMode;
+    if (s.action === 'submit') e.submit = { format: s.submit?.format ?? 'json' };
+    if (s.when) {
+      e.when = {
+        varName: s.when.varName,
+        op: s.when.op,
+        value: s.when.value ?? '',
+        otherwise: s.when.otherwiseFrameId ?? '',
+      };
+    }
+    // 第九轮 A1：条件动作树整棵带给运行时；分支里的动作参数与连线同构。
+    if (s.cond) {
+      e.cond = { when: s.cond.when, then: s.cond.then, else: s.cond.else ?? null };
+      // 旧字段兼容：条件判断的“成立时跳帧”仍走 target。
+      if (!s.cond.then?.targetFrameId && s.targetFrameId) e.target = s.targetFrameId;
+    }
+    if (s.modal) {
+      e.modal = {
+        frameId: s.modal.frameId,
+        position: s.modal.position ?? 'center',
+        dim: s.modal.dim !== false,
+        closeOnDim: s.modal.closeOnDim !== false,
+      };
+    }
+    if (s.scrollin) {
+      e.scrollin = { to: s.scrollin.to ?? 'top', nodeId: s.scrollin.nodeId ?? '', offset: s.scrollin.offset ?? 0 };
+    }
+    if (s.variant?.groupId) {
+      // 状态 = 组内每个直接子层 + 它的整棵子树；运行时按 id 列表显隐，不依赖 DOM 嵌套。
+      const g = doc.nodes[s.variant.groupId];
+      e.variant = {
+        groupId: s.variant.groupId,
+        stateId: s.variant.stateId ?? '',
+        states: (g?.children ?? []).map((cid) => ({ id: cid, ids: subtreeIds(doc, cid) })),
+      };
+    }
+    // 第十一轮：面板切换参数（面板/目标/循环）。动画仍走连线的 transition 字段。
+    if (s.panelState) {
+      e.panelState = {
+        panelId: s.panelState.panelId,
+        to: s.panelState.to,
+        index: s.panelState.index ?? 0,
+        wrap: s.panelState.wrap !== false,
+        repeatMs: s.panelState.repeatMs ?? 0,
+      };
+    }
+    /* 第十四轮：图层类动作 / 列表动作。 */
+    if (s.showhide) {
+      e.showhide = {
+        nodeId: s.showhide.nodeId,
+        effect: s.showhide.effect ?? 'none',
+        duration: s.showhide.duration ?? 220,
+      };
+    }
+    if (s.settext) e.settext = { nodeId: s.settext.nodeId, text: s.settext.text ?? '' };
+    if (s.setimage) {
+      e.setimage = {
+        nodeId: s.setimage.nodeId,
+        source: s.setimage.source ?? 'node',
+        assetId: s.setimage.assetId ?? '',
+        url: s.setimage.url ?? '',
+        fromNodeId: s.setimage.fromNodeId ?? '',
+      };
+    }
+    if (s.transform) {
+      const tf = s.transform;
+      e.transform = {
+        nodeId: tf.nodeId,
+        dx: tf.dx ?? 0,
+        dy: tf.dy ?? 0,
+        rotate: typeof tf.rotate === 'number' ? tf.rotate : null,
+        w: tf.w ?? 0,
+        h: tf.h ?? 0,
+        opacity: typeof tf.opacity === 'number' ? tf.opacity : null,
+        z: tf.z ?? '',
+        animate: tf.animate ? 1 : 0,
+        duration: tf.duration ?? 220,
+      };
+    }
+    if (s.list) e.list = { ...s.list };
+    return e;
+  };
+
+  /** 列表容器节点（导出要带数据集与首屏行）。 */
+  const listNodes = frames.flatMap((frame) => frameContent(doc, frame.id, true).filter((n) => n.list));
+  /** 设置图像动作要用到的文档资源（只带真正用到的，避免体积暴涨）。 */
+  const usedAssetIds = new Set<string>();
+  for (const link of doc.prototype.links) {
+    for (const step of linkSteps(link)) {
+      if (step.action === 'setimage' && step.setimage?.assetId) usedAssetIds.add(step.setimage.assetId);
+    }
+  }
 
   const runtimeData = {
     start: startFrame?.id ?? '',
@@ -185,10 +449,7 @@ export function buildPrototypeHtml(doc: AsoarDoc, options: ExportOptions): strin
       doc.prototype.links.map((l) => {
         const t = resolveTransition(l);
         const entry: Record<string, unknown> = {
-          action: l.action,
-          target: l.targetFrameId ?? '',
-          url: l.url ?? '',
-          scrollTo: l.scrollTo ?? 'top',
+          ...stepRuntime(l),
           trigger: l.trigger ?? 'click',
           triggerMs: triggerMs(l),
           transition: t.type,
@@ -197,52 +458,48 @@ export function buildPrototypeHtml(doc: AsoarDoc, options: ExportOptions): strin
           ease: easingCssOf(l),
           duration: t.duration,
         };
-        if (l.setvar) entry.setvar = { name: l.setvar.name, value: l.setvar.value ?? '', op: l.setvar.op ?? 'set' };
-        if (l.varMode) entry.varMode = l.varMode;
-        if (l.action === 'submit') entry.submit = { format: l.submit?.format ?? 'json' };
-        if (l.when) {
-          entry.when = {
-            varName: l.when.varName,
-            op: l.when.op,
-            value: l.when.value ?? '',
-            otherwise: l.when.otherwiseFrameId ?? '',
-          };
-        }
-        // 第九轮 A1：条件动作树整棵带给运行时；分支里的动作参数与连线同构。
-        if (l.cond) entry.cond = { when: l.cond.when, then: l.cond.then, else: l.cond.else ?? null };
-        if (l.modal) {
-          entry.modal = {
-            frameId: l.modal.frameId,
-            position: l.modal.position ?? 'center',
-            dim: l.modal.dim !== false,
-            closeOnDim: l.modal.closeOnDim !== false,
-          };
-        }
-        if (l.scrollin) {
-          entry.scrollin = { to: l.scrollin.to ?? 'top', nodeId: l.scrollin.nodeId ?? '', offset: l.scrollin.offset ?? 0 };
-        }
-        if (l.variant?.groupId) {
-          // 状态 = 组内每个直接子层 + 它的整棵子树；运行时按 id 列表显隐，不依赖 DOM 嵌套。
-          const g = doc.nodes[l.variant.groupId];
-          entry.variant = {
-            groupId: l.variant.groupId,
-            stateId: l.variant.stateId ?? '',
-            states: (g?.children ?? []).map((cid) => ({ id: cid, ids: subtreeIds(doc, cid) })),
-          };
-        }
-        // 第十一轮：面板切换参数（面板/目标/循环）。动画仍走上面的 transition 字段。
-        if (l.panelState) {
-          entry.panelState = {
-            panelId: l.panelState.panelId,
-            to: l.panelState.to,
-            index: l.panelState.index ?? 0,
-            wrap: l.panelState.wrap !== false,
-            repeatMs: l.panelState.repeatMs ?? 0,
-          };
-        }
+        /* 第十四轮：命中行为 + 键盘触发键 + 后续动作队列。 */
+        entry.f = frameOf(doc, l.sourceNodeId)?.id ?? '';
+        if (l.passthrough === false) entry.block = 1;
+        if (coverBoxes[l.id]) entry.cover = coverBoxes[l.id];
+        if (l.key) entry.key = l.key;
+        if (l.then?.length) entry.steps = l.then.map(stepRuntime);
         return [l.id, entry];
       }),
     ),
+    /* 第十四轮：列表数据集（每行数据 + 字段 + 当前排序过滤分页）。 */
+    ...(listNodes.length
+      ? {
+          lists: Object.fromEntries(
+            listNodes.map((n) => {
+              const spec = n.list!;
+              const { ds, fields } = listFieldsOf(spec);
+              return [
+                n.id,
+                {
+                  rows: ds?.rows ?? [],
+                  keys: fields.map((f) => f.key),
+                  gap: spec.rowGap ?? 8,
+                  pageSize: spec.pageSize ?? 0,
+                  sortKey: spec.sortKey ?? '',
+                  sortDir: spec.sortDir ?? 'asc',
+                  filterKey: spec.filterKey ?? '',
+                  filterOp: spec.filterOp ?? 'eq',
+                  filterValue: spec.filterValue ?? '',
+                },
+              ];
+            }),
+          ),
+        }
+      : {}),
+    /* 第十四轮：设置图像动作引用到的文档资源。 */
+    ...(usedAssetIds.size
+      ? {
+          assets: Object.fromEntries(
+            [...usedAssetIds].filter((id) => doc.assets[id]).map((id) => [id, doc.assets[id].dataUrl]),
+          ),
+        }
+      : {}),
     /* T4：状态组（只含 base → 四态帧 id）；T6：帧名表供演示抽屉使用。 */
     ...(hasStates ? { states: stateGroups } : {}),
     /* 第十一轮：面板元数据（默认动画 / 尺寸 / 滑动）。只在新文档里出现，旧文档零字节变化。 */
@@ -286,8 +543,15 @@ export function buildPrototypeHtml(doc: AsoarDoc, options: ExportOptions): strin
    * 现在改为设计稿 `ui-04-preview.html` 里的做法：浅灰描边环（#E7ECF4），
    * 默认不携带外壳；只有用户显式开启时才出现一圈 8px 浅色外框。
    */
+  /* 第十五轮：起始帧是网页页面时，整份产物走「真实网页」布局（无外壳、无点阵、铺满视口）。 */
+  const pageMode = isPageFrame(startFrame);
+  const pageCss = pageMode ? PAGE_CSS : '';
   const shell = startFrame
-    ? `<div class="asr-shell" data-shell="${options.shell ? '1' : '0'}" style="--r:${Math.max(0, startFrame.radius)}px">
+    ? pageMode
+      ? `<div class="asr-shell" data-shell="0">
+        <div class="asr-frames" id="asr-frames">${frameHtml}</div>
+      </div>`
+      : `<div class="asr-shell" data-shell="${options.shell ? '1' : '0'}" style="--r:${Math.max(0, startFrame.radius)}px">
         <div class="asr-frames" id="asr-frames" style="width:${startFrame.w}px;height:${startFrame.h}px">${frameHtml}</div>
       </div>`
     : `<div class="asr-empty">这份原型还没有画板，先在 Asoar 里画几帧再导出。</div>`;
@@ -349,7 +613,7 @@ export function buildPrototypeHtml(doc: AsoarDoc, options: ExportOptions): strin
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="generator" content="Asoar ${esc(doc.meta?.appVersion ?? '0.1.5')}">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:">
 <title>${esc(doc.name)} · Asoar 原型</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
@@ -362,6 +626,7 @@ body{background:radial-gradient(circle,#DCE3EE 1px,transparent 1px) 0 0/26px 26p
 .asr-shell{position:relative;transform-origin:center center;border-radius:calc(var(--r,0px) + 8px);background:#E7ECF4;
   padding:8px;box-shadow:0 20px 56px rgba(20,30,60,.16)}
 .asr-shell[data-shell="0"]{padding:0;background:transparent;box-shadow:none;border-radius:var(--r,0px)}
+${pageCss}
 .asr-frames{position:relative;overflow:hidden;border-radius:var(--r,0px);background:#fff}
 .asr-frame{position:absolute;left:0;top:0;display:none;overflow:hidden;background:#fff}
 .asr-frame.on{display:block}
@@ -376,7 +641,11 @@ body{background:radial-gradient(circle,#DCE3EE 1px,transparent 1px) 0 0/26px 26p
 .asr-frame[data-tr="smart"] .asr-n{will-change:transform,opacity}
 /* 固定层：sticky 在绝对定位的扁平结构里不成立，改用 translate 反向补偿。 */
 .asr-n[data-pin]{z-index:3}
+/* 第十四轮：列表数据集容器（模板 + 运行时克隆的行）。 */
+.asr-list{position:absolute;overflow:visible}
+.asr-lrow{position:absolute;left:0;will-change:transform}
 [data-link-id]{cursor:pointer}
+.asr-frame[data-link-id]{cursor:pointer}
 body.show-hot [data-link-id]{outline:2px solid #0E9F8A;outline-offset:2px;border-radius:6px;
   animation:asrPulse 1.8s ease-in-out infinite}
 @keyframes asrPulse{0%,100%{outline-color:rgba(14,159,138,.95)}50%{outline-color:rgba(14,159,138,.35)}}
@@ -409,11 +678,12 @@ body.show-hot [data-link-id]{outline:2px solid #0E9F8A;outline-offset:2px;border
 @keyframes asrOvIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
 </style>${featureCss}
 </head>
-<body${options.hotspots ? ' class="show-hot"' : ''}>
-<div class="asr-stage">${shell}</div>
+<body${[pageMode ? 'asr-pagemode' : '', options.hotspots ? 'show-hot' : ''].filter(Boolean).join(' ') ? ` class="${[pageMode ? 'asr-pagemode' : '', options.hotspots ? 'show-hot' : ''].filter(Boolean).join(' ')}"` : ''}>
+<div class="asr-stage"${pageMode ? ' data-mode="page"' : ''}>${shell}</div>
 ${options.watermark ? '<div class="asr-badge">由 Asoar 生成 · 离线可开</div>' : ''}
-<script type="application/json" id="asr-data">${escapeJson(runtimeData)}</script>
-<script>${runtime}</script>
+<!-- 第十四轮：内联运行时必须带壳 CSP 里那枚 nonce，否则在打包版（继承父层 CSP）会被拦下，预览卡在首帧骨架上。 -->
+<script nonce="${RUNTIME_NONCE}" type="application/json" id="asr-data">${escapeJson(runtimeData)}</script>
+<script nonce="${RUNTIME_NONCE}">${runtime}</script>
 </body>
 </html>`;
 }
@@ -422,7 +692,7 @@ function renderNode(
   node: SceneNode,
   frame: SceneNode,
   links?: PrototypeLink[],
-  tr?: { text: string; tpl?: string; fields?: string },
+  tr?: { text: string; tpl?: string; fields?: string; rtpl?: string },
   hidden = false,
 ): string {
   // 第十轮 D4：跳过结构残缺的节点（无 type 的脏数据），保证导出不整体失败。
@@ -434,7 +704,10 @@ function renderNode(
   const nname = ` data-nname="${esc(node.name)}"`;
   // 第九轮 S4：滚动固定（贴顶 / 贴左），运行时按 scrollTop 反向平移。
   const pin = node.pin && node.pin !== 'none' ? ` data-pin="${node.pin}"` : '';
+  // 第十四轮：设计期隐藏但被「显示」动作点名的图层，带 display:none 一起导出。
+  const nvis = node.visible === false ? ' data-hid="1"' : '';
   const style = nodeStyle(node, frame.x, frame.y);
+  if (node.visible === false) style.display = 'none';
 
   if (node.type === 'group') return '';
 
@@ -455,17 +728,21 @@ function renderNode(
       margin: 0,
       padding: 0,
     };
-    const tplAttr = tr?.tpl ? ` data-tpl="${esc(tr.tpl)}" data-fields="${esc(tr.fields ?? '{}')}"` : '';
+    const tplAttr = tr?.tpl
+      ? ` data-tpl="${esc(tr.tpl)}" data-fields="${esc(tr.fields ?? '{}')}"`
+      : tr?.rtpl
+        ? ` data-rtpl="${esc(tr.rtpl)}"`
+        : '';
     // 控件接管显示（占位文案 / 下拉选中值 / 步进器数值）：保留 node 但不占位，
     // 原生控件的 placeholder/value 才是唯一可见文案，避免两层文字叠在一起。
     if (hidden) return `<div class="asr-n asr-t" data-ctl-ph="1"${nid}${nname} style="display:none"></div>`;
-    return `<div class="asr-n asr-t"${tplAttr}${linkAttr}${nid}${nname}${pin} style="${cssText(textStyle)}">${esc(tr ? tr.text : t.content)}</div>`;
+    return `<div class="asr-n asr-t"${tplAttr}${linkAttr}${nid}${nname}${pin}${nvis} style="${cssText(textStyle)}">${esc(tr ? tr.text : t.content)}</div>`;
   }
 
   if (node.type === 'image' && node.image) {
     const asset = node.image.assetId;
     const styleText = cssText({ ...style, objectFit: node.image.fit, borderRadius: node.radius });
-    return `<img class="asr-n"${linkAttr}${nid}${nname}${pin} alt="" data-asset="${esc(asset)}" style="${styleText}">`;
+    return `<img class="asr-n"${linkAttr}${nid}${nname}${pin}${nvis} alt="" data-asset="${esc(asset)}" style="${styleText}">`;
   }
 
   if (node.type === 'line' && node.points) {
@@ -474,10 +751,10 @@ function renderNode(
     const pts = [];
     for (let i = 0; i < node.points.length; i += 2) pts.push(`${node.points[i]},${node.points[i + 1]}`);
     const stroke = node.stroke ?? { color: '#141A26', width: 1 };
-    return `<svg class="asr-n"${linkAttr}${nid}${nname}${pin} style="${cssText({ ...style, overflow: 'visible' })}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none"><polyline points="${pts.join(' ')}" stroke="${esc(stroke.color)}" stroke-width="${stroke.width}" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
+    return `<svg class="asr-n"${linkAttr}${nid}${nname}${pin}${nvis} style="${cssText({ ...style, overflow: 'visible' })}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none"><polyline points="${pts.join(' ')}" stroke="${esc(stroke.color)}" stroke-width="${stroke.width}" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
   }
 
-  return `<div class="asr-n"${linkAttr}${nid}${nname}${pin} style="${cssText(style)}"></div>`;
+  return `<div class="asr-n"${linkAttr}${nid}${nname}${pin}${nvis} style="${cssText(style)}"></div>`;
 }
 
 /**
@@ -1371,6 +1648,23 @@ const CTL_DECL = String.raw`var CTL=data.ctls||{};
  * - 与预览壳的 postMessage 协议（预览里由 React 顶栏同步计数器）。
  * 导出物不包含编辑器代码，也不发起任何网络请求。
  */
+/** 第十五轮：页面模式 CSS。只在起始帧是网页页面时注入，设备原型产物逐字节不变。 */
+const PAGE_CSS = `/* ---------------- 第十五轮：网页页面模式 ----------------
+   页面不是“浮在画布上的卡片”，而是文档流里的一整页：
+   - 帧宽高 = max(内容, 视口)，所以背景天然铺满；
+   - 内容块按 data-page 居中或贴左，宽于视口时自动出现横向滚动；
+   - 纵向滚动交给浏览器（body 不再是 overflow:hidden）。 */
+body.asr-pagemode{overflow:visible;height:auto;background:transparent}
+.asr-stage[data-mode="page"]{position:relative;inset:auto;display:block;padding:0;overflow:visible;align-items:stretch}
+.asr-stage[data-mode="page"] .asr-shell{padding:0;background:transparent;box-shadow:none;border-radius:0}
+.asr-stage[data-mode="page"] .asr-shell[data-shell="1"]{padding:0;background:transparent;box-shadow:none}
+.asr-stage[data-mode="page"] .asr-frames{position:static;width:auto;height:auto;overflow:visible;border-radius:0;background:transparent}
+.asr-frame[data-page]{position:relative;display:none;width:var(--pw,1440px);height:var(--ph,900px);
+  min-width:100vw;min-height:100vh;overflow:visible;border-radius:0}
+.asr-frame[data-page].on{display:block}
+.asr-page-body{position:absolute;top:0;left:0;width:var(--pw,1440px);height:var(--ph,900px)}
+.asr-frame[data-page="center"] .asr-page-body{left:calc(50% - var(--pw,1440px) / 2)}`;
+
 const RUNTIME_SCRIPT = String.raw`
 (function(){
   var dataEl = document.getElementById('asr-data');
@@ -1382,6 +1676,8 @@ const RUNTIME_SCRIPT = String.raw`
   var stage = document.querySelector('.asr-stage');
   var cur = -1;
   var stack = [];
+  /* 第十五轮：网页页面模式。整页滚动交给浏览器，不做缩放也不做外壳。 */
+  var pageMode = !!(stage && stage.getAttribute('data-mode') === 'page');
   /* B1：预览壳通过 postMessage 控制缩放；'fit' 为自适应，数字为固定比例。 */
   var zoom = 'fit';
   /* 第五轮 P2：原型变量（内存里改，不回写文档）与弹窗栈。 */
@@ -1410,6 +1706,13 @@ const RUNTIME_SCRIPT = String.raw`
 
   function scaleToFit() {
     if (!shell || !wrap || cur < 0) return;
+    /* 页面模式：1:1 铺满，不缩放也不动容器尺寸（缩放会把“真网页”变回“原型缩略图”）。 */
+    if (pageMode) {
+      shell.style.transform = 'none';
+      wrap.style.width = '';
+      wrap.style.height = '';
+      return;
+    }
     var f = frames[cur];
     var w = Number(f.getAttribute('data-w')) || 390;
     var h = Number(f.getAttribute('data-h')) || 844;
@@ -1425,6 +1728,21 @@ const RUNTIME_SCRIPT = String.raw`
     var k = zoom === 'fit' ? fit : Number(zoom);
     shell.style.transform = 'scale(' + (k > 0 ? k : 0.2) + ')';
     stage.style.alignItems = k > fit ? 'flex-start' : 'center';
+  }
+
+  /* 页面模式：min-width/min-height 用“扣掉滚动条后的可用视口”精确设置。
+     只用 100vh 的话，横向滚动条一出现就会多出十几像素纵向滚动（浏览器行为）。 */
+  function sizePages() {
+    if (!pageMode) return;
+    var w = document.documentElement.clientWidth || window.innerWidth || 0;
+    var h = document.documentElement.clientHeight || window.innerHeight || 0;
+    if (!w || !h) return;
+    for (var i = 0; i < frames.length; i++) {
+      var fr = frames[i];
+      if (!fr.hasAttribute('data-page')) continue;
+      fr.style.minWidth = w + 'px';
+      fr.style.minHeight = h + 'px';
+    }
   }
 
   function notify() {
@@ -1610,14 +1928,21 @@ const RUNTIME_SCRIPT = String.raw`
     }
     if (push && prev) stack.push({ t: 'f', id: prev.getAttribute('data-id') });
     cur = idx;
-    /* 第九轮 A4：回到顶部还是保留上次位置，由帧上的 data-reset 决定。 */
-    if (next.getAttribute('data-reset') !== '0') {
+    /* 第九轮 A4：回到顶部还是保留上次位置，由帧上的 data-reset 决定。
+       页面模式的滚动容器是窗口，不是帧自己。 */
+    if (pageMode) {
+      if (next.getAttribute('data-reset') !== '0') {
+        try { window.scrollTo(0, 0); } catch (e1) {}
+      }
+    } else if (next.getAttribute('data-reset') !== '0') {
       next.scrollTop = 0;
       next.scrollLeft = 0;
     }
     scaleToFit();
+    sizePages();
     notify();
-    armDelayLinks();/*__SHOW_EXTRA__*/
+    armDelayLinks();
+    armLoadLinks();/*__SHOW_EXTRA__*/
   }
 
   function back() {
@@ -1799,6 +2124,23 @@ const RUNTIME_SCRIPT = String.raw`
   /* 第九轮 S4：滚动固定。绝对定位 + sticky 不成立，改成按 scrollTop 反向平移：
      贴顶层始终留在视口顶部，贴左层始终留在左边。 */
   function bindPins() {
+    /* 页面模式：滚动发生在窗口上，贴顶 / 贴左同样按滚动量反向补偿。 */
+    if (pageMode) {
+      window.addEventListener('scroll', function () {
+        var cf = frames[cur];
+        if (!cf) return;
+        var t = window.scrollY || document.documentElement.scrollTop || 0;
+        var l = window.scrollX || document.documentElement.scrollLeft || 0;
+        var ns = cf.querySelectorAll('[data-pin]');
+        for (var k2 = 0; k2 < ns.length; k2++) {
+          var e2 = ns[k2];
+          var p2 = e2.getAttribute('data-pin');
+          if (p2 === 'top') e2.style.translate = '0px ' + t + 'px';
+          else if (p2 === 'left') e2.style.translate = l + 'px 0px';
+        }
+      }, false);
+      return;
+    }
     for (var i = 0; i < frames.length; i++) {
       (function (f) {
         f.addEventListener('scroll', function () {
@@ -1872,6 +2214,12 @@ const RUNTIME_SCRIPT = String.raw`
     if (link.action === 'variant') { applyVariant(link.variant, false); return; }
     if (link.action === 'scrollin') { scrollIn(link.scrollin); return; }
     if (link.action === 'back') { back(); return; }/*__FIRE_EXTRA__*/
+    /* 第十四轮：图层类动作（显隐 / 文本 / 图像 / 变换）与列表数据集。 */
+    if (link.action === 'show' || link.action === 'hide' || link.action === 'toggle') { applyShowHide(link); return; }
+    if (link.action === 'settext') { applySetText(link); return; }
+    if (link.action === 'setimage') { applySetImage(link); return; }
+    if (link.action === 'transform') { applyTransform(link); return; }
+    if (link.action === 'list') { applyListAction(link); return; }
     if (link.action === 'none') return;
     if (link.action === 'url') {
       if (link.url) { try { window.open(link.url, '_blank', 'noopener'); } catch (e) {} }
@@ -1880,6 +2228,12 @@ const RUNTIME_SCRIPT = String.raw`
     if (link.action === 'scroll') {
       var f = frames[cur];
       if (!f) return;
+      if (pageMode) {
+        /* 页面模式滚整页：到底 = 文档高度，而不是帧容器的 scrollHeight。 */
+        var end = link.scrollTo === 'bottom' ? (document.documentElement.scrollHeight || 0) : 0;
+        try { window.scrollTo({ top: end, behavior: 'smooth' }); } catch (e3) { window.scrollTo(0, end); }
+        return;
+      }
       var top = link.scrollTo === 'bottom' ? f.scrollHeight : 0;
       try { f.scrollTo({ top: top, behavior: 'smooth' }); } catch (e) { f.scrollTop = top; }
       return;
@@ -1887,35 +2241,391 @@ const RUNTIME_SCRIPT = String.raw`
     goTo(link.target, link);
   }
 
-  function bindEl(el, links) {
-    var hasDbl = false;
-    for (var i = 0; i < links.length; i++) if (links[i].trigger === 'dblclick') hasDbl = true;
-    var clickTimer = null;
+  /* ---------------- 第十四轮：动作队列 ---------------- */
 
+  /* 一条触发 = 主动作 + then 里的后续动作，按顺序执行。
+     跳帧后仍继续跑剩下的步骤（“先改文案再跳”/“先跳再改新帧图层”都能写）。 */
+  function runLink(link) {
+    if (!link) return;
+    fire(link);
+    var steps = link.steps;
+    if (!steps) return;
+    for (var i = 0; i < steps.length; i++) fire(steps[i]);
+  }
+
+  /* ---------------- 第十四轮：命中解析 ----------------
+   * 不再依赖 DOM 冒泡：画板里的图层大多是“平级摆放”的，
+   * 文案盖在卡片底框上时，冒泡根本到不了底框（它们的父层都是帧）。
+   * 现在是“屏幕点上自顶向下找第一个有单击连线的层”，于是：
+   * - 没有交互的层默认透明（命中穿透）；
+   * - 挂 block=1 的层挡住下层（故意遮挡）；
+   * - 组/底框可以用 cover 矩形兜底（整卡热区）；
+   * - 帧容器自己垫底（整画板热区）。
+   */
+
+  var LINKS = data.links || {};
+  var LISTS = data.lists || {};
+  var ASSETS = data.assets || {};
+  var clickTimer = null;
+  var loadGuard = 0;
+
+  /* 第十四轮：载入时——每次进入该帧立即触发一次（带递归保护，防止 load→跳转→load 死循环）。 */
+  function armLoadLinks() {
+    if (cur < 0 || loadGuard > 6) return;
+    var fid = frames[cur].getAttribute('data-id');
+    var list = [];
+    for (var id in LINKS) {
+      var l = LINKS[id];
+      if (l && l.trigger === 'load' && (!l.f || l.f === fid)) list.push(l);
+    }
+    if (!list.length) return;
+    loadGuard++;
+    setTimeout(function () {
+      for (var i = 0; i < list.length; i++) runLink(list[i]);
+      loadGuard = Math.max(0, loadGuard - 1);
+    }, 30);
+  }
+
+  /* 第十四轮：键盘触发（全画板监听，热区只需在当前帧里存在）。 */
+  function fireKey(e) {
+    if (cur < 0) return false;
+    var fid = frames[cur].getAttribute('data-id');
+    var want = String(e.key || '');
+    var fired = false;
+    for (var id in LINKS) {
+      var l = LINKS[id];
+      if (!l || l.trigger !== 'keydown') continue;
+      if (l.f && l.f !== fid) continue;
+      var key = String(l.key || '');
+      if (!key) continue;
+      if (key.toLowerCase() !== want.toLowerCase()) continue;
+      if (e.preventDefault) e.preventDefault();
+      runLink(l);
+      fired = true;
+    }
+    return fired;
+  }
+
+  function isFormEl(el) {
+    var t = (el.tagName || '').toLowerCase();
+    return t === 'input' || t === 'select' || t === 'textarea' || t === 'button';
+  }
+
+  /* 当前该处理点击的帧容器：有弹窗时以最上层弹窗为准。 */
+  function activeFrameEl() {
+    if (overlays.length) {
+      var top = overlays[overlays.length - 1];
+      var f0 = top && top.box ? top.box.querySelector('.asr-frame') : null;
+      if (f0) return f0;
+    }
+    return cur >= 0 ? frames[cur] : null;
+  }
+
+  /* 屏幕坐标 → 帧内容坐标（外壳缩放与帧内滚动都算进去）。 */
+  function framePoint(x, y, f) {
+    var r = f.getBoundingClientRect();
+    var w = Number(f.getAttribute('data-w')) || r.width || 1;
+    var k = r.width / w || 1;
+    return { x: (x - r.left) / k + f.scrollLeft, y: (y - r.top) / k + f.scrollTop };
+  }
+
+  function hitAt(x, y) {
+    var f = activeFrameEl();
+    if (!f) return null;
+    var fId = f.getAttribute('data-id') || '';
+    var els = [];
+    try { els = document.elementsFromPoint(x, y) || []; } catch (e) { els = []; }
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (!el || el.nodeType !== 1) continue;
+      if (!f.contains(el) && el !== f) continue;
+      if (isFormEl(el)) return null;          /* 原生控件：不触发跳转，也不继续穿透 */
+      var ls = linksOf(el);
+      if (!ls.length) continue;               /* 没有交互的层默认透明 → 命中穿透 */
+      var hits = [], block = false;
+      for (var j = 0; j < ls.length; j++) {
+        var l = ls[j];
+        if ((l.trigger || 'click') === 'click') hits.push(l);
+        else if (l.block) block = true;
+      }
+      if (hits.length) return { el: el, links: hits };
+      if (block) return null;                 /* 「不再穿透」的遮罩：挡住下层 */
+    }
+    /* 整卡热区：DOM 层级够不着的部分（组的空白处、超出底框的子层）按几何补一次。 */
+    var pt = framePoint(x, y, f);
+    var best = null, bestArea = 0;
+    for (var id in LINKS) {
+      var lk = LINKS[id];
+      if (!lk || !lk.cover || (lk.trigger || 'click') !== 'click') continue;
+      if (lk.f && lk.f !== fId) continue;
+      var b = lk.cover;
+      if (pt.x < b[0] || pt.y < b[1] || pt.x > b[0] + b[2] || pt.y > b[1] + b[3]) continue;
+      var area = b[2] * b[3];
+      if (!best || area < bestArea) { best = lk; bestArea = area; }
+    }
+    if (best) return { el: null, links: [best] };
+    return null;
+  }
+
+  /* 元素自身的单击连线（从点击目标往上找第一个有连线的祖先）。
+     只在几何命中失败时兜底：程序化 el.click() 没有坐标，触屏/键盘激活也可能不带坐标。 */
+  function chainLinks(el) {
+    var node = el;
+    while (node && node.nodeType === 1) {
+      var ls = linksOf(node);
+      var hits = [];
+      for (var i = 0; i < ls.length; i++) if ((ls[i].trigger || 'click') === 'click') hits.push(ls[i]);
+      if (hits.length) return hits;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  document.addEventListener('click', function (e) {
+    var px = e.clientX || 0, py = e.clientY || 0;
+    if (!px && !py && e.target && e.target.getBoundingClientRect) {
+      var tr = e.target.getBoundingClientRect();
+      px = tr.left + tr.width / 2;
+      py = tr.top + tr.height / 2;
+    }
+    var res = hitAt(px, py);
+    var hits = res ? res.links : null;
+    var hitEl = res ? res.el : e.target;
+    if (!hits) {
+      var tg = e.target;
+      if (tg && !isFormEl(tg) && !(tg.closest && tg.closest('.asr-ctl'))) hits = chainLinks(tg);
+      if (!hits || !hits.length) return;
+    }
+    var hasDbl = false;
+    if (hitEl) {
+      var all = linksOf(hitEl);
+      for (var i = 0; i < all.length; i++) if (all[i].trigger === 'dblclick') hasDbl = true;
+    }
+    var k;
+    if (hasDbl) {
+      /* 单击与双击共存：单击等 220ms，确认没有第二下再跑，避免“跳早了”。 */
+      if (clickTimer) clearTimeout(clickTimer);
+      clickTimer = setTimeout(function () {
+        clickTimer = null;
+        for (var n = 0; n < hits.length; n++) runLink(hits[n]);
+      }, 220);
+      return;
+    }
+    for (k = 0; k < hits.length; k++) runLink(hits[k]);
+  }, false);
+
+  /* ---------------- 第十四轮：图层类动作 ---------------- */
+
+  function nodeEl(nid) {
+    if (!nid) return null;
+    return document.querySelector('[data-nid="' + nid + '"]');
+  }
+
+  /* {{变量}} 在运行时的插值（设置文本用，与 TPL 同一口径）。 */
+  function paintVars(s) {
+    return String(s == null ? '' : s).replace(/\{\{\s*([^{}\s][^{}]*?)\s*\}\}/g, function (all, k) {
+      return vars[k] === undefined ? all : String(vars[k]);
+    });
+  }
+
+  function applyShowHide(link) {
+    var sc = link.showhide || {};
+    var el = nodeEl(sc.nodeId);
+    if (!el) return;
+    var show = link.action === 'toggle' ? el.getAttribute('data-hid') === '1' : link.action === 'show';
+    var dur = sc.duration || 220;
+    var eff = sc.effect || 'none';
+    el.setAttribute('data-hid', show ? '0' : '1');
+    if (eff === 'none' || !dur) {
+      el.style.display = show ? '' : 'none';
+      el.style.opacity = '';
+      el.style.transform = '';
+      return;
+    }
+    var old = el.style.transition;
+    el.style.transition = 'opacity ' + dur + 'ms ease, transform ' + dur + 'ms ease';
+    if (show) {
+      el.style.display = '';
+      if (eff === 'fade') {
+        el.style.opacity = '0';
+        void el.offsetWidth;
+        el.style.opacity = '';
+      } else {
+        el.style.transform = 'translateY(12px)';
+        el.style.opacity = '0';
+        void el.offsetWidth;
+        el.style.opacity = '';
+        el.style.transform = '';
+      }
+      setTimeout(function () { el.style.transition = old || ''; }, dur + 40);
+    } else {
+      el.style.opacity = '0';
+      if (eff === 'slide') el.style.transform = 'translateY(-12px)';
+      setTimeout(function () {
+        el.style.display = 'none';
+        el.style.opacity = '';
+        el.style.transform = '';
+        el.style.transition = old || '';
+      }, dur + 20);
+    }
+  }
+
+  function applySetText(link) {
+    var c = link.settext || {};
+    var el = nodeEl(c.nodeId);
+    if (!el) return;
+    el.textContent = paintVars(c.text || '');
+    /* 手动改过文案后，变量重绘不应该再把它刷回去。 */
+    if (el.removeAttribute) el.removeAttribute('data-tpl');
+  }
+
+  function applySetImage(link) {
+    var c = link.setimage || {};
+    var el = nodeEl(c.nodeId);
+    if (!el) return;
+    var src = '';
+    if (c.source === 'url') src = c.url || '';
+    else if (c.source === 'asset') src = ASSETS[c.assetId] || '';
+    else {
+      var from = nodeEl(c.fromNodeId);
+      if (from) src = from.getAttribute('src') || '';
+    }
+    if (src) el.setAttribute('src', src);
+  }
+
+  function applyTransform(link) {
+    var tf = link.transform || {};
+    var el = nodeEl(tf.nodeId);
+    if (!el) return;
+    var mx = Number(el.getAttribute('data-mx') || 0) + (tf.dx || 0);
+    var my = Number(el.getAttribute('data-my') || 0) + (tf.dy || 0);
+    var rot = typeof tf.rotate === 'number' ? tf.rotate : Number(el.getAttribute('data-rot') || 0);
+    el.setAttribute('data-mx', String(mx));
+    el.setAttribute('data-my', String(my));
+    el.setAttribute('data-rot', String(rot));
+    if (tf.animate && tf.duration) {
+      el.style.transition = 'transform ' + tf.duration + 'ms ease, opacity ' + tf.duration + 'ms ease, width ' + tf.duration + 'ms ease, height ' + tf.duration + 'ms ease';
+      setTimeout(function () { el.style.transition = ''; }, tf.duration + 40);
+    }
+    var tr = 'translate(' + mx + 'px,' + my + 'px)';
+    if (rot) tr += ' rotate(' + rot + 'deg)';
+    el.style.transform = tr;
+    if (tf.w > 0) el.style.width = tf.w + 'px';
+    if (tf.h > 0) el.style.height = tf.h + 'px';
+    if (typeof tf.opacity === 'number') el.style.opacity = String(Math.max(0, Math.min(100, tf.opacity)) / 100);
+    if (tf.z === 'front' && el.parentNode) el.parentNode.appendChild(el);
+    else if (tf.z === 'back' && el.parentNode) el.parentNode.insertBefore(el, el.parentNode.firstChild);
+  }
+
+  /* ---------------- 第十四轮：列表数据集 ---------------- */
+
+  function listPick(nid) {
+    var cfg = LISTS[nid];
+    if (!cfg) return [];
+    var rows = cfg.rows || [];
+    var keys = cfg.keys || [];
+    var rows2 = rows.slice(0);
+    if (cfg.sortKey) {
+      var si = keys.indexOf(cfg.sortKey);
+      if (si >= 0) {
+        rows2.sort(function (a, b) {
+          var av = a[si] == null ? '' : String(a[si]);
+          var bv = b[si] == null ? '' : String(b[si]);
+          var na = Number(av), nb = Number(bv);
+          var numeric = av !== '' && bv !== '' && !isNaN(na) && !isNaN(nb);
+          var cmp = numeric ? na - nb : av.localeCompare(bv, 'zh');
+          return cfg.sortDir === 'desc' ? -cmp : cmp;
+        });
+      }
+    }
+    if (cfg.filterKey) {
+      var fi = keys.indexOf(cfg.filterKey);
+      if (fi >= 0) {
+        var v = cfg.filterValue == null ? '' : String(cfg.filterValue);
+        var op = cfg.filterOp || 'eq';
+        rows2 = rows2.filter(function (r) {
+          var cell = r[fi] == null ? '' : String(r[fi]);
+          if (op === 'neq') return cell !== v;
+          if (op === 'has') return cell.indexOf(v) >= 0;
+          if (op === 'gt') return Number(cell) > Number(v);
+          if (op === 'lt') return Number(cell) < Number(v);
+          return cell === v;
+        });
+      }
+    }
+    if (cfg.pageSize > 0) {
+      var page = cfg.page || 0;
+      rows2 = rows2.slice(page * cfg.pageSize, page * cfg.pageSize + cfg.pageSize);
+    }
+    return rows2;
+  }
+
+  function fillRowText(root, row, keys) {
+    var els = root.querySelectorAll('[data-rtpl]');
+    for (var i = 0; i < els.length; i++) {
+      var t = els[i].getAttribute('data-rtpl') || '';
+      els[i].textContent = t.replace(/\{\{\s*([^{}\s][^{}]*?)\s*\}\}/g, function (all, k) {
+        var idx = keys.indexOf(k);
+        return idx >= 0 ? (row[idx] == null ? '' : String(row[idx])) : all;
+      });
+    }
+  }
+
+  /* 重画一个列表：克隆模板 → 按行填值 → 按顺序垂直排。 */
+  function renderList(nid) {
+    var box = document.querySelector('[data-list="' + nid + '"]');
+    var cfg = LISTS[nid];
+    if (!box || !cfg) return;
+    var body = box.querySelector('[data-lrows="1"]');
+    var tpl = box.querySelector('template[data-ltpl="1"]');
+    if (!body || !tpl) return;
+    var rows = listPick(nid);
+    var rowH = Number(box.getAttribute('data-row-h')) || 1;
+    var gap = Number(box.getAttribute('data-gap')) || 0;
+    var width = box.offsetWidth || Number(box.getAttribute('data-w')) || 0;
+    var html = '';
+    for (var i = 0; i < rows.length; i++) {
+      var holder = document.createElement('div');
+      holder.className = 'asr-lrow';
+      holder.style.cssText = 'position:absolute;left:0;top:' + i * (rowH + gap) + 'px;width:' + width + 'px;height:' + rowH + 'px';
+      holder.appendChild(tpl.content.cloneNode(true));
+      fillRowText(holder, rows[i], cfg.keys || []);
+      html += holder.outerHTML;
+    }
+    body.innerHTML = html;
+    box.style.height = Math.max(rowH, rows.length * (rowH + gap)) + 'px';
+  }
+
+  function applyListAction(link) {
+    var la = link.list || {};
+    var cfg = LISTS[la.listId];
+    if (!cfg) return;
+    if (la.op === 'sort') { cfg.sortKey = la.key || ''; cfg.sortDir = la.dir || 'asc'; cfg.page = 0; }
+    else if (la.op === 'unsort') { cfg.sortKey = ''; }
+    else if (la.op === 'filter') { cfg.filterKey = la.key || ''; cfg.filterOp = la.cmp || 'eq'; cfg.filterValue = la.value || ''; cfg.page = 0; }
+    else if (la.op === 'unfilter') { cfg.filterKey = ''; cfg.page = 0; }
+    else if (la.op === 'page') { cfg.page = Math.max(0, la.index || 0); }
+    else if (la.op === 'pagesize') { cfg.pageSize = Math.max(0, la.size || 0); cfg.page = 0; }
+    renderList(la.listId);
+  }
+
+  function bindEl(el, links) {
     for (var k = 0; k < links.length; k++) {
       (function(link){
         var trg = link.trigger || 'click';
         if (trg === 'click') {
-          /* 单击与双击共存：单击要等 220ms，确认没有第二下再执行，
-             否则每次双击都会先触发一次跳转（用户看到的是“跳早了”）。 */
-          el.addEventListener('click', function(){
-            if (hasDbl) {
-              if (clickTimer) clearTimeout(clickTimer);
-              clickTimer = setTimeout(function(){ fire(link); }, 220);
-            } else {
-              fire(link);
-            }
-          }, false);
+          /* 第十四轮：单击不再绑在元素上，统一走全局命中解析（resolveAt）。
+             元素级冒泡处理不了“文案盖在底框上”（兄弟层遮挡），也做不了穿透与整卡热区。 */
         } else if (trg === 'dblclick') {
           el.addEventListener('dblclick', function(e){
             if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
             if (e.preventDefault) e.preventDefault();
-            fire(link);
+            runLink(link);
           }, false);
         } else if (trg === 'hover') {
           var ht = null;
           el.addEventListener('mouseenter', function(){
-            ht = setTimeout(function(){ ht = null; fire(link); }, link.triggerMs || 150);
+            ht = setTimeout(function(){ ht = null; runLink(link); }, link.triggerMs || 150);
           }, false);
           el.addEventListener('mouseleave', function(){ if (ht) { clearTimeout(ht); ht = null; } }, false);
         } else if (trg === 'longpress') {
@@ -1923,7 +2633,7 @@ const RUNTIME_SCRIPT = String.raw`
           var cancel = function(){ if (lt) { clearTimeout(lt); lt = null; } };
           el.addEventListener('pointerdown', function(){
             cancel();
-            lt = setTimeout(function(){ lt = null; fire(link); }, link.triggerMs || 300);
+            lt = setTimeout(function(){ lt = null; runLink(link); }, link.triggerMs || 300);
           }, false);
           el.addEventListener('pointerup', cancel, false);
           el.addEventListener('pointerleave', cancel, false);
@@ -1937,22 +2647,22 @@ const RUNTIME_SCRIPT = String.raw`
           }, false);
           el.addEventListener('pointermove', function(e){
             if (!dragging || fired) return;
-            if (Math.abs(e.clientX - gx) + Math.abs(e.clientY - gy) > 6) { fired = true; fire(link); }
+            if (Math.abs(e.clientX - gx) + Math.abs(e.clientY - gy) > 6) { fired = true; runLink(link); }
           }, false);
           el.addEventListener('pointerup', function(){ dragging = false; }, false);
           el.addEventListener('pointercancel', function(){ dragging = false; }, false);
         } else if (trg === 'down') {
-          el.addEventListener('pointerdown', function(){ fire(link); }, false);
+          el.addEventListener('pointerdown', function(){ runLink(link); }, false);
         } else if (trg === 'up') {
-          el.addEventListener('pointerup', function(){ fire(link); }, false);
+          el.addEventListener('pointerup', function(){ runLink(link); }, false);
         } else if (trg === 'leave') {
-          el.addEventListener('mouseleave', function(){ fire(link); }, false);
+          el.addEventListener('mouseleave', function(){ runLink(link); }, false);
         } else if (trg === 'hovering') {
           /* 悬停时：进入立即触发；如果动作是变体切换，移出时回到进入前的状态。 */
           var prevState = null;
           el.addEventListener('mouseenter', function(){
             if (link.action === 'variant' && link.variant) prevState = visibleState(link.variant);
-            fire(link);
+            runLink(link);
           }, false);
           el.addEventListener('mouseleave', function(){
             if (link.action === 'variant' && link.variant && prevState) {
@@ -1988,11 +2698,13 @@ const RUNTIME_SCRIPT = String.raw`
   function armDelays(root, timers) {
     if (!root) return;
     var els = Array.prototype.slice.call(root.querySelectorAll('[data-link-id]'));
+    /* 第十四轮：连线可以直接挂在帧容器上，帧自己的延时也要计时。 */
+    if (root.getAttribute && root.getAttribute('data-link-id')) els.unshift(root);
     for (var i = 0; i < els.length; i++) {
       var ls = linksOf(els[i]);
       for (var j = 0; j < ls.length; j++) {
         if (ls[j].trigger !== 'delay') continue;
-        (function(l){ timers.push(setTimeout(function(){ fire(l); }, l.triggerMs || 800)); })(ls[j]);
+        (function(l){ timers.push(setTimeout(function(){ runLink(l); }, l.triggerMs || 800)); })(ls[j]);
       }
     }
   }
@@ -2020,6 +2732,7 @@ const RUNTIME_SCRIPT = String.raw`
   }
 
   window.addEventListener('keydown', function(e) {/*__KEYS__*/
+    if (fireKey(e)) return;
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { show(cur + 1, { transition: 'fade', duration: 220 }, true); e.preventDefault(); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { show(cur - 1, { transition: 'fade', duration: 220 }, true); e.preventDefault(); }
     else if (e.key === 'Escape') { if (overlays.length) closeModal(); else back(); }
@@ -2047,7 +2760,7 @@ const RUNTIME_SCRIPT = String.raw`
     }
   });
 
-  window.addEventListener('resize', scaleToFit);
+  window.addEventListener('resize', function () { scaleToFit(); sizePages(); });
 
   var startIdx = indexOfId(data.start);
   if (startIdx < 0) startIdx = 0;
@@ -2063,12 +2776,18 @@ const RUNTIME_SCRIPT = String.raw`
   /* S3：首帧绘制完成后再告诉父层「可以撤骨架了」。
      脚本在 body 末尾执行，此时首帧已经带 on 类上屏；双 rAF 足以保证浏览器完成一次绘制。
      不再等 window.load：导出物里的内联图片较多时，load 会晚数秒甚至迟迟不触发。 */
+  var readySent = false;
   function announceReady() {
+    if (readySent) return;
+    readySent = true;
     try { parent.postMessage({ asr: 'ready', total: frames.length }, '*'); } catch (e) {}
   }
   requestAnimationFrame(function () {
     requestAnimationFrame(announceReady);
   });
+  /* 第十四轮：窗口被遮挡 / 被后台时浏览器会暂停 rAF，只等双 rAF 会让预览一直停在骨架上。
+     补一个定时器，谁先到算谁（两边都只发一次），保证「骨架一定会被撤」。 */
+  setTimeout(announceReady, 300);
 })();
 `;
 
@@ -2095,6 +2814,24 @@ export function runGate(doc: AsoarDoc, html: string, _options: ExportOptions): G
     if (l.action === 'variant') return !l.variant?.groupId || !l.variant?.stateId;
     if (l.action === 'scrollin') return !l.scrollin?.to || (l.scrollin.to === 'node' && !l.scrollin.nodeId);
     if (l.action === 'url') return !l.url;
+    /* 第十四轮：死交互（配了动作却什么都不发生）与图层类动作的残缺配置。 */
+    if (l.action === 'none' && !(l.then?.length)) return true;
+    if (l.action === 'show' || l.action === 'hide' || l.action === 'toggle')
+      return !l.showhide?.nodeId || !doc.nodes[l.showhide.nodeId];
+    if (l.action === 'settext') return !l.settext?.nodeId || !doc.nodes[l.settext.nodeId];
+    if (l.action === 'setimage') return !l.setimage?.nodeId || !doc.nodes[l.setimage.nodeId];
+    if (l.action === 'transform') return !l.transform?.nodeId;
+    if (l.action === 'list') return !l.list?.listId || !doc.nodes[l.list.listId]?.list;
+    for (const st of l.then ?? []) {
+      if (st.action === 'navigate' && !st.targetFrameId) return true;
+      if (st.action === 'show' || st.action === 'hide' || st.action === 'toggle') {
+        if (!st.showhide?.nodeId || !doc.nodes[st.showhide.nodeId]) return true;
+      }
+      if (st.action === 'settext' && (!st.settext?.nodeId || !doc.nodes[st.settext.nodeId])) return true;
+      if (st.action === 'setimage' && !st.setimage?.nodeId) return true;
+      if (st.action === 'transform' && !st.transform?.nodeId) return true;
+      if (st.action === 'list' && !st.list?.listId) return true;
+    }
     return false;
   });
   const issues = diagnoseLinks(doc);
@@ -2116,6 +2853,31 @@ export function runGate(doc: AsoarDoc, html: string, _options: ExportOptions): G
         suggest: nearestField(k, [...(ctx.fieldNames ?? []), ...Object.keys(ctx.vars)]),
       });
     }
+  }
+
+  // 第十三轮 P0 T4：游离样式（不在令牌表里的字面量颜色）。
+  // 只提示、不阻断：设计师偶尔需要用一次性颜色（插画、截图），但系统原型里
+  // 出现 10 个以上随手取的色值，基本就是「没接令牌」——导出前一并摊开给他看。
+  const palette = new Set(
+    resolveTokens(doc)
+      .filter((t) => t.kind === 'color')
+      .map((t) => String(t.value).toLowerCase()),
+  );
+  const ALLOW_ALWAYS = new Set(['#ffffff', '#fff', 'none', 'transparent']);
+  const stray = new Map<string, string[]>(); // 颜色 → 节点名样本
+  const checkStray = (color: string | null | undefined, node: SceneNode): void => {
+    if (!color) return;
+    const key = color.toLowerCase();
+    if (!key.startsWith('#') || palette.has(key) || ALLOW_ALWAYS.has(key)) return;
+    const list = stray.get(key) ?? [];
+    if (list.length < 3) list.push(node.name);
+    stray.set(key, list);
+  };
+  for (const node of Object.values(doc.nodes)) {
+    if (node.visible === false) continue;
+    if (typeof node.fill === 'string') checkStray(node.fill, node);
+    if (node.stroke?.color) checkStray(node.stroke.color, node);
+    if (node.text?.color) checkStray(node.text.color, node);
   }
 
   return [
@@ -2174,6 +2936,15 @@ export function runGate(doc: AsoarDoc, html: string, _options: ExportOptions): G
       detail: unknownFields.length === 0
         ? '文本里的 {{字段}} 都能在数据行或变量里找到'
         : `${unknownFields.length} 处插值找不到字段：${unknownFields.slice(0, 3).map((u) => `${u.name}${u.suggest ? `（像 ${u.suggest}）` : ''}`).join('、')}`,
+    },
+    {
+      id: 'stray-style',
+      label: '游离样式',
+      pass: stray.size === 0,
+      severity: 'warn',
+      detail: stray.size === 0
+        ? '所有填充/描边/文字色都来自令牌表'
+        : `${stray.size} 个色值不在令牌表：${[...stray.keys()].slice(0, 3).join('、')}${stray.size > 3 ? '…' : ''}（例：${[...stray.values()][0]?.join('、') ?? ''}）`,
     },
     {
       id: 'size',

@@ -2,20 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import type { AsoarDoc } from '../../model/types';
+import { decodeProject, encodeProject } from '../../model/projectFile';
 import { AsrError } from './errors';
 import { asDocPath, ensureDirFor, ensureInside } from './paths';
 
-export const FORMAT = 'asoard';
-export const SCHEMA_VERSION = 2;
-
-export interface Envelope {
-  format: typeof FORMAT;
-  schemaVersion: number;
-  appVersion: string;
-  savedAt: string;
-  doc: AsoarDoc;
-  _integrity?: string;
-}
+export const FORMAT = 'asoar.project';
+export const SCHEMA_VERSION = '1.0.0';
 
 export interface LoadedDoc {
   doc: AsoarDoc;
@@ -55,37 +47,21 @@ export function readDoc(workspace: string, file: string): LoadedDoc {
   const abs = asDocPath(workspace, file);
   if (!fs.existsSync(abs)) throw new AsrError('E_NOT_FOUND', `文件不存在：${file}`, { hint: '先 asoard new 建一个' });
   const raw = fs.readFileSync(abs, 'utf8');
-  let parsed: unknown;
+  let decoded: ReturnType<typeof decodeProject>;
   try {
-    parsed = JSON.parse(raw);
+    decoded = decodeProject(raw);
   } catch (err) {
-    throw new AsrError('E_PARSE', `JSON 解析失败：${(err as Error).message}`, { hint: '检查文件是否被手工改坏' });
+    throw new AsrError('E_PARSE', (err as Error).message, { hint: '检查文件是否被手工改坏，或版本是否高于当前 CLI' });
   }
-  const env = parsed as Partial<Envelope> & { doc?: AsoarDoc };
-  // 兼容三种：新信封 / 裸文档 / 旧 localStorage 导出
-  const doc = (env.doc ?? (parsed as AsoarDoc)) as AsoarDoc;
+  const doc = decoded.doc;
   validateDocShape(doc);
-  const legacy = !env.format || env.format !== FORMAT;
-  if (env._integrity && env._integrity !== hashDoc(doc)) {
-    // 手改坏了：不阻断打开，但要让调用方知道。
-    process.stderr.write(`[asoard] integrity mismatch: ${file}\n`);
-  }
-  return { doc, absPath: abs, bytes: Buffer.byteLength(raw), hash: hashDoc(doc), legacy };
+  return { doc, absPath: abs, bytes: Buffer.byteLength(raw), hash: hashDoc(doc), legacy: decoded.legacy };
 }
 
 export function writeDoc(workspace: string, file: string, doc: AsoarDoc): { bytes: number; hash: string } {
   const abs = asDocPath(workspace, file);
   ensureDirFor(abs);
-  const integrity = hashDoc(doc);
-  const env: Envelope = {
-    format: FORMAT,
-    schemaVersion: SCHEMA_VERSION,
-    appVersion: doc.meta?.appVersion ?? '0.2.1',
-    savedAt: new Date().toISOString(),
-    doc,
-    _integrity: integrity,
-  };
-  const out = `${JSON.stringify(env, null, 2)}\n`;
+  const out = encodeProject(doc);
   const tmp = `${abs}.${process.pid}.tmp`;
   const fd = fs.openSync(tmp, 'w');
   try {
@@ -95,7 +71,7 @@ export function writeDoc(workspace: string, file: string, doc: AsoarDoc): { byte
     fs.closeSync(fd);
   }
   fs.renameSync(tmp, abs);
-  return { bytes: Buffer.byteLength(out), hash: integrity };
+  return { bytes: Buffer.byteLength(out), hash: hashDoc(doc) };
 }
 
 export function listDocs(workspace: string): Array<{ file: string; name: string; bytes: number; frames: number; appVersion: string }> {
@@ -106,11 +82,10 @@ export function listDocs(workspace: string): Array<{ file: string; name: string;
       if (ent.name === 'node_modules' || ent.name.startsWith('.')) continue;
       const p = path.join(dir, ent.name);
       if (ent.isDirectory()) walk(p, depth + 1);
-      else if (/\.asr\.json$/i.test(ent.name)) {
+      else if (/\.(as|asr\.json)$/i.test(ent.name)) {
         try {
           const raw = fs.readFileSync(p, 'utf8');
-          const env = JSON.parse(raw) as Partial<Envelope>;
-          const doc = (env.doc ?? (JSON.parse(raw) as AsoarDoc)) as AsoarDoc;
+          const doc = decodeProject(raw).doc;
           found.push({
             file: path.relative(workspace, p).replace(/\\/g, '/'),
             name: doc.name ?? ent.name,

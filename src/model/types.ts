@@ -276,6 +276,19 @@ export interface SceneNode {
    * - 缺省 = 普通 group，旧文档零迁移。
    */
   panel?: PanelSpec;
+
+  /**
+   * 第十四轮：简化版列表数据集。
+   * 缺省 = 普通容器（画布按子层原样渲染），旧文档零迁移。
+   */
+  list?: ListSpec;
+
+  /**
+   * 第十五轮：网页页面模式。
+   * 挂在画板（帧）上，缺省 = 普通设备画板，旧文档零迁移。
+   * 开启后画板不再是固定尺寸的卡片：宽高随内容无限延伸，导出与预览铺满视口。
+   */
+  page?: PageStyle;
 }
 
 /** 动态面板的一个状态。真正的容器是 doc.nodes[state.id]（一个 group）。 */
@@ -314,6 +327,28 @@ export interface PanelSpec {
     direction?: 'left' | 'right' | 'up' | 'down';
     easing?: PrototypeLink['transition']['easing'];
   };
+}
+
+/**
+ * 第十四轮：简化版列表数据集（中继器的替代）。
+ * 挂在容器（group）上：一个模板子层 + 一份数据集，运行时按行克隆、排序、过滤、分页。
+ * 只描述“怎么排”，数据仍在 doc.datasets 里；缺省 = 普通容器，旧文档零迁移。
+ */
+export interface ListSpec {
+  datasetId: string;
+  /** 模板：容器的一个直接子节点（通常是组），每行克隆它。 */
+  templateId?: NodeId;
+  /** 行间距（px）。 */
+  rowGap: number;
+  /** 每页条数；0 = 不分页（全部显示）。 */
+  pageSize: number;
+  /** 排序字段 + 方向。 */
+  sortKey?: string;
+  sortDir?: 'asc' | 'desc';
+  /** 过滤条件。 */
+  filterKey?: string;
+  filterOp?: 'eq' | 'neq' | 'has' | 'gt' | 'lt';
+  filterValue?: string;
 }
 
 export interface Page {
@@ -357,7 +392,11 @@ export type PrototypeTriggerId =
   | 'leave'
   | 'down'
   | 'up'
-  | 'hovering';
+  | 'hovering'
+  /** 第十四轮：键盘按键按下时（全画板监听，热区只需存在即可）。 */
+  | 'keydown'
+  /** 第十四轮：载入时（每次进入该帧立即触发一次）。 */
+  | 'load';
 
 /**
  * 动作。第四轮 5 个 + 第五轮 6 个 P2：
@@ -383,7 +422,19 @@ export type PrototypeActionId =
   /** 第十一轮：设置动态面板状态（指定 / next / prev / 停止循环）。 */
   | 'setstate'
   /** 第七轮 T4：校验当前页全部控件 → 打包结果 → 下载/复制/跳结果帧。 */
-  | 'submit';
+  | 'submit'
+  /* ---------------- 第十四轮：Axure 主干动作 ---------------- */
+  /** 显示 / 隐藏 / 切换显隐（作用在指定图层上）。 */
+  | 'show'
+  | 'hide'
+  | 'toggle'
+  /** 设置文本 / 设置图像（作用在指定图层上）。 */
+  | 'settext'
+  | 'setimage'
+  /** 变换：移动 / 旋转 / 大小 / 透明度 / 层级。 */
+  | 'transform'
+  /** 简化版列表数据集：排序 / 过滤 / 翻页 / 每页条数。 */
+  | 'list';
 
 /** 原型里可被读写的一个变量。类型只有字符串，够用且不会引入表达式解析。 */
 export interface PrototypeVar {
@@ -493,11 +544,77 @@ export interface PanelStateAction {
   repeatMs?: number;
 }
 
-export interface PrototypeLink {
-  id: string;
-  /** 热区来源节点（通常是文本、按钮、卡片）。 */
-  sourceNodeId: NodeId;
-  trigger: PrototypeTriggerId;
+/* ---------------- 第十四轮：动作参数（可复用的“一步动作”） ----------------
+ * 一条连线 = 一个触发 + 一串动作（第一个动作 + then 里的后续动作）。
+ * 单动作连线仍用 link.action + link.xxx，旧文档零迁移；
+ * 后续动作是 PrototypeStep，字段与连线同构（但不带触发与转场）。
+ */
+
+/** 显示 / 隐藏的效果（对齐 Axure 的“无 / 淡入淡出 / 滑动”）。 */
+export type ShowHideEffect = 'none' | 'fade' | 'slide';
+
+export interface ShowHideAction {
+  nodeId: NodeId;
+  effect: ShowHideEffect;
+  /** 动画时长（ms），effect = none 时忽略。 */
+  duration: number;
+}
+
+export interface SetTextAction {
+  nodeId: NodeId;
+  /** 支持 {{变量}} 插值（运行时按当前变量重算）。 */
+  text: string;
+}
+
+export interface SetImageAction {
+  nodeId: NodeId;
+  /** asset = 文档资源；url = 外链；node = 复制文档里另一张图像的资源。 */
+  source: 'asset' | 'url' | 'node';
+  assetId?: AssetId;
+  url?: string;
+  fromNodeId?: NodeId;
+}
+
+/** 第十四轮：变换（移动 / 旋转 / 大小 / 透明度 / 层级）。留空 = 不改这一项。 */
+export interface TransformAction {
+  nodeId: NodeId;
+  /** 相对位移（px），运行时在当前值上累加。 */
+  dx?: number;
+  dy?: number;
+  /** 绝对旋转角度（度）。 */
+  rotate?: number;
+  /** 绝对值尺寸（px），0 / 缺省 = 不改。 */
+  w?: number;
+  h?: number;
+  /** 绝对透明度（0–100）。 */
+  opacity?: number;
+  /** 层级：front 置顶 / back 置底。 */
+  z?: 'front' | 'back';
+  /** 是否补一段过渡动画。 */
+  animate?: boolean;
+  duration?: number;
+}
+
+/** 第十四轮：简化版列表数据集（中继器的替代）的运行期操作。 */
+export type ListOp = 'sort' | 'unsort' | 'filter' | 'unfilter' | 'page' | 'pagesize';
+
+export interface ListAction {
+  listId: NodeId;
+  op: ListOp;
+  /** sort / filter 用的字段 key。 */
+  key?: string;
+  /** sort 方向。 */
+  dir?: 'asc' | 'desc';
+  /** filter 的比较方式。 */
+  cmp?: 'eq' | 'neq' | 'has' | 'gt' | 'lt';
+  /** filter 的比较值。 */
+  value?: string;
+  /** page：目标页（从 0 起）；pagesize：每页条数（0 = 不分页）。 */
+  index?: number;
+  size?: number;
+}
+
+export interface PrototypeStep {
   action: PrototypeActionId;
   /** action === 'navigate' 时必填。 */
   targetFrameId?: NodeId;
@@ -505,12 +622,10 @@ export interface PrototypeLink {
   url?: string;
   /** action === 'scroll' 时的落点。 */
   scrollTo?: 'top' | 'bottom';
-  /** 长按阈值 / 延时毫秒 / 悬停防抖，缺省取触发器默认值（见 TRIGGERS）。 */
-  triggerMs?: number;
   /* ---------------- 第五轮 P2 的动作参数（全部可选，旧文档零迁移） ---------------- */
   /** action === 'setvar'：变量名、写入值、运算方式（默认 set）。 */
   setvar?: { name: string; value: string; op?: 'set' | 'toggle' | 'inc' };
-  /** action === 'cond'：条件判断的判据（主动作只在条件成立时执行）。 */
+  /** action === 'cond'：条件判断的判据。 */
   when?: LinkCondition;
   /** 第九轮 A1：条件动作树（存在时优先于 when / targetFrameId）。 */
   cond?: CondTree;
@@ -534,6 +649,40 @@ export interface PrototypeLink {
   submit?: {
     format: 'json' | 'csv' | 'clipboard';
   };
+  /* ---------------- 第十四轮：图层类动作参数 ---------------- */
+  /** show / hide / toggle：显示隐藏参数。 */
+  showhide?: ShowHideAction;
+  /** settext：目标图层 + 新文案。 */
+  settext?: SetTextAction;
+  /** setimage：目标图层 + 图像来源。 */
+  setimage?: SetImageAction;
+  /** transform：移动 / 旋转 / 大小 / 透明度 / 层级。 */
+  transform?: TransformAction;
+  /** list：列表数据集操作。 */
+  list?: ListAction;
+}
+
+export interface PrototypeLink extends PrototypeStep {
+  id: string;
+  /** 热区来源节点（通常是文本、按钮、卡片；第十四轮起允许直接挂在帧上）。 */
+  sourceNodeId: NodeId;
+  trigger: PrototypeTriggerId;
+  /** 长按阈值 / 延时毫秒 / 悬停防抖，缺省取触发器默认值（见 TRIGGERS）。 */
+  triggerMs?: number;
+  /**
+   * 第十四轮 P0：命中穿透。缺省 true（存量原型立刻变好点）；
+   * false = 这一层挡住下层热区（“故意挡住”的遮罩场景）。
+   */
+  passthrough?: boolean;
+  /**
+   * 第十四轮 P0：整卡热区。挂在底框上时，框内（几何包含）的其他图层
+   * 也一起算热区，解决“文案盖在底框上就点不动”的常见写法。
+   */
+  coverBox?: boolean;
+  /** 第十四轮：keydown 触发时要监听的键（例如 Enter / a / Escape）。 */
+  key?: string;
+  /** 第十四轮 P0：后续动作，按顺序执行（第一个动作仍是 action 字段）。 */
+  then?: PrototypeStep[];
   transition: {
     type: TransitionType;
     duration: number;
@@ -607,7 +756,32 @@ export interface AsoarDoc {
 }
 
 /** 模板标识：移动 App 预置 3 帧 / 空白 / Web 后台。 */
-export type TemplateKind = 'mobile' | 'blank' | 'web';
+export type TemplateKind = 'mobile' | 'blank' | 'web' | 'page';
+
+/**
+ * 页面背景图：复用文档 assets（与图片节点同一份资源表），三种铺法。
+ * 'cover' 铺满裁切、'contain' 完整放入、'tile' 平铺（做纹理背景）。
+ */
+export interface PageBgImage {
+  assetId: AssetId;
+  fit: 'cover' | 'contain' | 'tile';
+}
+
+/**
+ * 网页页面样式（第十五轮）。
+ *
+ * 存在理由：设备画板的一切几何都锚在「固定 w×h」上，而网页页面是「无限画布」。
+ * 这个结构只描述页面级的三件事，不参与任何子层的坐标计算：
+ * - mode：标记这帧走页面渲染路径（导出铺满、不裁切、滚动交给浏览器）；
+ * - align：内容宽度小于视口时，水平居中还是贴左；
+ * - fill / image：页面底色与背景图，覆盖整个视口而不只是内容区。
+ */
+export interface PageStyle {
+  mode: 'page';
+  align: 'center' | 'left';
+  fill: FillValue;
+  image?: PageBgImage;
+}
 
 /* ---------------- 数据集（第六轮 T2） ---------------- */
 

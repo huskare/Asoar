@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar 第十四轮 · 预览「一直正在生成首帧」诊断与修复</title>
+<style>
+  :root{--ink:#141a26;--mute:#6b7688;--line:#e3e8f0;--brand:#3E6BE0;--soft:#f4f6fa;--ok:#12a05c;--bad:#e5484d;--warn:#b7791f}
+  *{box-sizing:border-box}
+  body{margin:0;background:#f7f9fc;color:var(--ink);font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif}
+  .page{max-width:1080px;margin:0 auto;padding:40px 28px 72px}
+  header.hero{background:linear-gradient(135deg,#141a26,#243657 60%,#2f4f8f);color:#fff;border-radius:20px;padding:34px 34px 28px;position:relative;overflow:hidden}
+  header.hero:after{content:"";position:absolute;right:-60px;top:-60px;width:260px;height:260px;border-radius:50%;background:rgba(255,255,255,.06)}
+  .eyebrow{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#9fb3d9}
+  h1{margin:8px 0 10px;font-size:27px;line-height:1.35}
+  .lede{margin:0;color:#cfdcef;max-width:760px}
+  .meta{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
+  .pill{font-size:12px;padding:4px 11px;border-radius:999px;background:rgba(255,255,255,.12);color:#dce8f7}
+  .pill.bad{background:rgba(229,72,77,.22);color:#ffd9da}
+  .pill.ok{background:rgba(18,160,92,.2);color:#c9f2dd}
+  h2{font-size:18px;margin:38px 0 14px;display:flex;align-items:center;gap:10px}
+  h2 .n{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;font-size:12px;flex:none}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px 22px;box-shadow:0 1px 2px rgba(20,26,38,.04)}
+  .quote{margin:12px 0 0;padding:14px 16px;border-left:3px solid var(--bad);background:#fff6f6;border-radius:0 10px 10px 0;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:#7a2b2f;overflow-x:auto;white-space:pre-wrap}
+  .chain{display:flex;flex-direction:column;gap:0;margin-top:6px}
+  .node{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+  .node b{font-size:13.5px}
+  .node p{margin:4px 0 0;color:var(--mute);font-size:12.5px}
+  .arrow{align-self:center;width:2px;height:16px;background:var(--line);margin-left:28px;position:relative}
+  .arrow:after{content:"";position:absolute;bottom:-1px;left:-4px;border:5px solid transparent;border-top-color:var(--line)}
+  .tag{font-size:11px;padding:1px 8px;border-radius:6px;background:var(--soft);color:var(--mute);flex:none}
+  .tag.bad{background:#fdecec;color:#b42328}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:13px}
+  th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--soft);font-weight:600;color:#33405a;font-size:12.5px}
+  tr:last-child td{border-bottom:0}
+  td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  code{background:#eef2f9;padding:1px 6px;border-radius:5px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+  .good{color:var(--ok);font-weight:600}
+  .bad{color:var(--bad);font-weight:600}
+  .reco{outline:2px solid rgba(62,107,224,.45);outline-offset:-2px;background:#f7faff}
+  ul.checks{list-style:none;padding:0;margin:0}
+  ul.checks li{display:flex;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line)}
+  ul.checks li:last-child{border-bottom:0}
+  ul.checks li:before{content:"";flex:none;width:16px;height:16px;margin-top:4px;border-radius:5px;border:1.5px solid #c3cddd;background:#fff}
+  .ask{background:linear-gradient(180deg,#0f1b2d,#16253c);color:#e8effa;border-radius:16px;padding:24px 26px;margin-top:34px}
+  .ask h2{color:#fff;margin-top:0}
+  .ask .q{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:14px 16px;margin-top:12px}
+  .ask .q b{color:#fff}
+  .ask .q p{margin:4px 0 0;color:#aec3de;font-size:13px}
+  .foot{margin-top:26px;color:var(--mute);font-size:12px;text-align:center}
+  .kpi{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px}
+  .kpi div{flex:1 1 150px;background:var(--soft);border-radius:12px;padding:12px 14px}
+  .kpi span{display:block;color:var(--mute);font-size:11.5px}
+  .kpi b{font-size:19px;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">Asoar · 第十四轮诊断</div>
+    <h1>预览一直停在「正在生成首帧…」<br/>根因：生产 CSP 连预览 iframe 的内联脚本一起拦了</h1>
+    <p class="lede">这不是性能慢，也不是点击问题。运行时脚本根本没被执行，所以「ready」从未发出，骨架永远等一个不会来的消息。</p>
+    <div class="meta">
+      <span class="pill bad">安装版 0.2.3 · 必现</span>
+      <span class="pill ok">dev 模式 · 不复现</span>
+      <span class="pill">触发条件：打包后的生产环境</span>
+    </div>
+  </header>
+
+  <h2><span class="n">1</span>现场证据：四条对照实验</h2>
+  <div class="card">
+    <p style="margin:0 0 6px">同一份文档（你本机的「未命名原型」，82 个对象、3 条连线），同一份导出产物（69,364 字节），只改变运行环境：</p>
+    <table>
+      <tr><th style="width:34%">环境</th><th style="width:30%">结果</th><th>说明</th></tr>
+      <tr><td>浏览器 dev（vite，无 CSP）</td><td class="good">1 秒内 ready</td><td>所以日常开发里一直“看起来正常”，这个缺陷被藏了两轮</td></tr>
+      <tr><td>Electron + 无 CSP 头</td><td class="good">1 秒内 ready</td><td>说明 iframe / postMessage / 运行时本身没问题</td></tr>
+      <tr class="reco"><td>Electron + 生产 CSP</td><td class="bad">10 秒仍未 ready</td><td>完全复现你截图的状态，控制台直接报 CSP 拦截</td></tr>
+      <tr><td>Electron + CSP 加 <code>unsafe-inline</code></td><td class="good">立刻 ready</td><td>反向证明 CSP 就是唯一变量</td></tr>
+    </table>
+    <div class="kpi">
+      <div><span>安装包渲染器</span><b>714,679 B</b></div>
+      <div><span>与本地 dist 逐字节比对</span><b>完全一致</b></div>
+      <div><span>可复现时间</span><b>≤ 1 秒</b></div>
+    </div>
+    <p style="margin:14px 0 0;color:var(--mute);font-size:12.5px">顺带排除了「版本不一致」这条猜测：app.asar 里的 <code>index-DEH1kQ8Q.js</code> 和仓库 dist 字节完全相同，所以不是你没更新安装包。</p>
+  </div>
+
+  <h2><span class="n">2</span>为什么会这样：CSP 会随 srcdoc 一起继承</h2>
+  <div class="chain">
+    <div class="node"><span class="tag">打包产物</span><div><b>main.ts 给整个 session 注入 CSP</b><p><code>script-src 'self' 'wasm-unsafe-eval'</code> —— 只允许“同源外部脚本”和 wasm。设计初衷是对的：禁掉任何远程与内联注入。</p></div></div>
+    <div class="arrow"></div>
+    <div class="node"><span class="tag">预览</span><div><b>PreviewModal 用 <code>srcDoc</code> 把整份 HTML 塞进 iframe</b><p>为了「预览 = 导出」，iframe 里没有外链资源，运行时的全部逻辑是一段<strong>内联 &lt;script&gt;</strong>。</p></div></div>
+    <div class="arrow"></div>
+    <div class="node"><span class="tag bad">继承</span><div><b>about:srcdoc 文档继承父文档的 CSP</b><p>CSP 是“沿框架树向下继承”的。父文档说“不许跑内联脚本”，iframe 里再写 <code>sandbox="allow-scripts"</code> 也绕不过去——沙箱管的是权限，CSP 管的是加载策略，两件事。</p></div></div>
+    <div class="arrow"></div>
+    <div class="node"><span class="tag bad">结果</span><div><b>脚本被拦 → 首帧不上屏 → 永不 postMessage ready → 骨架常驻</b><p>8 秒后文案会从「正在生成首帧…」变成「首帧生成得有点慢…」并出现「重新加载」，但重载多少次都是同样的拦截。</p></div></div>
+  </div>
+  <div class="quote">[Console] Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'wasm-unsafe-eval''.
+Either the 'unsafe-inline' keyword, a hash ('sha256-7FjRdAd6TfRTY30vodoPsx4cv9Msmoxp1rkfyrL07W4='), or a nonce ('nonce-...') is required to enable inline execution.</div>
+
+  <h2><span class="n">3</span>三种修法，代价差很多</h2>
+  <table>
+    <tr><th style="width:20%">方案</th><th style="width:31%">做法</th><th style="width:16%">改动量</th><th>取舍</th></tr>
+    <tr class="reco">
+      <td><b>A · 固定 nonce</b><br/><span class="tag ok">推荐</span></td>
+      <td>CSP 改成 <code>script-src 'self' 'nonce-asoar-rt' 'wasm-unsafe-eval'</code>；导出器给两个 script 标签加上 <code>nonce="asoar-rt"</code></td>
+      <td class="num">1 行 + 2 处属性<br/>≈ 6 行</td>
+      <td>CSP 继续生效：不带动 nonce 的内联脚本照样被拦。已实测通过（srcdoc 继承下正常 ready）</td>
+    </tr>
+    <tr>
+      <td><b>B · 放开 unsafe-inline</b></td>
+      <td>CSP 的 script-src 直接加 <code>'unsafe-inline'</code></td>
+      <td class="num">1 行</td>
+      <td>最省事，但等于对主界面也放弃内联脚本防护，和当初加 CSP 的目的自相矛盾</td>
+    </tr>
+    <tr>
+      <td><b>C · 预览改独立窗口</b></td>
+      <td>不用 iframe，另开一个无 CSP 的 BrowserWindow 承载运行时</td>
+      <td class="num">重构 PreviewModal<br/>≈ 200+ 行</td>
+      <td>彻底躲开继承，但预览壳、缩放、热区开关、键盘、机型外壳都要跨进程重做，这轮不值当</td>
+    </tr>
+  </table>
+  <p style="color:var(--mute);font-size:12.5px;margin-top:10px">无论选哪条，都建议同时补一处<strong>诊断兜底</strong>：8 秒超时后把提示从「有点慢」改成「可能被本机安全策略拦截」，并给一个「导出 HTML 打开验证」的出口——下次同类问题能在界面上一次看穿，不用再靠翻控制台。</p>
+
+  <h2><span class="n">4</span>本轮可优化项清单（供你勾选）</h2>
+  <div class="card">
+    <ul class="checks">
+      <li><div><b>P0 · 预览卡死</b> —— 按方案 A 打通 CSP，安装版首次预览即 ready。<span class="tag bad">必修</span></div></li>
+      <li><div><b>P0 · 骨架超时诊断</b> —— 8 秒后文案改为「可能被本机安全策略拦截」，并给「导出 HTML 验证」入口。<span class="tag">建议</span></div></li>
+      <li><div><b>P1 · 预览内点击无反应</b> —— 上一轮已定位的独立缺陷：热区只挂在连线节点自身，被上层平级文案盖住时点击落空（卡片常见写法）。CSP 修好后这一项会立刻显形。<span class="tag">建议同修</span></div></li>
+      <li><div><b>P1 · 画布选择语义提示</b> —— 画布取“最上层节点”，因此这类写法在编辑器里看不出是否可点，值得加一个交互面板提示。<span class="tag">可延后</span></div></li>
+      <li><div><b>P2 · 一致性门禁</b> —— 把「打包环境预览能 ready」加进导出前门禁清单，防止 CSP 类回归再被 dev 环境掩盖。<span class="tag">可延后</span></div></li>
+    </ul>
+  </div>
+
+  <h2><span class="n">5</span>改完我会跑这些，全绿才算过</h2>
+  <div class="card">
+    <ul class="checks">
+      <li><div>安装版（带 CSP）冷启动 → 继续编辑 → 预览：骨架在 1 秒内撤除，首帧正确上屏</div></li>
+      <li><div>预览内四组点击对照（文字热区 / 底框挂交互 + 文案覆盖 / 挂画板 / 挂组）全部命中</div></li>
+      <li><div>导出 HTML 双击打开（file:// 无 CSP）仍完全正常，nonce 属性不影响外部打开</div></li>
+      <li><div>安全不退化：预览 iframe 内注入一段无 nonce 的内联脚本，仍应被 CSP 拦截</div></li>
+      <li><div><code>typecheck</code> + <code>build</code> + 打包通过，三套既有回归无新增失败</div></li>
+    </ul>
+  </div>
+
+  <div class="ask">
+    <h2><span class="n" style="background:#5b8cff">?</span>需要你拍板的三件事</h2>
+    <div class="q">
+      <b>1 · 修法选 A 还是 B？</b>
+      <p>A 保持 CSP 收紧（推荐）；B 图快但放弃内联防护。</p>
+    </div>
+    <div class="q">
+      <b>2 · 要不要连「预览内点击无反应」一起修？</b>
+      <p>它是上一个问题，独立存在；如果只修 CSP，你点卡片仍然可能没反应，容易误判成没修好。</p>
+    </div>
+    <div class="q">
+      <b>3 · 修完由你重新打包安装版验证，还是我这边先出一份可覆盖安装的构建？</b>
+      <p>预览卡死只在打包环境出现，dev 环境验证不了这一环。</p>
+    </div>
+  </div>
+
+  <div class="foot">数据来源：本机安装版 0.2.3（app.asar 对比）、同一份 82 节点文档的导出产物、Electron 41 + Chromium 同版本对照实验</div>
+</div>
+</body>
+</html>

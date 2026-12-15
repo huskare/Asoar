@@ -17,12 +17,19 @@
  */
 
 import type { ShadowKind } from './types';
+import type { AsoarDoc } from './types';
+import { DEFAULT_STYLE_TOKENS, tokenValue } from './styles';
 
 export interface TableTheme {
   id: string;
   name: string;
   /** 面板里的一句话说明。 */
   desc: string;
+  /**
+   * 第十三轮 P0 T0：true = 颜色全部由表格角色令牌解析（系统主题），
+   * 其余 8 套是固定的「取值表」，不随令牌漂移，保证老文档外观零变化。
+   */
+  tokenized?: boolean;
   surface: { fill: string; radius: number; stroke: string | null; shadow: ShadowKind };
   header: {
     /** null = 透明（让容器底的白色直接透出来）。 */
@@ -128,7 +135,58 @@ export const TABLE_THEMES: TableTheme[] = [
     padding: { x: 16, y: 0 },
     rowh: 56,
   },
+  {
+    id: 'table-system',
+    name: '系统主题 · 跟随令牌',
+    desc: '表头/斑马/线/文字全部读表格角色令牌，改令牌全表换皮',
+    tokenized: true,
+    surface: { fill: '#FFFFFF', radius: 10, stroke: '#E3E8F0', shadow: 'none' },
+    header: { fill: '#F4F6FA', size: 11, weight: 600, color: '#6B7688', letterSpacing: 0.2 },
+    row: { fill: null, altFill: '#F4F8FE', size: 12, weight: 400, color: '#141A26' },
+    divider: { color: '#E3E8F0', width: 1, inset: 0, show: true },
+    padding: { x: 16, y: 0 },
+    zebra: true,
+  },
 ];
+
+/** 表格角色令牌 id：改这些令牌要重刷所有使用系统主题的表格。 */
+export const TABLE_ROLE_TOKEN_IDS = [
+  'tableSurface',
+  'tableHeaderBg',
+  'tableHeaderText',
+  'tableZebraBg',
+  'tableCellText',
+  'tableBorder',
+] as const;
+
+export function isTableRoleToken(id: string): boolean {
+  return (TABLE_ROLE_TOKEN_IDS as readonly string[]).includes(id);
+}
+
+/**
+ * 把主题里的固定色换成令牌当前值。非 tokenized 主题原样返回（老外观零变化）。
+ * 只换颜色与容器圆角，字号/行高/内边距保持主题自己的节奏。
+ */
+export function resolveTableTheme(doc: AsoarDoc, theme: TableTheme): TableTheme {
+  if (!theme.tokenized) return theme;
+  const value = (id: string): string | number => {
+    const token = DEFAULT_STYLE_TOKENS.find((t) => t.id === id);
+    return token ? tokenValue(doc, token) : '';
+  };
+  const color = (id: string): string => String(value(id));
+  return {
+    ...theme,
+    surface: {
+      ...theme.surface,
+      fill: color('tableSurface'),
+      stroke: color('tableBorder'),
+      radius: Number(value('radiusCard')),
+    },
+    header: { ...theme.header, fill: color('tableHeaderBg'), color: color('tableHeaderText') },
+    row: { ...theme.row, fill: null, altFill: color('tableZebraBg'), color: color('tableCellText') },
+    divider: { ...theme.divider, color: color('tableBorder'), show: true },
+  };
+}
 
 export function tableThemeById(id: string | undefined): TableTheme {
   return TABLE_THEMES.find((t) => t.id === id) ?? TABLE_THEMES[0];

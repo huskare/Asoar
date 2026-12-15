@@ -19,6 +19,13 @@ const TEMPLATES: Array<{
     tone: 'ic-mob',
   },
   {
+    kind: 'page',
+    title: '网页页面',
+    desc: '无限宽高 · 铺满浏览器 · 内容居中或左对齐',
+    icon: 'desktop',
+    tone: 'ic-pc',
+  },
+  {
     kind: 'web',
     title: 'Web 后台',
     desc: '1440×1024 · 侧边栏 + 卡片骨架，适合中后台原型',
@@ -59,7 +66,7 @@ export function NewDocDialog({
   return (
     <Modal
       title="新建原型"
-      subtitle="选择模板后即可开始；移动端模板预置 3 帧与连线，可直接走通「画帧 → 连线 → 预览 → 导出」。"
+      subtitle="选择模板后即可开始；移动端模板预置 3 帧与连线。「网页页面」是无限画布，导出后铺满浏览器、随内容延伸。"
       icon="plus"
       onClose={onClose}
       width={560}

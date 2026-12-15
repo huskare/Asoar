@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar 第十五轮 · 网页页面模式 · 需求报告</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1060px;margin:0 auto;padding:34px 24px 80px}
+
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,170,255,.24),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9db4dd}
+  .hero h1{margin:10px 0 12px;font-size:28px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:660px;font-size:14.5px;color:#cdd9ec}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute)}
+
+  h2{font-size:19px;margin:36px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:12.5px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  .lead{color:var(--mute);margin:0 0 16px;font-size:13.5px}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+  .card + .card{margin-top:12px}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  tr:last-child td{border-bottom:none}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;
+    background:#f2f5fb;border:1px solid #e4eaf4;border-radius:5px;padding:1px 5px;color:#2a3a58}
+
+  .pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;font-weight:600}
+  .pill.now{background:var(--badbg);color:var(--bad)}
+  .pill.goal{background:var(--okbg);color:var(--ok)}
+
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
+  .cmp{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 14px 16px}
+  .cmp h4{margin:0 0 10px;font-size:12.5px;color:var(--mute);font-weight:600;display:flex;align-items:center;gap:7px}
+  .win{border-radius:11px;overflow:hidden;border:1px solid #dfe6f2;background:#fff}
+  .win .bar{height:26px;background:#eef2f8;display:flex;align-items:center;gap:5px;padding:0 9px;border-bottom:1px solid #e2e8f3}
+  .win .bar i{width:7px;height:7px;border-radius:50%;background:#cfd8e6;display:block}
+  .win .body{position:relative;height:150px}
+  .now-bg{height:100%;background:radial-gradient(circle,#dbe3ef 1px,transparent 1px) 0 0/14px 14px,#f1f4f9;
+    display:flex;align-items:center;justify-content:center;padding:14px}
+  .now-card{width:72%;height:100%;background:#fff;border-radius:9px;box-shadow:0 14px 34px rgba(20,30,60,.16);
+    border:1px solid #e7ecf5;position:relative;overflow:hidden}
+  .now-card::before{content:"";position:absolute;inset:0 auto 0 0;width:26%;background:#f7f9fd;border-right:1px solid #eef2f8}
+  .now-card .ln{position:absolute;height:7px;border-radius:3px;background:#e8eef8}
+  .go-bg{height:100%;background:#fff;position:relative;overflow:hidden}
+  .go-side{position:absolute;inset:0 auto 0 0;width:78px;background:#16224a}
+  .go-head{position:absolute;left:78px;right:0;top:0;height:34px;border-bottom:1px solid #eef2f8;display:flex;align-items:center;padding-left:14px}
+  .go-head i{display:block;height:8px;width:120px;border-radius:4px;background:#e8eef8}
+  .go-row{position:absolute;left:94px;right:14px;height:34px;border:1px solid #e8eef8;border-radius:7px}
+  .go-row h{display:block;height:7px;width:56%;border-radius:3px;background:#eef2f8;margin:13px 12px 0}
+  .go-foot{position:absolute;left:78px;right:0;bottom:0;height:22px;background:#f7f9fd;border-top:1px solid #eef2f8}
+  .tooth{position:absolute;left:0;right:0;top:26px;height:8px;
+    background:repeating-linear-gradient(45deg,#dfe6f2 0 6px,transparent 6px 12px)}
+  .cmp .note{margin:9px 0 0;font-size:12px;color:var(--mute);line-height:1.6}
+
+  .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px}
+  .step{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 14px}
+  .step b{display:block;font-size:12.5px;margin-bottom:4px}
+  .step span{font-size:12px;color:var(--mute);line-height:1.6}
+  .step .tag{font-size:10.5px;color:var(--brand);font-weight:700;letter-spacing:.06em}
+
+  .ask{background:#fff;border:1px solid var(--line);border-radius:16px;padding:4px 18px 14px;margin-top:10px}
+  .q{padding:14px 0;border-bottom:1px dashed var(--line)}
+  .q:last-child{border-bottom:none}
+  .q .qh{display:flex;gap:9px;align-items:baseline;font-weight:600;font-size:13.5px}
+  .q .qn{flex:0 0 auto;width:20px;height:20px;border-radius:6px;background:var(--brand);color:#fff;
+    font-size:11px;display:inline-flex;align-items:center;justify-content:center}
+  .q p{margin:6px 0 8px;font-size:12.5px;color:var(--mute)}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .opt{font-size:12px;border:1px solid var(--line);background:var(--soft);border-radius:9px;padding:7px 11px}
+  .opt.rec{border-color:#bdd0f7;background:#eef4ff;color:var(--brand2);font-weight:600}
+
+  .risks{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .risk{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .risk b{display:block;font-size:12.5px;margin-bottom:5px}
+  .risk span{font-size:12px;color:var(--mute);line-height:1.65}
+  .risk .lv{font-size:10.5px;padding:1px 7px;border-radius:999px;margin-left:6px;vertical-align:1px}
+  .lv.hi{background:var(--badbg);color:var(--bad)}
+  .lv.mid{background:var(--warnbg);color:var(--warn)}
+  .lv.lo{background:var(--okbg);color:var(--ok)}
+
+  footer{margin-top:40px;font-size:12px;color:var(--mute2);text-align:center}
+  @media (max-width:820px){
+    .compare,.risks{grid-template-columns:1fr}
+    .kpis{grid-template-columns:1fr 1fr}
+    .flow{grid-template-columns:1fr 1fr}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">Asoar · 第十五轮 · 需求确认（未改代码）</div>
+    <h1>把「固定画板」变成「网页页面」</h1>
+    <p>现在每个原型都是一张 1440×1024 的卡片，浮在灰色点阵上——这就是「原型感」的来源。这轮要给文档加一种新的页面形态：宽度可控、高度随内容无限延伸、内容可居中或左对齐，导出与预览都铺满整个浏览器窗口，像真实网页。</p>
+    <div class="hint">只对「页面模式」的文档生效，现有设备原型的导出保持原样</div>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><b>1 种</b><span>新增页面形态（网页页面）</span></div>
+    <div class="kpi"><b>2 种</b><span>页面对齐：居中 / 左对齐</span></div>
+    <div class="kpi"><b>∞</b><span>页面高度（内容决定，至少一屏）</span></div>
+    <div class="kpi"><b>0 迁移</b><span>旧文档逐字节不变</span></div>
+  </div>
+
+  <h2><span class="no">1</span>现状：为什么现在「一眼就是原型」</h2>
+  <p class="lead">不是审美问题，是三个结构限制叠加出来的效果。</p>
+
+  <div class="compare">
+    <div class="cmp">
+      <h4><span class="pill now">现在</span> 画板 = 固定尺寸的卡片</h4>
+      <div class="win">
+        <div class="bar"><i></i><i></i><i></i></div>
+        <div class="body now-bg">
+          <div class="now-card">
+            <span class="ln" style="left:34%;top:16px;width:42%"></span>
+            <span class="ln" style="left:34%;top:34px;width:30%"></span>
+            <span class="ln" style="left:34%;top:64px;width:52%"></span>
+            <span class="ln" style="left:34%;top:82px;width:46%"></span>
+            <span class="ln" style="left:34%;top:100px;width:38%"></span>
+          </div>
+        </div>
+      </div>
+      <p class="note">外部是灰色点阵 + 8px 描边环，画板自己固定 <code>w×h</code>，超出内容被裁掉。</p>
+    </div>
+    <div class="cmp">
+      <h4><span class="pill goal">目标</span> 页面 = 铺满窗口的网页</h4>
+      <div class="win">
+        <div class="bar"><i></i><i></i><i></i></div>
+        <div class="body go-bg">
+          <div class="go-side"></div>
+          <div class="go-head"><i></i></div>
+          <div class="go-row" style="top:48px"><h></h></div>
+          <div class="go-row" style="top:90px"><h></h></div>
+          <div class="go-row" style="top:132px"><h></h></div>
+          <div class="go-foot"></div>
+          <div class="tooth"></div>
+        </div>
+      </div>
+      <p class="note">背景铺满视口，内容按页面宽度居中或左对齐，往下滚动自然延伸。</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <table>
+      <thead><tr><th style="width:23%">现在的实现</th><th style="width:36%">代码事实</th><th>导致的观感</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b>页面没有样式</b></td>
+          <td><code>Page</code> 只有 <code>id / name / frameIds</code>，没有背景、对齐、宽度</td>
+          <td>页面只能靠画板自己的填充色，页与页之间没有统一的网页底色</td>
+        </tr>
+        <tr>
+          <td><b>画板是固定盒子</b></td>
+          <td>每个帧固定 <code>w/h</code>，导出时 <code>.asr-frames</code> 直接写死宽高</td>
+          <td>内容超出一屏就被 <code>overflow:hidden</code> 裁掉，页面不能自然变长</td>
+        </tr>
+        <tr>
+          <td><b>舞台是居中的画布</b></td>
+          <td><code>.asr-stage</code> 用 <code>position:fixed + flex 居中 + padding:24px</code>，<code>body</code> 是点阵底</td>
+          <td>永远像「设计稿摆在画板上」，不像打开一个网站</td>
+        </tr>
+        <tr>
+          <td><b>Web 模板也是固定尺寸</b></td>
+          <td><code>buildWebDoc()</code> 生成 <code>1440×1024</code> 的帧</td>
+          <td>虽有后台骨架，但瓶子还是那个瓶子</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">2</span>目标形态（对齐 Axure 的页面心智）</h2>
+  <p class="lead">Axure 的页面是「宽度固定 + 高度无限 + 内容对齐」，不是设备画板。我们照这个口径做，而不是发明新概念。</p>
+
+  <div class="flow">
+    <div class="step"><div class="tag">宽度</div><b>固定宽，可换</b><span>默认 1440，可选 1280 / 1920 / 自定义；另给「自适应」= 占满视口。</span></div>
+    <div class="step"><div class="tag">高度</div><b>内容决定</b><span>取所有子层包围盒，至少一屏；加内容就自然变长，不出现内部滚动条。</span></div>
+    <div class="step"><div class="tag">对齐</div><b>居中 / 左对齐</b><span>窗口比页面宽时：居中两侧留白，或贴左。窗口比页面窄时出现横向滚动。</span></div>
+    <div class="step"><div class="tag">填充</div><b>颜色 / 图像</b><span>页面底色铺满整个视口，图像按填充规则铺；缺省纯白。</span></div>
+  </div>
+
+  <h2><span class="no">3</span>落地方案（我想怎么改）</h2>
+
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:15%">层</th><th style="width:39%">改什么</th><th>关键设计</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b>数据模型</b></td>
+          <td>帧上加一个可选字段 <code>page?: { width, align, fill, fluid }</code></td>
+          <td>缺省 = 普通画板，旧文档零迁移；不新建一套「页面」实体，避免两套坐标体系</td>
+        </tr>
+        <tr>
+          <td><b>新建模板</b></td>
+          <td>新增第 4 张模板卡「网页页面」，附一个导航 + 内容区的起始骨架</td>
+          <td>开箱即用：1440 宽、无限高、居中、白底；与「Web 后台（固定画板）」并存</td>
+        </tr>
+        <tr>
+          <td><b>画布</b></td>
+          <td>页面模式下画板高度跟随内容包围盒，尺寸标签显示 <code>1440 × 自动</code></td>
+          <td>画布仍是无限工作区；画板框只是「页面边界参考线」，不裁掉越界内容</td>
+        </tr>
+        <tr>
+          <td><b>右栏</b></td>
+          <td>选中画板时出现「页面」区块：对齐两个按钮 + 填充（颜色 / 渐变 / 图像）</td>
+          <td>就是截图里那个面板的口径：页面对齐 + 填充，两项，一眼会用</td>
+        </tr>
+        <tr>
+          <td><b>导出</b></td>
+          <td>舞台增加 <code>data-mode="page"</code> 分支：去掉 padding 与点阵，页面容器 <code>width:100%;min-height:100vh</code>，内层按页面宽度与对齐</td>
+          <td>背景挂在整个视口上，内容区定宽居中/左对齐；纵向滚动交还浏览器，滚动位置、吸顶、滚动动作沿用现有机制</td>
+        </tr>
+        <tr>
+          <td><b>预览</b></td>
+          <td>直接复用导出产物（同源），页面模式下自动铺满；缩放控件换成「适应宽度 / 100%」，隐藏设备外框开关</td>
+          <td>预览即导出，不会出现「预览像网页、导出像卡片」的分叉</td>
+        </tr>
+        <tr>
+          <td><b>转场</b></td>
+          <td>页面模式的默认转场改为「淡入」，<code>slide</code> 仍保留（整页横向滑走）</td>
+          <td>整页切换下「推移」很怪，但用户要时仍能选</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">4</span>风险与兼容</h2>
+  <div class="risks">
+    <div class="risk">
+      <b>影响现有导出 <span class="lv hi">高关注</span></b>
+      <span>舞台与容器是全局 CSS。做法：只有「起始帧是页面模式」才启用新分支，否则沿用现有规则；并加一道逐字节比对门禁。</span>
+    </div>
+    <div class="risk">
+      <b>画板高度自动 <span class="lv mid">中</span></b>
+      <span>高度依赖子层包围盒，拖动/删除子层时要重算。放在纯函数里，画布与导出共用一份口径，避免两边算出不同高度。</span>
+    </div>
+    <div class="risk">
+      <b>多帧与页面 <span class="lv mid">中</span></b>
+      <span>同一页面下多帧仍可切换（不同页面/状态），但每帧都是整页。需要明确「页面模式下切帧 = 整页替换」，而不是局部换屏。</span>
+    </div>
+    <div class="risk">
+      <b>自适应宽度 <span class="lv lo">低</span></b>
+      <span>「占满视口」意味着绝对定位的坐标不再等比缩放，只能保证左对齐行为一致。默认给固定宽，自适应作为可选。</span>
+    </div>
+  </div>
+
+  <h2><span class="no">5</span>验收口径</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:26%">项</th><th>判据</th></tr></thead>
+      <tbody>
+        <tr><td>铺满</td><td>导出 HTML 在 1280 / 1440 / 1920 三种视口下，页面背景无一像素留白；无点阵、无外框</td></tr>
+        <tr><td>对齐</td><td>居中模式两侧留白相等；左对齐模式左侧贴齐、右侧留白</td></tr>
+        <tr><td>无限高度</td><td>内容超过一屏时可自然滚动到底，最后一行不被裁切；未超过一屏时页面仍占满一屏</td></tr>
+        <tr><td>填充</td><td>纯色 / 渐变 / 图像三种填充在整页范围内正确铺开</td></tr>
+        <tr><td>回归</td><td>设备原型导出逐字节不变；第十四轮 8 项运行时探针、36 项断言、13 项 UI 全绿</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">6</span>需要你定 4 件事</h2>
+  <div class="ask">
+    <div class="q">
+      <div class="qh"><span class="qn">1</span>页面宽度怎么给？</div>
+      <p>固定宽最贴近 Axure 心智，自适应最接近真网页。</p>
+      <div class="opts">
+        <span class="opt rec">默认 1440 固定，可切 1280 / 1920 / 自定义（推荐）</span>
+        <span class="opt">默认自适应 100%</span>
+        <span class="opt">两种都给，模板里二选一</span>
+      </div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">2</span>页面高度要不要允许手动指定最小高度？</div>
+      <p>纯自动 = 内容多高就多高；给个最小高度方便做「整屏 hero」。</p>
+      <div class="opts">
+        <span class="opt rec">自动 + 可设「最小高度」，默认一屏（推荐）</span>
+        <span class="opt">完全自动，不给最小高度</span>
+      </div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">3</span>同一页面下还能放多帧吗？</div>
+      <p>现有原型靠多帧串流程，页面模式下保留会更灵活，但语义要讲清。</p>
+      <div class="opts">
+        <span class="opt rec">保留多帧，切帧 = 整页替换，默认淡入（推荐）</span>
+        <span class="opt">页面模式每页只允许一帧</span>
+      </div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">4</span>Web 模板怎么处理？</div>
+      <p>现有「Web 后台」是 1440×1024 固定画板。</p>
+      <div class="opts">
+        <span class="opt rec">保留「Web 后台」，另加「网页页面」模板（推荐）</span>
+        <span class="opt">直接把 Web 后台改造成页面模式</span>
+      </div>
+    </div>
+  </div>
+
+  <footer>Asoar · 第十五轮需求报告 · 生成于 2026-12-14 · 本轮只做调研与方案，未改动代码</footer>
+</div>
+</body>
+</html>

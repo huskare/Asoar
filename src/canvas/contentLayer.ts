@@ -1,5 +1,5 @@
 import type { EditorStore } from '../model/store';
-import { descendantsOf, frameContent, frameOf } from '../model/geometry';
+import { descendantsOf, frameContent, frameOf, isPageFrame } from '../model/geometry';
 import { DEFAULT_FONT } from '../model/doc';
 import { cssText, nodeStyle } from '../export/styles';
 import type { SceneNode } from '../model/types';
@@ -93,17 +93,21 @@ export class ContentLayer {
       }
 
       const { box, tag } = entry;
-      box.style.cssText = `position:absolute;left:${frame.x}px;top:${frame.y}px;width:${frame.w}px;height:${frame.h}px;overflow:hidden;border-radius:${Math.max(0, frame.radius)}px;pointer-events:none;`;
+      // 第十五轮：网页页面是无限画布，不做裁剪（内容永远属于这页）。
+      const pageMode = isPageFrame(frame);
+      box.style.cssText = `position:absolute;left:${frame.x}px;top:${frame.y}px;width:${frame.w}px;height:${frame.h}px;overflow:${pageMode ? 'visible' : 'hidden'};border-radius:${Math.max(0, frame.radius)}px;pointer-events:none;`;
+      box.dataset.page = pageMode ? '1' : '';
       tag.style.cssText = `position:absolute;left:${frame.x}px;top:${frame.y - 8}px;transform:translateY(-100%) scale(${1 / vp.zoom});transform-origin:left bottom;pointer-events:auto;`;
       tag.style.display = frame.visible ? '' : 'none';
       entry.name.textContent = frame.name;
-      entry.dim.textContent = `${frame.w} × ${frame.h}`;
+      entry.dim.textContent = pageMode ? `${frame.w} × ${frame.h} · 自动` : `${frame.w} × ${frame.h}`;
       entry.start.style.display = store.doc.prototype.startFrameId === frame.id ? '' : 'none';
       tag.dataset.frameId = frame.id;
 
       // 越出画板的顶层子树：文本/图片要脱离裁剪盒渲染（与 renderer 的 looseIds 同口径）。
+      // 页面帧不裁剪，所有子层都在自己的坐标系里画，没有“越界”这个概念。
       const looseIds = new Set<string>();
-      for (const cid of frame.children ?? []) {
+      for (const cid of pageMode ? [] : frame.children ?? []) {
         const child = store.doc.nodes[cid];
         if (!child || !child.visible) continue;
         const inside =

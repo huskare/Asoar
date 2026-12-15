@@ -322,6 +322,9 @@ function SingleInspector({
   const disabled = node.locked;
   const isText = node.type === 'text' && node.text;
   const fillColor = typeof node.fill === 'string' ? node.fill : node.fill ? node.fill.from : '#FFFFFF';
+  // 页面填充单独取：页面底色与画板底色是两件事，页面上还有一层“画板自身”的填充。
+  const pf = node.page?.fill;
+  const pageFillColor = typeof pf === 'string' ? pf : pf ? pf.from : '#FFFFFF';
   const stroke = node.stroke;
   const isFrame = node.type === 'frame';
   const presetId = isFrame ? matchDevicePreset(node.w, node.h) : null;
@@ -357,30 +360,151 @@ function SingleInspector({
         <div className="prop-name">{node.name}</div>
         {isFrame && (
           <>
-            <label className="nb wide" style={{ marginTop: 8 }}>
-              <span>尺寸</span>
-              <select
-                data-device-select="1"
-                value={presetId ?? 'custom'}
-                onChange={(e) => {
-                  const preset = devicePresetById(e.target.value);
-                  if (preset) store.setFrameSize(node.id, preset.w, preset.h);
-                }}
-              >
-                {DEVICE_PRESETS.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} · {p.w} × {p.h}
+            {node.page?.mode === 'page' ? (
+              <div className="nb wide" style={{ marginTop: 8 }}>
+                <span>尺寸</span>
+                <input
+                  data-page-size="1"
+                  value={`${node.w} × ${node.h} · 随内容自动`}
+                  disabled
+                  readOnly
+                />
+              </div>
+            ) : (
+              <label className="nb wide" style={{ marginTop: 8 }}>
+                <span>尺寸</span>
+                <select
+                  data-device-select="1"
+                  value={presetId ?? 'custom'}
+                  onChange={(e) => {
+                    const preset = devicePresetById(e.target.value);
+                    if (preset) store.setFrameSize(node.id, preset.w, preset.h);
+                  }}
+                >
+                  {DEVICE_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} · {p.w} × {p.h}
+                    </option>
+                  ))}
+                  <option value="custom">
+                    自定义 · {node.w} × {node.h}
                   </option>
-                ))}
-                <option value="custom">
-                  自定义 · {node.w} × {node.h}
-                </option>
-              </select>
-            </label>
+                </select>
+              </label>
+            )}
             <div className="start-line" style={{ marginTop: 8 }}>
               <span>设为起始帧</span>
               <Switch on={store.doc.prototype.startFrameId === node.id} onChange={() => store.setStartFrame(node.id)} />
             </div>
+
+            {/* ---------------- 第十五轮：网页页面 ---------------- */}
+            <div className="start-line" style={{ marginTop: 8 }}>
+              <span>网页页面</span>
+              <Switch
+                on={node.page?.mode === 'page'}
+                onChange={(v) => store.setPageMode(node.id, v)}
+              />
+            </div>
+            {node.page?.mode === 'page' && (
+              <>
+                <div className="insp-note" data-page-note="1">
+                  宽高随内容延伸，导出与预览铺满浏览器；超出可见区域就出现滚动条。
+                </div>
+                <div className="insp-note" style={{ marginTop: 6 }}>
+                  页面对齐
+                </div>
+                <div className="align-row" data-align-page="1">
+                  <button
+                    type="button"
+                    title="内容在视口中居中"
+                    className={node.page.align === 'center' ? 'on' : ''}
+                    onClick={() => store.setPageStyle(node.id, { align: 'center' })}
+                  >
+                    <Icon name="align-center" size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    title="内容在视口中左对齐"
+                    className={node.page.align === 'left' ? 'on' : ''}
+                    onClick={() => store.setPageStyle(node.id, { align: 'left' })}
+                  >
+                    <Icon name="align-left" size={13} />
+                  </button>
+                </div>
+                <div className="insp-note" style={{ marginTop: 6 }}>
+                  页面填充（铺满整个窗口）
+                </div>
+                <ColorField
+                  store={store}
+                  color={pageFillColor}
+                  disabled={disabled}
+                  onLive={(v) => store.setPageStyle(node.id, { fill: v })}
+                />
+
+                {/* 背景图：复用文档资源表，铺法三档（铺满 / 完整 / 平铺）。 */}
+                <div className="insp-note" style={{ marginTop: 6 }}>
+                  背景图
+                </div>
+                <div className="row" style={{ marginTop: 4 }}>
+                  <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
+                    <Icon name="image" size={12} /> {node.page.image ? '更换' : '上传'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      data-page-bg-input="1"
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          const url = String(reader.result || '');
+                          const id = store.addAsset(url, file.name);
+                          if (id) store.setPageStyle(node.id, { image: { assetId: id, fit: 'cover' } });
+                        };
+                        reader.readAsDataURL(file);
+                        e.currentTarget.value = '';
+                      }}
+                    />
+                  </label>
+                  {node.page.image && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-danger"
+                        onClick={() => store.setPageStyle(node.id, { image: undefined })}
+                      >
+                        <Icon name="trash" size={12} /> 移除
+                      </button>
+                    </>
+                  )}
+                </div>
+                {node.page.image && (
+                  <div className="mini-tabs" style={{ marginTop: 6 }} data-page-bg-fit="1">
+                    {(
+                      [
+                        ['cover', '铺满裁切'],
+                        ['contain', '完整放入'],
+                        ['tile', '平铺'],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        className={node.page?.image?.fit === id ? 'on' : ''}
+                        onClick={() =>
+                          store.setPageStyle(node.id, {
+                            image: { assetId: node.page!.image!.assetId, fit: id },
+                          })
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
             <div className="row" style={{ marginTop: 8 }}>
               <button
                 type="button"
@@ -426,7 +550,7 @@ function SingleInspector({
           <NumBox
             label="W"
             value={node.w}
-            disabled={disabled}
+            disabled={disabled || node.page?.mode === 'page'}
             onCommit={(v) => {
               const w = Math.max(2, v);
               // 画板改宽高要走 setFrameSize：内容要跟着画板中心一起挪，否则元素会“贴到左边”。
@@ -437,7 +561,7 @@ function SingleInspector({
           <NumBox
             label="H"
             value={node.h}
-            disabled={disabled}
+            disabled={disabled || node.page?.mode === 'page'}
             onCommit={(v) => {
               const h = Math.max(2, v);
               if (isFrame) store.setFrameSize(node.id, node.w, h);

@@ -3,6 +3,10 @@ node_modules/
 dist/
 dist-electron/
 release/
+release-*/
+installer-build/
+portable-build/
+release-build/
 *.tsbuildinfo
 
 # 本地验证与审计产物（可随时重建）
@@ -11,6 +15,7 @@ _local/
 coverage/
 
 # 日志与临时文件
+.loomy-skill-local-*/
 *.log
 npm-debug.log*
 yarn-debug.log*
