@@ -273,6 +273,15 @@ export function Workspace({
                       </button>
                     </div>
                   ))}
+                  {recent.length % 2 === 1 && recent.length < 4 && (
+                    <button type="button" className="recent-card ghost" onClick={() => setDialog('blank')}>
+                      <span className="ghost-in">
+                        <Icon name="plus" size={16} />
+                        <b>新建原型</b>
+                        <small>移动端 / Web / 空白画布</small>
+                      </span>
+                    </button>
+                  )}
                 </div>
                 ))}
               {recent.length > 0 && recent.length < 4 && (

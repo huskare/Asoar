@@ -43,6 +43,14 @@ body,
   height: 100%;
 }
 
+/* 首页（工作区）直接把 .app 挂在 #root 下，这里建立纵向弹性容器，
+   让 .app 的 flex:1 能撑满整窗，而不是被内容高度截断。 */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 body {
   font-family: var(--ui);
   color: var(--txt0);
@@ -785,6 +793,7 @@ select.inp {
   display: flex;
   min-height: 0;
   min-width: 0;
+  overflow: hidden;
 }
 .app-main {
   flex: 1;
@@ -4939,7 +4948,9 @@ body.is-electron .ed-top {
   padding: 16px 22px 14px;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  /* 窗口变矮时纵向滚动，不裁掉最近列表与步骤条。 */
+  overflow-y: auto;
+  overflow-x: hidden;
   background: var(--bg0);
 }
 .ws1-head {
@@ -4991,7 +5002,8 @@ body.is-electron .ed-top {
   color: var(--brand);
 }
 .ws1-grid {
-  flex: 1;
+  /* 随窗口高度拉伸；内容高于可视区时保持自然高度并交给 .ws1 滚动。 */
+  flex: 1 0 auto;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 264px;
@@ -5127,15 +5139,17 @@ body.is-electron .ed-top {
   background: rgba(62, 107, 224, 0.3);
 }
 
-/* 最近：2 × 2 横向卡 */
+/* 最近：2 × 2 横向卡；全屏时卡片随剩余高度等分拉伸。 */
 .recent-grid {
+  flex: 1 0 auto;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  grid-auto-rows: min-content;
+  grid-auto-rows: minmax(166px, 1fr);
   gap: 10px;
 }
 .recent-card {
   position: relative;
+  display: flex;
   background: var(--bg1);
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -5149,6 +5163,7 @@ body.is-electron .ed-top {
   display: flex;
   gap: 12px;
   width: 100%;
+  min-height: 166px;
   padding: 9px;
   border: 0;
   background: transparent;
@@ -5157,12 +5172,13 @@ body.is-electron .ed-top {
 }
 .rc-shot {
   width: 76px;
-  height: 148px;
+  min-height: 148px;
   flex-shrink: 0;
+  align-self: stretch;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  padding: 6px 0 0;
+  padding: 8px 0;
   border-radius: 7px;
   background: linear-gradient(160deg, #f6f9fd, #e9eff8);
   overflow: hidden;
@@ -5195,9 +5211,10 @@ body.is-electron .ed-top {
   color: var(--blue);
 }
 .recent-card.ghost {
+  padding: 0;
   background: rgba(255, 255, 255, 0.45);
   border: 1px dashed var(--line2);
-  display: flex;
+  text-align: center;
   min-height: 166px;
 }
 .recent-card.ghost:hover {
