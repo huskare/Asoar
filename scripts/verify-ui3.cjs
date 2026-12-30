@@ -180,7 +180,7 @@ app.whenReady().then(async () => {
     const thumbs = document.querySelectorAll('.preset-thumb').length;
     return { count: cards.length, thumbs, widths, firstScreen, gridWidth: gr ? Math.round(gr.width) : 0, scrollW: grid ? grid.scrollWidth : 0 };
   })()`);
-  check('S3_cards', presets.count === 40 && presets.thumbs === 40 && presets.widths.length === 1 && presets.widths[0] > 110, presets);
+  check('S3_cards', presets.count === 49 && presets.thumbs === 49 && presets.widths.length === 1 && presets.widths[0] > 110, presets);
   check('S3_first_screen', presets.firstScreen >= 8 && presets.scrollW <= presets.gridWidth + 1, presets);
   await shot('07-presets.png');
 

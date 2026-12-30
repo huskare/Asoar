@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar · 平台主题复用 · 现状分析与独立方案（待确认）</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;--violet:#7c5cd6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1080px;margin:0 auto;padding:34px 24px 120px}
+
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 30px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,170,255,.24),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9db4dd}
+  .hero h1{margin:10px 0 12px;font-size:28px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:760px;font-size:14.5px;color:#cdd9ec}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:15px 17px}
+  .kpi b{display:block;font-size:20px;letter-spacing:-.01em;margin-bottom:3px}
+  .kpi span{font-size:12px;color:var(--mute)}
+  .kpi.a b{color:var(--ok)} .kpi.b b{color:var(--warn)} .kpi.c b{color:var(--brand)}
+
+  .callout{margin-top:16px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);
+    border-radius:12px;padding:14px 18px;font-size:13.5px;color:var(--ink2)}
+  .callout b{color:var(--brand2)}
+
+  h2{font-size:19px;margin:40px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:26px;height:26px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:13px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  .lead{color:var(--mute);margin:0 0 16px;font-size:13.5px}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+  .card + .card{margin-top:12px}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:10px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  tr:last-child td{border-bottom:none}
+  td.c,th.c{text-align:center}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;
+    background:#f2f5fb;border:1px solid #e4eaf4;border-radius:5px;padding:1px 5px;color:#2a3a58}
+  .yes{color:var(--ok);font-weight:700} .no{color:var(--bad);font-weight:700}
+  .na{color:var(--mute2)} .warn{color:var(--warn);font-weight:700}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+
+  .cap{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+  .cap .t{font-size:14px;font-weight:700;margin:0 0 2px}
+  .cap .d{font-size:12.5px;color:var(--mute);margin:0 0 12px}
+  .cap .stamp{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;margin-bottom:8px}
+  .stamp.has{background:var(--okbg);color:var(--ok)}
+  .stamp.weak{background:var(--warnbg);color:var(--warn)}
+  .stamp.gap{background:var(--badbg);color:var(--bad)}
+
+  .bars{margin-top:2px}
+  .bar{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:12.5px}
+  .bar .nm{width:96px;flex:0 0 96px;font-family:ui-monospace,monospace;color:var(--ink2)}
+  .bar .track{flex:1;height:16px;background:var(--grey);border-radius:5px;overflow:hidden}
+  .bar .fill{height:100%;border-radius:5px;background:var(--brand)}
+  .bar .fill.drift{background:var(--bad)}
+  .bar .num{width:34px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+
+  .gaprow{display:grid;grid-template-columns:150px 1fr;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .gaprow:last-child{border-bottom:none}
+  .gaprow .q{font-weight:700;font-size:13.5px;color:var(--ink2)}
+  .gaprow .q small{display:block;color:var(--mute);font-weight:400;font-size:11.5px;margin-top:2px}
+  .gaprow .a{font-size:13px;color:var(--ink2)}
+  .gaprow .a .why{display:block;margin-top:6px;color:var(--bad);font-size:12px}
+
+  /* 三层概念图 */
+  .layers{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+  .layer{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:#fff;position:relative}
+  .layer .lb{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;margin-bottom:6px}
+  .layer .lb .n{width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;
+    font-size:12px;color:#fff}
+  .layer .desc{font-size:12.5px;color:var(--mute)}
+  .layer .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .chip{font-size:11.5px;background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:4px 9px;color:var(--ink2)}
+  .chip b{color:var(--brand2)}
+  .L1 .n{background:var(--violet)} .L2 .n{background:var(--brand)} .L3 .n{background:var(--ok)}
+  .layers .arrow{text-align:center;color:var(--mute2);font-size:16px;line-height:1;margin:-4px 0}
+
+  /* 机制卡 */
+  .mech{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:12px}
+  .mech .h{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .mech .h .idx{font-size:11px;font-weight:800;color:#fff;background:var(--brand);border-radius:6px;padding:3px 8px}
+  .mech .h b{font-size:14.5px}
+  .mech .h .sol{margin-left:auto;font-size:11.5px;color:var(--mute)}
+  .mech p{margin:0;font-size:13px;color:var(--ink2)}
+  .mech code{margin-top:8px;display:inline-block}
+  .mech .fix{font-size:12px;color:var(--ok);margin-top:8px;display:block}
+
+  /* 阶段 */
+  .phase{border:1px solid var(--line);border-radius:16px;padding:16px 18px;background:#fff;margin-top:12px}
+  .phase .pt{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .phase .pt .badge{font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px}
+  .phase.p0 .badge{background:var(--badbg);color:var(--bad)}
+  .phase.p1 .badge{background:var(--warnbg);color:var(--warn)}
+  .phase.p2 .badge{background:var(--okbg);color:var(--ok)}
+  .phase .pt b{font-size:14.5px}
+  .phase ul{margin:6px 0 0;padding-left:20px;font-size:13px;color:var(--ink2)}
+  .phase li{margin:4px 0}
+  .phase .out{margin-top:10px;font-size:12px;color:var(--brand2);background:#eef3fe;border-radius:8px;padding:8px 11px}
+
+  /* 决策卡 */
+  .decide{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:12px}
+  .decide .dh{font-size:14px;font-weight:700;margin-bottom:4px}
+  .decide .dh span{color:var(--brand2)}
+  .decide p{margin:0 0 10px;font-size:12.5px;color:var(--mute)}
+  .opts{display:flex;flex-direction:column;gap:7px}
+  .opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:12.5px;cursor:default}
+  .opt .k{font-weight:800;color:var(--brand2);flex:0 0 auto}
+  .opt.rec{background:#f4f8ff;border-color:#b9cdf5}
+  .opt.rec .k:after{content:" · 推荐";color:var(--ok);font-size:11px}
+  .opt small{color:var(--mute)}
+
+  .footnote{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
+  .footnote b{color:var(--ink2)}
+  .tagline{font-size:11px;color:var(--mute2);margin-top:4px}
+
+  @media(max-width:820px){
+    .kpis,.grid2,.grid3{grid-template-columns:1fr}
+    .gaprow{grid-template-columns:1fr}
+    .hero h1{font-size:23px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hero">
+    <div class="eyebrow">Asoar · 架构调研 / 方案确认</div>
+    <h1>平台主题复用：让上百个原型共用一套样式</h1>
+    <p>针对「一个平台下数百个 .as 原型要遵循同一套视觉规范、多个平台各有自己一套」的诉求，先给出真实现状、用你那份 CLN 文件做的实证，再给一套独立设计的可落地方案。本报告只做分析与确认，不含任何代码改动。</p>
+    <div class="hint">调研日期 2026-12-23 · 结论先行 · 待你拍板后再进入实现</div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi a"><b>有底座</b><span>已有设计令牌 / 命名样式库 / 主题包导入导出</span></div>
+    <div class="kpi b"><b>有断层</b><span>停留在「单文档换肤」，无法跨项目复用与批量注入</span></div>
+    <div class="kpi c"><b>有实证</b><span>CLN 文件未走主题流程，品牌色已漂移成两种</span></div>
+  </div>
+
+  <div class="callout">
+    <b>一句话结论：</b>Asoar 现在「有主题的机制，但没有主题的治理」。把令牌表升级成<strong>可命名、可入库、可随新文档自动注入、可对存量文档体检对齐的「平台主题」体系</strong>，就能同时解决你说的三个问题——这批共用、其他平台各用各的、存量也能纠正。
+  </div>
+
+  <!-- 1 现状 -->
+  <h2><span class="no">1</span>Asoar 现在到底有没有「主题」？</h2>
+  <p class="lead">有，而且比想象中完整——但它的定位是「一份文档内部统一换肤」，不是「跨文档 / 跨项目的样式规范中心」。这是理解后面所有问题的前提。</p>
+
+  <div class="grid2">
+    <div class="cap">
+      <span class="stamp has">已有</span>
+      <div class="t">设计令牌 Design Tokens</div>
+      <p class="d">约 24 个令牌：品牌色、正文色、次要文字、描边、浅底、成功/危险/警告色、标题/正文/说明字号、卡片/控件圆角、阴影档位。值存在 <code>doc.styles</code>。</p>
+    </div>
+    <div class="cap">
+      <span class="stamp has">已有</span>
+      <div class="t">命名样式库 ComponentStyles</div>
+      <p class="d">Primary / Secondary / Ghost / Danger / Dark 等按钮样式，存在 <code>doc.componentStyles</code>，右栏「样式」行可套用、悬停预览。</p>
+    </div>
+    <div class="cap">
+      <span class="stamp has">已有</span>
+      <div class="t">表格主题（9 套）</div>
+      <p class="d">table-line / zebra / dark / finance … 其中 <code>table-system</code> 全令牌驱动，改一次令牌所有系统主题表格一起换皮。</p>
+    </div>
+    <div class="cap">
+      <span class="stamp has">已有</span>
+      <div class="t">主题包 .asr-theme.json</div>
+      <p class="d">可把「令牌 + 样式库 + 表格主题」导出成一个 JSON 文件，再导入到别的文档——这是最接近你要的东西。</p>
+    </div>
+    <div class="cap">
+      <span class="stamp weak">半有</span>
+      <div class="t">令牌横扫 / 批量统一</div>
+      <p class="d">改令牌能把全文档里「颜色恰好等于旧值」的节点一次性改掉。注意是<strong>按字面量匹配</strong>，不是引用绑定——这点很关键，见第 2 节。</p>
+    </div>
+    <div class="cap">
+      <span class="stamp gap">缺失</span>
+      <div class="t">主题库 / 平台绑定 / 新建注入</div>
+      <p class="d">没有集中存放多套主题的地方；<code>asoard new</code> 无法指定主题；没有「某目录属于某平台、默认用某主题」的声明机制。</p>
+    </div>
+  </div>
+
+  <!-- 2 实证 -->
+  <h2><span class="no">2</span>用你的 CLN 文件做实证：现状痛点肉眼可见</h2>
+  <p class="lead">我直接解析了 <code>CLN产品档案V4.as</code>（1.2 MB，1703 个节点）。它恰好是一份「没有走主题流程、纯手工堆样式」的典型样本，把现状的短板全暴露了。</p>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="t" style="font-weight:700;margin-bottom:2px">styles 字段：几乎是空的</div>
+      <p class="d" style="color:var(--mute);font-size:12.5px;margin:0 0 12px">整份文档的令牌只有一个孤零零的 brand：</p>
+      <div class="bar"><span class="nm">styles</span><span class="track"><span class="fill" style="width:6%"></span></span><span class="num">1 个</span></div>
+      <p style="font-size:12.5px;color:var(--mute);margin:12px 0 0">对比：完整主题应有 <b style="color:var(--ink2)">24 个</b>令牌 + 样式库 + 表格主题，这里全都没有。</p>
+    </div>
+    <div class="card">
+      <div class="t" style="font-weight:700;margin-bottom:2px">品牌色已经漂移</div>
+      <p class="d" style="color:var(--mute);font-size:12.5px;margin:0 0 12px">同一个「品牌蓝」出现了两种值，且都不等于令牌默认值 <code>#3E6BE0</code>：</p>
+      <div class="bars">
+        <div class="bar"><span class="nm">#2D87F8</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="num">59</span></div>
+        <div class="bar"><span class="nm">#2E8BFF</span><span class="track"><span class="fill drift" style="width:17%"></span></span><span class="num">10</span></div>
+      </div>
+      <p style="font-size:12.5px;color:var(--bad);margin:12px 0 0">色值漂移 = 没有统一主题源的直接后果。靠「按旧值横扫」也补不回来，因为两种值对不上同一个令牌当前值。</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <table>
+      <tr><th>检查项</th><th>CLN 文件实测</th><th>说明</th></tr>
+      <tr><td>节点总数</td><td>1703</td><td>全部颜色写死在节点字面量里（<code>fill</code> 等），无 token 引用字段</td></tr>
+      <tr><td>样式引用字段</td><td class="no">0 个</td><td>检查 styleId / theme / token / var / ref 全部为「无」——节点不持有对令牌的引用</td></tr>
+      <tr><td>命名样式库</td><td class="no">未落盘</td><td>没有 componentStyles，右栏「样式」行只能走内置种子</td></tr>
+      <tr><td>高频色值</td><td>#FFFFFF×198、#2D87F8×59、#F7F7F7×27、#E8EEFB×18…</td><td>典型手工维护痕迹；后续上百个平台原型若照此方式产出，规范必然发散</td></tr>
+    </table>
+  </div>
+
+  <!-- 3 缺口 -->
+  <h2><span class="no">3</span>你的三个诉求，现状为什么接不住？</h2>
+  <p class="lead">把你的话拆成三个具体问题，对照现有能力，缺口就很清楚了。</p>
+  <div class="card">
+    <div class="gaprow">
+      <div class="q">① 这批上百个 as 怎么都遵循同一套样式？<small>同平台批量生成</small></div>
+      <div class="a">
+        现状：主题包要导出成文件，再<strong>手动</strong>导入到每一份文档；<code>asoard new</code> 建新文档不接受主题参数，建出来是空白/默认令牌。
+        <span class="why">缺口：没有「新建即注入主题」的入口，也没有一处声明「这批都用主题 X」。上百个文件靠人肉导入不现实。</span>
+      </div>
+    </div>
+    <div class="gaprow">
+      <div class="q">② 其他平台各有自己的 as 原型？<small>多平台并存</small></div>
+      <div class="a">
+        现状：主题包可以有多份 JSON，但没有「主题库」统一管理、没有按平台命名归档、文档里也不记录自己属于哪个主题。
+        <span class="why">缺口：多套主题散落各处，无法按平台查找/复用，打开文件也看不出它归属哪个平台规范。</span>
+      </div>
+    </div>
+    <div class="gaprow">
+      <div class="q">③ 已有内容怎么对齐规范？<small>存量纠正 + 防漂移</small></div>
+      <div class="a">
+        现状：令牌横扫靠「颜色字面量等于旧值」；主题包导入只把令牌值写进 styles 并刷表格，<strong>不会横扫已有节点的颜色</strong>；节点无引用，改色后无法再精确追认。
+        <span class="why">缺口：存量漂移色（如 #2E8BFF）扫不到、导不回；每次改规范都可能漏节点，越维护越乱。</span>
+      </div>
+    </div>
+    <div class="gaprow">
+      <div class="q">补充：公共结构要不要一起复用？<small>页头 / 导航 / 组件骨架</small></div>
+      <div class="a">
+        现状：主题包刻意「只描述长什么样，不搬运页面节点」。所以同平台原型的公共页头、导航、组件布局，主题包管不着。
+        <span class="why">待确认：你的这批原型，是「结构各不相同、只要样式一致」，还是「结构也高度相似、想连骨架一起复用」？这决定方案要不要加「平台模板」。</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 方案 -->
+  <h2><span class="no">4</span>我设计的方案：把「主题」升级为「平台主题」治理体系</h2>
+  <p class="lead">核心思路——不推翻现有令牌体系，而是在它之上补三层治理：把主题变成可命名的资产（平台主题）、集中管理（主题库）、并能自动作用到新文档和存量文档（注入 + 绑定 + 体检）。</p>
+
+  <div class="layers">
+    <div class="layer L1">
+      <div class="lb"><span class="n">1</span>平台主题 Platform Theme</div>
+      <div class="desc">一份可命名、可版本化的「设计系统快照」= 令牌全集 + 命名样式库 + 表格主题，可选附带「平台模板」。由现有主题包格式演进而来，向后兼容。</div>
+      <div class="chips"><span class="chip"><b>cln-platform</b> 令牌+样式+表格</span><span class="chip"><b>otc-platform</b> 另一套</span><span class="chip">可选：公共页头模板</span></div>
+    </div>
+    <div class="arrow">▼</div>
+    <div class="layer L2">
+      <div class="lb"><span class="n">2</span>主题库 Theme Library</div>
+      <div class="desc">集中存放多套平台主题的地方。工作区级 <code>.asoard/themes/</code> + 全局用户级两个位置，工作区优先；一份 <code>themes.json</code> 索引登记名称、路径、版本、更新时间。</div>
+      <div class="chips"><span class="chip"><b>.asoard/themes/cln.asr-theme.json</b></span><span class="chip"><b>themes.json</b> 索引</span><span class="chip">全局库兜底</span></div>
+    </div>
+    <div class="arrow">▼</div>
+    <div class="layer L3">
+      <div class="lb"><span class="n">3</span>平台绑定 + 自动注入</div>
+      <div class="desc">平台根目录放一份声明，本目录下新建的 as 自动套用对应主题；每份文档内也记录归属主题。从此「这批用哪套」是配置，不是人肉操作。</div>
+      <div class="chips"><span class="chip"><b>.asoard/platform.json</b> → theme: cln-platform</span><span class="chip">文档内 themeId 归属</span><span class="chip">新建即注入</span></div>
+    </div>
+  </div>
+
+  <p style="font-size:13px;font-weight:700;margin:26px 0 4px">六个机制，逐一对应你的痛点</p>
+
+  <div class="mech">
+    <div class="h"><span class="idx">机制 0</span><b>从样板 as 提取主题</b><span class="sol">解决「样式从哪来」</span></div>
+    <p>你已经有了事实标准 <code>CLN产品档案V4.as</code>。不用从零手写令牌——提供一条命令，统计样板里的高频色值 / 字号 / 圆角 / 阴影，自动生成主题包初稿（如把 <code>#2D87F8</code> 识别为 brand、<code>#E8EEFB</code> 识别为 brandSoft），人工确认后入库。</p>
+    <code>asoard theme extract CLN产品档案V4.as --theme cln-platform</code>
+  </div>
+
+  <div class="mech">
+    <div class="h"><span class="idx">机制 1</span><b>新建即注入</b><span class="sol">解决诉求① 批量共用</span></div>
+    <p>建新文档时带上主题，把令牌写进 <code>doc.styles</code>、样式库写进 <code>doc.componentStyles</code>、表格主题写进默认表格。<strong>对空文档注入是精准有效的</strong>——之后所有预设组件都从令牌 seed 生成，天然一致，从源头杜绝漂移。</p>
+    <code>asoard new 产品A.as --theme cln-platform</code>
+    <span class="fix">编辑器「新建」对话框同样提供主题选择，CLI / 编辑器两条路都通。</span>
+  </div>
+
+  <div class="mech">
+    <div class="h"><span class="idx">机制 2</span><b>节点真绑定（治本）</b><span class="sol">解决诉求③ 防漂移</span></div>
+    <p>在节点上增加一个可选引用字段（如 <code>fillToken:"brand"</code>）。渲染仍用写死的色值，<strong>完全不改渲染链路、老文档照常打开</strong>；但令牌变更时按引用精确改写，而不是靠颜色字面量去猜。这样连存量漂移色也能被纠正回来。</p>
+    <span class="fix">兼容策略：老文档无引用 → 走原「字面量横扫」兜底；新文档有引用 → 精确匹配。向后兼容，风险可控。</span>
+  </div>
+
+  <div class="mech">
+    <div class="h"><span class="idx">机制 3</span><b>主题体检 / 对齐</b><span class="sol">解决诉求③ 存量治理</span></div>
+    <p>对已有文档做规范体检，输出「哪些节点用了主题之外的色值、漂移统计」；一键把整份文档对齐到主题规范——包括把散落的 <code>#2E8BFF</code> 归位到 brand。这份 CLN 文件正好可以当第一个治理对象。</p>
+    <code>asoard theme check CLN产品档案V4.as --theme cln-platform　/　asoard theme apply …</code>
+  </div>
+
+  <div class="mech">
+    <div class="h"><span class="idx">机制 4</span><b>平台目录绑定</b><span class="sol">解决诉求② 多平台并存</span></div>
+    <p>每个平台根目录放 <code>.asoard/platform.json</code>，声明「本目录下所有 as 默认用主题 X」。在该目录下新建自动套用；跨目录打开时也能提示「本文件属于平台 X / 主题 X」。多套主题按平台命名、集中入库，切换/复用一目了然。</p>
+    <code>{ "theme": "cln-platform", "label": "CLN 产品平台" }</code>
+  </div>
+
+  <div class="mech">
+    <div class="h"><span class="idx">机制 5</span><b>主题更新推送（可选）</b><span class="sol">长期维护</span></div>
+    <p>平台规范升级后，提示「同平台的 N 份文档可批量更新到新主题」，逐份确认后应用。避免规范一改，上百个老原型停留在旧样式。</p>
+  </div>
+
+  <!-- 5 分期 -->
+  <h2><span class="no">5</span>建议的落地节奏</h2>
+  <p class="lead">先打通「从样板提取 → 入库 → 新建注入」的最小闭环，你就能立刻用它产出后续那一批；再补治本与存量治理；最后做平台级治理。</p>
+
+  <div class="phase p0">
+    <div class="pt"><span class="badge">P0 · 最小可用</span><b>主题库 + 提取 + 新建注入</b></div>
+    <ul>
+      <li>主题库目录结构与 <code>themes.json</code> 索引；主题命名与版本字段</li>
+      <li><code>asoard theme extract</code>：从 CLN 样板生成主题包初稿，人工确认入库</li>
+      <li><code>asoard new --theme</code> + 编辑器新建选主题：令牌 / 样式库 / 表格主题注入新文档</li>
+      <li>文档内记录归属主题 <code>themeId</code></li>
+    </ul>
+    <div class="out">交付后即可：后续上百个 as 从创建那一刻起就统一走 cln-platform 主题。</div>
+  </div>
+
+  <div class="phase p1">
+    <div class="pt"><span class="badge">P1 · 治本 + 存量</span><b>节点绑定 + 体检对齐</b></div>
+    <ul>
+      <li>节点可选 <code>tokenRef</code>，令牌变更按引用精确改写（老文档字面量兜底）</li>
+      <li><code>asoard theme check / apply</code>：漂移体检与一键对齐</li>
+      <li>修复现有「主题包导入只刷表格、不横扫节点颜色」的行为</li>
+      <li>用 CLN 文件做首个治理样板，验证漂移色归位</li>
+    </ul>
+    <div class="out">交付后即可：已有原型也能纠正到规范，且以后改主题不会再漂移。</div>
+  </div>
+
+  <div class="phase p2">
+    <div class="pt"><span class="badge">P2 · 平台治理</span><b>目录绑定 + 编辑器集成 + 更新推送</b></div>
+    <ul>
+      <li><code>.asoard/platform.json</code> 目录级绑定，新建自动套主题、打开显示归属</li>
+      <li>编辑器内主题选择器、主题库管理面板、归属提示</li>
+      <li>（可选）公共结构模板；主题升级后的批量更新提示</li>
+    </ul>
+    <div class="out">交付后即可：多平台主题集中治理，规范升级可批量同步。</div>
+  </div>
+
+  <!-- 6 决策 -->
+  <h2><span class="no">6</span>需要你拍板的 4 件事</h2>
+  <p class="lead">方案整体如此，但有几个岔路口会显著影响工作量。你选完我就按结论出正式实施清单（再确认后才动代码）。</p>
+
+  <div class="decide">
+    <div class="dh"><span>决策 1</span> · 复用范围：只管样式，还是连公共结构一起？</div>
+    <p>决定要不要在主题之外增加「平台模板」（带公共页头/导航/组件骨架的种子文档）。</p>
+    <div class="opts">
+      <div class="opt rec"><span class="k">A</span><div>只复用样式规范（令牌+样式库+表格主题）。结构各原型自己搭。<small>最贴合「主题」定位，改动小，先把规范统一。推荐先做这个。</small></div></div>
+      <div class="opt"><span class="k">B</span><div>样式 + 公共结构模板都要。新建时从平台模板复制。<small>适合这批原型连骨架都高度相似的场景，工作量更大。</small></div></div>
+    </div>
+  </div>
+
+  <div class="decide">
+    <div class="dh"><span>决策 2</span> · 要不要做「节点真绑定」（机制 2 / P1）？</div>
+    <p>这是治本项：加节点引用字段，改主题时精确改写、存量漂移也能纠正；代价是要动数据模型（但向后兼容）。</p>
+    <div class="opts">
+      <div class="opt rec"><span class="k">A</span><div>做。一次性根治漂移，长期维护省心。<small>推荐——你已经有 CLN 的漂移实例，治本价值明确。</small></div></div>
+      <div class="opt"><span class="k">B</span><div>先不做，P0 只靠「新建注入 + 字面量横扫」。<small>改动最小，但存量漂移色仍扫不回。</small></div></div>
+    </div>
+  </div>
+
+  <div class="decide">
+    <div class="dh"><span>决策 3</span> · 主题库放哪？</div>
+    <p>决定配置的存放层级与团队共享方式。</p>
+    <div class="opts">
+      <div class="opt rec"><span class="k">A</span><div>工作区级 + 全局用户级都要，工作区优先。<small>推荐——既能在单个平台目录内独立配置，也能全局共享通用主题。</small></div></div>
+      <div class="opt"><span class="k">B</span><div>只做工作区级。<small>每个平台一套，互不干扰，最简单。</small></div></div>
+      <div class="opt"><span class="k">C</span><div>只做全局用户级。<small>所有项目共享同一批主题，不按平台目录区分。</small></div></div>
+    </div>
+  </div>
+
+  <div class="decide">
+    <div class="dh"><span>决策 4</span> · 平台归属靠什么记录？</div>
+    <p>决定「这个文件属于哪个平台主题」写在哪里。</p>
+    <div class="opts">
+      <div class="opt rec"><span class="k">A</span><div>两者都要：目录声明决定新建默认值，文档内 themeId 记录实际归属。<small>推荐——新建自动化 + 打开可识别，最稳妥。</small></div></div>
+      <div class="opt"><span class="k">B</span><div>只靠目录声明（platform.json）。<small>配置集中，但文件被移走就丢失归属。</small></div></div>
+      <div class="opt"><span class="k">C</span><div>只在每份文档内写 themeId。<small>归属随文件走，但新建时仍需手动指定。</small></div></div>
+    </div>
+  </div>
+
+  <!-- Foot -->
+  <div class="footnote">
+    <b>你确认后我会做的事：</b>按你的选择收敛成正式实施清单（功能点 + 数据字段 + CLI/编辑器入口 + 验证方式），再进入编码；不会跳过确认直接改代码。<br />
+    <b>本报告范围：</b>仅基于当前代码与 CLN 文件的真实调研 + 独立方案设计；未参考任何其他既有方案，也未改动任何源文件或原型文件。
+    <div class="tagline">Asoar · 平台主题复用现状与独立方案 · 2026-12-23 · 待确认</div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-labelledby="archTitle archDesc">
+  <title id="archTitle">Asoar 浮窗组件架构图</title>
+  <desc id="archDesc">左侧为同画板内的浮窗容器编辑态，中间为 FloatSpec 数据契约与交互连线，右侧为导出运行时的浮层栈。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#ff8a4c"/>
+    </marker>
+    <style>
+      .t{font-family:"Source Han Sans SC","Microsoft YaHei","PingFang SC",sans-serif;fill:#efeae2}
+      .m{font-family:"JetBrains Mono","Cascadia Mono","Consolas",monospace;fill:#b9b2a6}
+      .h{font-family:"JetBrains Mono","Cascadia Mono","Consolas",monospace;fill:#ff8a4c;font-weight:700}
+      .k{font-family:"JetBrains Mono","Cascadia Mono","Consolas",monospace;fill:#9ecbff}
+      .v{font-family:"JetBrains Mono","Cascadia Mono","Consolas",monospace;fill:#ffd39b}
+      .surf{fill:#181b1e;stroke:#343a41;stroke-width:1.2}
+      .ghost{fill:#3e6be018;stroke:#6f9bff;stroke-width:1.6;stroke-dasharray:7 5}
+      .soft{fill:#2a3242;stroke:none}
+      .line{stroke:#3b424a;stroke-width:1}
+      .flow{fill:none;stroke:#ff8a4c;stroke-width:2;marker-end:url(#arrow)}
+      .tag{fill:#ff6b2c;stroke:none}
+    </style>
+  </defs>
+
+  <text x="44" y="40" class="h" font-size="19">ASOAR / FLOATING WINDOW</text>
+  <text x="44" y="66" class="m" font-size="12">同一份 .as：画布可编辑 · 预览可点 · 导出可跑</text>
+
+  <!-- 栏目标题 -->
+  <text x="56" y="112" class="h" font-size="14">01 编辑态</text>
+  <text x="406" y="112" class="h" font-size="14">02 数据契约</text>
+  <text x="810" y="112" class="h" font-size="14">03 导出运行时</text>
+
+  <!-- 左：画板 -->
+  <rect x="56" y="128" width="300" height="318" rx="12" class="surf"/>
+  <rect x="56" y="128" width="300" height="30" rx="12" class="soft"/>
+  <text x="72" y="148" class="m" font-size="11">画板 · 订单总览  1440 × 900</text>
+  <path d="M56 158 H356" class="line"/>
+  <rect x="76" y="176" width="128" height="8" rx="4" fill="#3a414a"/>
+  <rect x="76" y="194" width="260" height="6" rx="3" fill="#2f353d"/>
+  <rect x="76" y="208" width="230" height="6" rx="3" fill="#2f353d"/>
+
+  <!-- 浮窗 ghost -->
+  <rect x="84" y="238" width="244" height="138" rx="10" class="ghost"/>
+  <rect x="96" y="250" width="220" height="26" rx="6" fill="#3e6be0" opacity=".5"/>
+  <text x="106" y="267" class="t" font-size="11">订单明细</text>
+  <circle cx="302" cy="263" r="8" fill="#0f1216" stroke="#9ecbff" stroke-width="1.2"/>
+  <text x="299" y="267" class="m" font-size="10">×</text>
+  <path d="M96 292 H316 M96 312 H316 M96 332 H316 M96 352 H316" class="line"/>
+  <rect x="100" y="282" width="46" height="6" rx="3" fill="#6f9bff" opacity=".7"/>
+  <text x="96" y="371" class="m" font-size="10">表格 / 控件 / 关闭按钮 均在子树内</text>
+
+  <!-- 触发按钮 -->
+  <rect x="84" y="396" width="132" height="34" rx="8" fill="#3e6be0"/>
+  <text x="104" y="418" class="t" font-size="12">查看明细</text>
+  <path d="M150 396 C150 380 176 384 196 376" class="flow"/>
+  <text x="222" y="392" class="m" font-size="10">click → float.open</text>
+
+  <!-- 中：FloatSpec -->
+  <rect x="406" y="128" width="356" height="318" rx="12" class="surf"/>
+  <text x="424" y="156" class="m" font-size="11">group.float = { … }</text>
+  <g font-size="12">
+    <text x="424" y="186" class="k">defaultOpen</text><text x="560" y="186" class="v">false</text>
+    <text x="424" y="212" class="k">placement</text><text x="560" y="212" class="v">'center'</text>
+    <text x="424" y="238" class="k">mask</text><text x="560" y="238" class="v">true / 0.45</text>
+    <text x="424" y="264" class="k">closeOnMask</text><text x="560" y="264" class="v">true</text>
+    <text x="424" y="290" class="k">zIndex</text><text x="560" y="290" class="v">1000 → 9999</text>
+    <text x="424" y="316" class="k">topmost</text><text x="560" y="316" class="v">false</text>
+    <text x="424" y="342" class="k">animation</text><text x="560" y="342" class="v">'scale' / 240ms</text>
+    <text x="424" y="368" class="k">closeOnEsc</text><text x="560" y="368" class="v">true</text>
+  </g>
+  <path d="M424 388 H744" class="line"/>
+  <text x="424" y="410" class="m" font-size="10">link.add { action:"float.open", float:{nodeId} }</text>
+  <text x="424" y="430" class="m" font-size="10">link.add { action:"float.close", float:{nodeId} }</text>
+
+  <path d="M762 276 H806" class="flow"/>
+  <text x="770" y="266" class="m" font-size="10">导出</text>
+
+  <!-- 右：浮层栈 -->
+  <rect x="808" y="128" width="336" height="318" rx="12" class="surf"/>
+  <rect x="828" y="152" width="296" height="42" rx="8" fill="#22272d" stroke="#39414a"/>
+  <text x="842" y="178" class="m" font-size="11">页面内容 · z-index 0</text>
+  <rect x="828" y="206" width="296" height="42" rx="8" fill="#2a241f" stroke="#6a4a34"/>
+  <text x="842" y="232" class="m" font-size="11">遮罩层 · zIndex − 1 · 点击关闭</text>
+  <rect x="828" y="260" width="296" height="62" rx="8" fill="#1d2842" stroke="#6f9bff"/>
+  <text x="842" y="284" class="t" font-size="12">浮窗面板 · zIndex 1000</text>
+  <text x="842" y="304" class="m" font-size="10">子树原样渲染：表格 / 控件 / 文本</text>
+  <rect x="828" y="334" width="296" height="40" rx="8" fill="#22272d" stroke="#39414a"/>
+  <text x="842" y="359" class="m" font-size="11">Toast · z-index 60 · topmost 时压过它</text>
+  <text x="828" y="404" class="m" font-size="10">关闭：按钮 / 遮罩 / Esc / float.close</text>
+  <text x="828" y="424" class="m" font-size="10">互斥组：打开新的自动关掉同组浮窗</text>
+
+  <!-- 底部说明 -->
+  <rect x="56" y="468" width="1088" height="54" rx="10" fill="#ff6b2c14" stroke="#ff6b2c55"/>
+  <text x="76" y="490" class="h" font-size="12">设计要点</text>
+  <text x="76" y="510" class="t" font-size="12">默认隐藏只用 float.defaultOpen，不改 node.visible —— 编辑态仍可选中、拖动、放表格；运行时才抬为浮层。</text>
+</svg>

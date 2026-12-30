@@ -233,8 +233,8 @@ app.whenReady().then(async () => {
     grid: gridOff.noGridClass && !gridOff.grid && !gridOn.noGridClass && gridOn.grid,
     tools: toolR === 'rect' && toolT === 'text' && toolV === 'select',
     mode: modeP === 'prototype' && modeBack === 'design',
-    // 行数跟随 SHORTCUT_SPECS（V0.1.1 加入 原位粘贴 / Shift+0 / Shift+1 / Shift+2 / 对齐分布，共 50 行；第十一轮加「创建动态面板」= 51 行）
-    help: help.open && help.rows === 52 && help.title === '键盘快捷键' && helpClosed,
+    // 行数跟随 SHORTCUT_SPECS（V0.1.1 加入 原位粘贴 / Shift+0 / Shift+1 / Shift+2 / 对齐分布，共 50 行；第十一轮加「创建动态面板」= 51 行；第二十四轮方案的 AI 助手加「AI 框选」「打开 / 收起 AI 助手」= 54 行；第二十六轮补齐已实现未列出的 7 个键位（Enter / Esc / 置顶·置底 / 垂直等距 / 右·下对齐）= 61 行）
+    help: help.open && help.rows === 61 && help.title === '键盘快捷键' && helpClosed,
     exportAndPreview: exportOpened && previewOpened && previewClosed,
     noErrors: errs.length === 0,
   };

@@ -34,6 +34,7 @@ import {
 import { Icon } from './Icon';
 import { Switch } from './common';
 import { isPanel, panelStateNodes } from '../model/panel';
+import { isFloat } from '../model/float';
 
 /**
  * 原型右栏（第四轮建，第五轮补 P2）。
@@ -383,7 +384,7 @@ export function PrototypeInspector({ store }: { store: EditorStore }): JSX.Eleme
           </div>
           <div className="start-line" style={{ marginTop: 8 }}>
             <span>设为起始帧</span>
-            <Switch on={store.doc.prototype.startFrameId === anchor.id} onChange={() => store.setStartFrame(anchor.id)} />
+            <Switch on={store.doc.prototype.startFrameId === anchor.id} label="设为起始帧" onChange={() => store.setStartFrame(anchor.id)} />
           </div>
         </div>
       )}
@@ -594,6 +595,7 @@ function ActionParams({
   primaryLink?: PrototypeLink;
 }): JSX.Element {
   const listNodes = Object.values(store.doc.nodes).filter((n) => !!n.list);
+  const floatNodes = Object.values(store.doc.nodes).filter(isFloat);
   return (
     <>
       {(obj.action === 'navigate' || obj.action === 'cond' || obj.action === 'submit') && (
@@ -608,6 +610,23 @@ function ActionParams({
             onChange={(v) => patch({ targetFrameId: v })}
             placeholder={obj.action === 'submit' ? '留在本帧' : '未设置'}
           />
+        </div>
+      )}
+
+      {(obj.action === 'float.open' || obj.action === 'float.close' || obj.action === 'float.toggle') && (
+        <div className="field" style={{ marginTop: 8 }}>
+          <label>目标浮窗</label>
+          <select
+            className="inp"
+            value={obj.float?.nodeId ?? ''}
+            onChange={(e) => patch({ float: { nodeId: e.target.value } })}
+          >
+            <option value="">未设置</option>
+            {floatNodes.map((f) => (
+              <option key={f.id} value={f.id}>{f.name}</option>
+            ))}
+          </select>
+          <div className="insp-note">关闭浮窗留空时，关闭最上层浮窗。</div>
         </div>
       )}
 
@@ -791,6 +810,7 @@ function ActionParams({
             <span>半透明遮罩</span>
             <Switch
               on={obj.modal?.dim ?? true}
+              label="半透明遮罩"
               onChange={() =>
                 patch({
                   modal: { ...(obj.modal ?? { frameId: '', position: 'center', closeOnDim: true }), dim: !(obj.modal?.dim ?? true) },
@@ -802,6 +822,7 @@ function ActionParams({
             <span>点遮罩关闭</span>
             <Switch
               on={obj.modal?.closeOnDim ?? true}
+              label="点遮罩关闭"
               onChange={() =>
                 patch({
                   modal: { ...(obj.modal ?? { frameId: '', position: 'center', dim: true }), closeOnDim: !(obj.modal?.closeOnDim ?? true) },
@@ -939,6 +960,7 @@ function ActionParams({
             <span>末态回到首态</span>
             <Switch
               on={obj.panelState?.wrap ?? true}
+              label="末态回到首态"
               onChange={(v) =>
                 patch({ panelState: { ...(obj.panelState ?? { panelId: '', to: 'next' }), wrap: v } })
               }
@@ -1403,6 +1425,7 @@ function ActionParams({
             <span>补一段过渡动画</span>
             <Switch
               on={!!obj.transform?.animate}
+              label="补一段过渡动画"
               onChange={(v) => patch({ transform: { ...(obj.transform ?? { nodeId: '' }), animate: v } })}
             />
           </div>
@@ -1594,6 +1617,7 @@ function stepDefaults(action: PrototypeActionId): Partial<PrototypeStep> {
   if (action === 'show' || action === 'hide' || action === 'toggle')
     return { showhide: { nodeId: '', effect: 'fade', duration: 220 } };
   if (action === 'transform') return { transform: { nodeId: '', animate: true, duration: 220 } };
+  if (action === 'float.open' || action === 'float.close' || action === 'float.toggle') return { float: { nodeId: '' } };
   return {};
 }
 
@@ -2028,14 +2052,14 @@ function LinkEditor({
           <h4>命中</h4>
           <div className="start-line">
             <span>整卡热区</span>
-            <Switch on={!!link.coverBox} onChange={(v) => store.updateLink(link.id, { coverBox: v })} />
+            <Switch on={!!link.coverBox} label="整卡热区" onChange={(v) => store.updateLink(link.id, { coverBox: v })} />
           </div>
           <div className="insp-note">
             打开后，框里的其它图层（文案 / 图标 / 徽标）也一起算热区，不用先把它们编组。
           </div>
           <div className="start-line" style={{ marginTop: 8 }}>
             <span>允许点到下层</span>
-            <Switch on={link.passthrough !== false} onChange={(v) => store.updateLink(link.id, { passthrough: v })} />
+            <Switch on={link.passthrough !== false} label="允许点到下层" onChange={(v) => store.updateLink(link.id, { passthrough: v })} />
           </div>
           <div className="insp-note">
             默认开：上面盖着的无交互图层会被穿透。关掉后这一层会挡住下面的热区（做遮罩时用）。

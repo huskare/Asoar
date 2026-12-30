@@ -1,0 +1,41 @@
+{
+  "doc": "float-demo.as",
+  "name": "浮窗演示",
+  "size": "1440x900",
+  "create": true,
+  "ops": [
+    { "op": "frame.add", "name": "订单总览", "w": 1440, "h": 900, "bg": "#F4F6FA" },
+    { "op": "text.set", "frame": "$0", "x": 40, "y": 40, "w": 500, "h": 36, "text": "订单总览 · 浮窗演示", "size": 24 },
+    { "op": "preset.insert", "preset": "float-window", "frame": "$0", "at": [760, 200], "patch": { "text": "订单明细" } },
+    { "op": "preset.insert", "preset": "table", "frame": "$2", "at": [20, 76] },
+    { "op": "dataset.import", "name": "明细数据", "tsv": "订单号\t项目\t状态\t金额\t操作\nDD001\t稳健增利债券 A\t已完成\t320000.00\t查看\nDD002\t科创 50ETF\t进行中\t512380.00\t查看\nDD003\t现金管理 7 天\t待确认\t166000.00\t查看\nDD004\t货币基金\t已完成\t89000.00\t查看\nDD005\t量化对冲 1 号\t进行中\t245600.00\t查看" },
+    { "op": "table.bind", "table": "$3", "dataset": "$4", "cols": 4 },
+    { "op": "table.column", "table": "$3", "columns": [
+      { "col": 0, "w": 90 },
+      { "col": 1, "w": 180 },
+      { "col": 2, "w": 90, "format": "status", "rules": [
+        { "values": ["已完成"], "color": "#12A05C", "dot": true },
+        { "values": ["进行中"], "color": "#3E6BE0", "dot": true },
+        { "values": ["待确认"], "color": "#D97706", "dot": true }
+      ] },
+      { "col": 3, "w": 130, "format": "amount", "amount": { "thousand": true, "decimals": 2 } }
+    ] },
+    { "op": "preset.insert", "preset": "btn-primary", "frame": "$0", "at": [40, 780], "patch": { "text": "打开明细浮窗" } },
+    { "op": "preset.insert", "preset": "table", "frame": "$0", "at": [40, 120] },
+    { "op": "table.bind", "table": "$8", "dataset": "$4", "cols": 5 },
+    { "op": "table.column", "table": "$8", "columns": [
+      { "col": 0, "w": 90 },
+      { "col": 1, "w": 180 },
+      { "col": 2, "w": 90, "format": "status", "rules": [
+        { "values": ["已完成"], "color": "#12A05C", "dot": true },
+        { "values": ["进行中"], "color": "#3E6BE0", "dot": true },
+        { "values": ["待确认"], "color": "#D97706", "dot": true }
+      ] },
+      { "col": 3, "w": 130, "format": "amount", "amount": { "thousand": true, "decimals": 2 } },
+      { "col": 4, "w": 70, "format": "action", "lock": "right", "actions": [{ "name": "查看", "color": "#3E6BE0" }] }
+    ] },
+    { "op": "link.add", "node": "$7", "action": "float.open", "float": { "nodeId": "$2" } },
+    { "op": "link.add", "node": "$8", "tableAction": "查看", "action": "float.open", "float": { "nodeId": "$2" } }
+  ],
+  "gate": true
+}

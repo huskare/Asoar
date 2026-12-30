@@ -37,11 +37,22 @@ npm run build      # typecheck + renderer + electron + cli
 npm start          # 构建后启动桌面应用
 ```
 
-打包 Windows 安装包（产物在 `release/`，该目录不入库）：
+发版改版本号（唯一入口：改 `package.json` 并把 CHANGELOG 顶部「未发布」合并成本版本）：
+
+```bash
+npm run bump -- minor    # patch / minor / major / x.y.z；版本号只此一处，源码读 src/shared/version.ts 的 APP_VERSION
+npm run build && npm run verify:version
+```
+
+打包 Windows 安装包（一次出齐安装版 EXE + 绿色版 ZIP）：
 
 ```bash
 npm run dist
 ```
+
+- 成品归档在 `installer-build/`：`Asoar-Setup-<ver>-x64.exe` + `Asoar-<ver>-win-x64.zip`（历史版本在 `installer-build/archive/`）。
+- `release/` 只是 electron-builder 的临时输出目录（重打即覆盖）；若它被占用，用 `ASOAR_OUT=.verify/tmp/out-<tag>` 换目录，别把 `release-<tag>` 堆在仓库根目录。
+- `npm run clean` 清掉散落的 `release-*` / `portable-build` 临时目录（`npm run clean:verify` / `clean:all` 进一步清 `.verify` 临时产物 / 编译产物）。
 
 如果 Electron 二进制下载缓慢，可自行配置镜像，例如：
 
@@ -101,11 +112,13 @@ node dist-electron/asoard.cjs mcp --workspace ./prototypes
 }
 ```
 
-服务提供 `asr_doc`、`asr_inspect`、`asr_frame`、`asr_node`、`asr_text`、`asr_preset`、`asr_component`、`asr_link`、`asr_table`、`asr_dataset`、`asr_state`、`asr_export`、`asr_gate`、`asr_batch` 等工具，以及文档大纲、预设目录、op 规范等资源。
+服务提供 `asr_doc`、`asr_inspect`、`asr_frame`、`asr_node`、`asr_text`、`asr_preset`、`asr_component`、`asr_link`、`asr_table`、`asr_dataset`、`asr_state`、`asr_export`、`asr_gate`、`asr_batch` 等工具，以及 `asr://guide/authoring`（AI 作者规范）、`asr://schema/op`、`asr://schema/doc`、`asr://presets` 等资源。
+
+> **给外部 AI / 自动化调用者**：先读 [`AGENTS.md`](AGENTS.md) 与 [`docs/ai-authoring.md`](docs/ai-authoring.md)（或执行 `node dist-electron/asoard.cjs guide`）。规范里写清了坐标系、预设、表格、控件、交互、布局与验收流程；可运行示例见 [`examples/orders/plan.json`](examples/orders/plan.json)。
 
 ## 工程文件 `.as`
 
-`.as` 是 Asoar 的正式工程格式：UTF-8、无 BOM、LF、2 空格缩进的单文件 JSON，顶层带 `kind: "asoar.project"`，其余字段就是完整的 `AsoarDoc`（页面、节点、资源 data URL、原型连线、变量、样式）。详细字段见 [`docs/format-as.md`](docs/format-as.md)。
+`.as` 是 Asoar 的正式工程格式：UTF-8、无 BOM、LF、2 空格缩进的单文件 JSON，顶层带 `kind: "asoar.project"`，其余字段就是完整的 `AsoarDoc`（页面、节点、资源 data URL、原型连线、变量、样式）。文件外壳与读写规则见 [`docs/format-as.md`](docs/format-as.md)，机器可读 Schema 见 [`docs/as.schema.json`](docs/as.schema.json)，AI 生成规范见 [`docs/ai-authoring.md`](docs/ai-authoring.md)。
 
 - 桌面端：`Ctrl+S` 保存到当前文件，`Ctrl+Shift+S` 另存为；未保存时顶栏与窗口标题显示 `•`。
 - 首次保存或 `Ctrl+O` 会弹系统文件框；安装版会把 `.as` 关联到 Asoar，双击即可打开。
@@ -124,7 +137,11 @@ src/
   export/          单文件 HTML 导出器与运行时样式
   cli/             asoard 命令行
   mcp/             MCP server 与工具定义
-scripts/           构建、启动、验证脚本
+scripts/           构建、启动、验证、清理脚本
+dist/              渲染层编译产物（npm run build 生成）
+dist-electron/     Electron 主进程与 asoard CLI 编译产物
+installer-build/   已校验的 Windows 成品（安装 EXE + 绿色 ZIP，旧版在 archive/）
+release/           electron-builder 的临时输出目录（重打即覆盖）
 tools/             图标生成与第三方图标源
 docs/              使用说明与截图
 build/             打包资源（图标、portable 配置）
@@ -143,6 +160,7 @@ npm run verify:r12:cli
 npm run verify:r12:mcp
 npm run verify:as
 npm run verify:as:argv
+npm run verify:version
 ```
 
 带 `:ui` 的脚本会启动真实 Electron 窗口，需要可交互的桌面会话。

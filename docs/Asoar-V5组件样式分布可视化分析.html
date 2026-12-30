@@ -1,0 +1,5668 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>CLN产品档案V5 · 组件样式分布可视化分析</title>
+<style>
+  :root{
+    --bg:#f3f6fb; --card:#fff; --ink:#18212f; --sub:#647084; --line:#e6ebf2;
+    --brand:#2d87f8; --blue:#2d87f8; --red:#e5484d; --green:#15a36d; --amber:#d98a00;
+    --radius:14px; --shadow:0 8px 24px rgba(24,33,47,.06);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.55}
+  .wrap{max-width:1320px;margin:0 auto;padding:28px 22px 70px}
+  header.hero{background:linear-gradient(135deg,#16325c 0%,#1f5fbf 55%,#2d87f8 100%);color:#fff;border-radius:20px;padding:30px 32px;box-shadow:0 16px 42px rgba(24,80,170,.22)}
+  .hero .eyebrow{font-size:12px;letter-spacing:.14em;opacity:.78;text-transform:uppercase}
+  .hero h1{margin:6px 0 8px;font-size:28px;line-height:1.25;font-weight:750}
+  .hero p{margin:0;max-width:880px;font-size:13.5px;opacity:.9}
+  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
+  .kpi{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:12px 14px;backdrop-filter:blur(6px)}
+  .kpi b{display:block;font-size:26px;line-height:1.15}
+  .kpi span{font-size:11.5px;opacity:.82}
+  section{margin-top:22px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;box-shadow:var(--shadow)}
+  h2{font-size:18px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+  h2 .tag{font-size:11px;font-weight:600;color:var(--brand);background:rgba(45,135,248,.1);padding:2px 8px;border-radius:99px}
+  .lead{color:var(--sub);font-size:12.5px;margin:0 0 14px}
+  .callout{border-left:4px solid var(--amber);background:#fff9ed;border-radius:12px;padding:14px 16px;font-size:13px;color:#5c4310;margin-top:14px}
+  .callout b{color:#3a2a04}
+  .callout .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .chip{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:3px 9px;font-size:11px;font-weight:600;background:#eef3fa;color:#33445c;border:1px solid transparent;cursor:default}
+  .chip.warn{background:#fff0d9;color:#9a5b00}
+  .chip.good{background:#e5f7ef;color:#0f7d55}
+  .chip.blue{background:#e8f2ff;color:#1a63c9}
+  .chip.red{background:#feecec;color:#b52b31}
+  .bars{display:grid;gap:9px}
+  .bar-row{display:grid;grid-template-columns:130px 1fr 118px;gap:10px;align-items:center;font-size:12px}
+  .bar-track{height:22px;background:#edf2f9;border-radius:7px;overflow:hidden;position:relative;display:flex}
+  .bar-fill{height:100%;background:linear-gradient(90deg,#2d87f8,#63adff);border-radius:7px 0 0 7px;min-width:2px}
+  .bar-fill.alt{background:linear-gradient(90deg,#9fb3cc,#b9c7d9);border-radius:0;min-width:2px}
+  .bar-meta{text-align:right;color:var(--sub);font-size:11.5px;white-space:nowrap}
+  .bar-name{font-weight:650;display:flex;align-items:center;gap:6px}
+  .dot{width:8px;height:8px;border-radius:99px;display:inline-block}
+  .filters{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 14px}
+  .filter-btn{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 12px;font-size:12px;cursor:pointer;color:#3d4b60}
+  .filter-btn:hover{border-color:#bcd4f4;background:#f7fbff}
+  .filter-btn.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:650}
+  .grid-btns{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+  .style-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fcfdff;display:flex;flex-direction:column;gap:8px;min-width:0}
+  .style-card .sc-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .style-card .sc-name{font-weight:750;font-size:13px}
+  .style-card .sc-refs{font-size:11px;color:var(--brand);background:#e8f2ff;border-radius:99px;padding:2px 8px;white-space:nowrap}
+  .preview{min-height:58px;display:flex;align-items:center;justify-content:center;background-color:#f4f7fb;background-image:linear-gradient(45deg,#e9eef5 25%,transparent 25%,transparent 75%,#e9eef5 75%),linear-gradient(45deg,#e9eef5 25%,transparent 25%,transparent 75%,#e9eef5 75%);background-size:14px 14px;background-position:0 0,7px 7px;border-radius:9px;padding:8px;overflow:hidden}
+  .btn-preview{display:flex;align-items:center;justify-content:center;padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;min-width:64px}
+  .sc-attrs{display:flex;flex-wrap:wrap;gap:4px}
+  .attr{font-size:10px;color:#536173;background:#eef2f8;border-radius:5px;padding:1px 5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .sc-names{font-size:11px;color:var(--sub);line-height:1.5;word-break:break-all}
+  .sc-names b{color:#3d4b60;font-weight:600}
+  table.tbl{width:100%;border-collapse:collapse;font-size:12px}
+  table.tbl th{text-align:left;font-size:11px;color:var(--sub);font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  table.tbl td{padding:7px 8px;border-bottom:1px solid #f0f3f8;vertical-align:middle}
+  table.tbl tr:last-child td{border-bottom:0}
+  .swatch{width:14px;height:14px;border-radius:4px;display:inline-block;vertical-align:-2px;border:1px solid rgba(0,0,0,.08)}
+  .mini-txt{font-size:12px;padding:2px 6px;border-radius:4px;background:#f7f9fc;display:inline-block;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+  .rect-prev{width:72px;height:36px;display:flex;align-items:center;justify-content:center}
+  .line-prev{width:72px;height:2px}
+  .ellipse-prev{width:36px;height:36px;border-radius:99px}
+  .check-preview{display:flex;align-items:center;gap:8px;font-size:12px}
+  .check-box{width:16px;height:16px;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff}
+  .two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+  .mini-title{font-size:12px;font-weight:700;margin:0 0 8px;color:#364559}
+  .compact-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+  .compact-item{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:11.5px;background:#fcfdff}
+  .compact-item b{font-size:12px}
+  .proposal{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:10px}
+  .prop-card{border:1px solid #dbe7f8;background:linear-gradient(180deg,#f8fbff,#fff);border-radius:12px;padding:13px 14px}
+  .prop-card .arrow{font-size:20px;font-weight:800;color:var(--brand)}
+  .prop-card h4{margin:0 0 6px;font-size:13px}
+  .prop-card ul{margin:0;padding-left:17px;font-size:11.5px;color:#425067;line-height:1.7}
+  .note{font-size:11.5px;color:var(--sub);margin-top:10px}
+  .toggle-btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;font-size:11.5px;cursor:pointer;color:#31527d}
+  .toggle-btn:hover{background:#f3f8ff}
+  footer{margin-top:26px;color:#8793a5;font-size:11px;text-align:center}
+  @media (max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}.bar-row{grid-template-columns:105px 1fr 92px}.hero h1{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="eyebrow">Asoar · Component Styles Audit</div>
+    <h1>CLN产品档案V5 · 组件样式分布可视化分析</h1>
+    <p>当前 V5 的 707 个可样式化组件被绑定到 8 个分类、122 条样式条目。下面按「实际外观预览」拆解每条样式的来源，并标出合并方向与影响范围。</p>
+    <div class="kpis" id="kpis"></div>
+  </header>
+
+  <section class="card">
+    <h2>先看结论 <span class="tag">为什么是 122 条？</span></h2>
+    <p class="lead">上一轮是按“当前外观完全一致”做精确分组：高度、圆角、描边色、字号差 1px 都会拆成不同样式。这不是设计系统里的语义样式数量，而是「像素级外观去重」的结果，所以看起来偏多。</p>
+    <div class="callout" id="insight"></div>
+    <div class="bars" id="bars" style="margin-top:16px"></div>
+    <p class="note">蓝条 = 样式条目数（越短越好，代表可维护性越高）；灰条 = 引用该分类样式的组件数。</p>
+  </section>
+
+  <section class="card" id="sec-button">
+    <h2>按钮 <span class="tag" id="tag-button"></span></h2>
+    <p class="lead">18 条按钮样式里，真正属于“语义差异”的大约只有 5 类：主按钮、次按钮、白底描边/分页、图标按钮、危险按钮。其余多是同一家族的尺寸/圆角/色调微差。下面每张卡都是实际外观预览，可按颜色家族筛选。</p>
+    <div class="filters" id="btn-filters"></div>
+    <div class="grid-btns" id="btn-grid"></div>
+  </section>
+
+  <section class="card" id="sec-input">
+    <h2>输入框 <span class="tag" id="tag-input"></span></h2>
+    <p class="lead">14 条输入框样式主要被「行内表单」「筛选条」「下拉选择」「多行文本域」「分页/弹窗小控件」拆开；同样存在大量高度/字号/边框色微差。</p>
+    <div class="filters" id="input-filters"></div>
+    <div class="grid-btns" id="input-grid"></div>
+  </section>
+
+  <section class="card" id="sec-text">
+    <h2>文字 <span class="tag" id="tag-text"></span></h2>
+    <p class="lead">文字是拆分最多的分类：49 条样式、317 个节点。颜色/字号/字重/行高的细微差别都会产生新条目，其中 16 条只被 1 个节点引用。</p>
+    <div class="filters" id="text-filters"></div>
+    <div id="text-table-wrap"></div>
+  </section>
+
+  <section class="card">
+    <h2>矩形 / 卡片 / 线条 / 圆形 / 复选框 / 表格</h2>
+    <p class="lead">这些类型的真实语义家族也不多；其中矩形 27 条里有 6 条只引用 1 次，线条 7 条里有 1 条只引用 1 次。</p>
+    <div class="two-col">
+      <div>
+        <div class="mini-title">矩形 / 卡片 · <span id="tag-rect"></span></div>
+        <div class="compact-list" id="rect-grid"></div>
+      </div>
+      <div>
+        <div class="mini-title">线条 · <span id="tag-line"></span></div>
+        <div class="compact-list" id="line-grid"></div>
+        <div class="mini-title" style="margin-top:12px">圆形 / 椭圆 · <span id="tag-ellipse"></span></div>
+        <div class="compact-list" id="ellipse-grid"></div>
+        <div class="mini-title" style="margin-top:12px">复选框 · <span id="tag-checkbox"></span> &nbsp; 表格 · <span id="tag-table"></span></div>
+        <div class="compact-list" id="check-table-grid"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>合并建议 <span class="tag">122 → 约 35~40 条</span></h2>
+    <p class="lead">如果目标是「像一套设计系统那样好维护」，建议把同角色、仅尺寸/色调微差的条目合并成一条语义样式；代价是合并后要统一高度/圆角/字号，部分组件会有轻微外观变化（例如 36 → 34 或 2 → 0 的圆角）。</p>
+    <div class="proposal">
+      <div class="prop-card">
+        <div class="arrow">18 → 5</div>
+        <h4>按钮</h4>
+        <ul>
+          <li><b>主按钮</b>：蓝底白字（新增/生成/保存/确定/当前页码），约 15 个</li>
+          <li><b>次按钮</b>：浅灰底描边（查询/重置/取消/返回/工具条），约 26 个</li>
+          <li><b>白底描边 / 分页按钮</b>：‹ 2 3 › 等，约 12 个</li>
+          <li><b>图标 / 文字按钮</b>：关闭 × 等，约 4 个</li>
+          <li><b>危险按钮</b>：确认删除、红字删除，约 3 个</li>
+        </ul>
+      </div>
+      <div class="prop-card">
+        <div class="arrow">14 → 5</div>
+        <h4>输入框</h4>
+        <ul>
+          <li><b>标准行内输入框</b>：白底灰边 34h（含只读灰底）</li>
+          <li><b>筛选条输入 / 下拉</b>：28h 小尺寸、无 label</li>
+          <li><b>弹窗 / 弹层选择框</b>：32h 圆角 2</li>
+          <li><b>分页条数 / 圆角控件</b>：22h 或半径 8</li>
+          <li><b>多行文本域</b>：96h / 72h</li>
+        </ul>
+      </div>
+      <div class="prop-card">
+        <div class="arrow">49 → 约 10</div>
+        <h4>文字</h4>
+        <ul>
+          <li>页面标题 / 区块标题 / 弹窗标题</li>
+          <li>表单标签 / 表单值 / 占位说明</li>
+          <li>表头文字 / 正文 / 辅助说明</li>
+          <li>强调文字（蓝/红/状态色）</li>
+          <li>侧栏菜单文字 / 图标字</li>
+        </ul>
+      </div>
+      <div class="prop-card">
+        <div class="arrow">27 → 约 9</div>
+        <h4>矩形 / 卡片</h4>
+        <ul>
+          <li>页面底 / 侧栏底 / 顶栏底</li>
+          <li>卡片（白底描边） / 弹窗（白底阴影）</li>
+          <li>分割线 / 按钮底 / 标签徽标底</li>
+          <li>提示条底 / 输入底</li>
+        </ul>
+      </div>
+      <div class="prop-card">
+        <div class="arrow">7 → 3</div>
+        <h4>线条 / 圆形</h4>
+        <ul>
+          <li>白色图标线（侧栏图标）</li>
+          <li>灰色箭头 / 下拉线</li>
+          <li>深色/蓝色强调线</li>
+          <li>圆形：图标底、头像底（4 → 2）</li>
+        </ul>
+      </div>
+      <div class="prop-card">
+        <div class="arrow">2 / 1 保持</div>
+        <h4>复选框 / 表格</h4>
+        <ul>
+          <li>复选框已勾选 / 未勾选两条，保持即可</li>
+          <li>三张表格同一主题，合并后 1 条，保持即可</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout" style="border-left-color:var(--brand);background:#f2f8ff;color:#24466f">
+      <b>合并前要确认的取舍：</b>当前样式的「高度 / 圆角 / 字号」写在样式条目里，不是独立的“尺寸变体”。所以把 18 条按钮合并成 5 条后，16h/22h/28h/34h/36h 会统一成一套高度与圆角；如果你希望保留现有高度差，建议采用「语义样式 + 保留尺寸」的折中：只合并颜色/边框/文字完全一致、仅引用分散的条目，或者后续给样式增加「尺寸变体」维度。
+      <div class="row" id="merge-candidates"></div>
+    </div>
+  </section>
+
+  <footer>数据来源：CLN产品档案V5.as 当前绑定的 componentStyles（122 条样式 / 707 个引用组件）。本页只读分析，不修改原型文件。</footer>
+</div>
+
+<script>
+const DATA = [
+ {
+  "id": "cs_jkkqko",
+  "name": "样式1",
+  "category": "button",
+  "refs": 8,
+  "uniqueNames": 4,
+  "names": [
+   "按钮 · ‹",
+   "按钮 · 2",
+   "按钮 · 3",
+   "按钮 · ›"
+  ],
+  "parents": [
+   "G.dlg.genTitans",
+   "G.dlg.genYg"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "h": 22,
+    "radius": 2,
+    "strokeColor": "#E5E6EB",
+    "strokeWidth": 1
+   },
+   "text": {
+    "color": "#606266",
+    "fontSize": 12,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "按钮 · ‹",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "按钮 · 2",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "按钮 · 3",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "按钮 · ›",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "按钮 · ‹",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "按钮 · 2",
+    "parent": "G.dlg.genYg"
+   }
+  ]
+ },
+ {
+  "id": "cs_njoyhx",
+  "name": "样式2",
+  "category": "button",
+  "refs": 6,
+  "uniqueNames": 2,
+  "names": [
+   "按钮 · 取消",
+   "按钮 · 返回"
+  ],
+  "parents": [
+   "D.dlg.delete",
+   "G.dlg.genTitans",
+   "G.dlg.genYg",
+   "G.dlg.groupMgr"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#F7F7F7",
+    "h": 36,
+    "radius": 2,
+    "strokeColor": "#DEDEDE",
+    "strokeWidth": 1
+   },
+   "text": {
+    "color": "#303133",
+    "fontSize": 13,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "按钮 · 取消",
+    "parent": "D.dlg.delete"
+   },
+   {
+    "name": "按钮 · 取消",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "按钮 · 取消",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "按钮 · 取消",
+    "parent": "G.dlg.groupMgr"
+   },
+   {
+    "name": "按钮 · 返回",
+    "parent": "G.dlg.seal"
+   },
+   {
+    "name": "按钮 · 取消",
+    "parent": "L.dlg.delete"
+   }
+  ]
+ },
+ {
+  "id": "cs_g09p80",
+  "name": "样式3",
+  "category": "button",
+  "refs": 6,
+  "uniqueNames": 3,
+  "names": [
+   "按钮 · 创设核心",
+   "按钮 · 发行通知",
+   "按钮 · 存续公告"
+  ],
+  "parents": [
+   "G.dlg.genTitans",
+   "G.dlg.genYg"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#F7F8FA",
+    "h": 28,
+    "radius": 2,
+    "strokeColor": "#E5E6EB",
+    "strokeWidth": 1
+   },
+   "text": {
+    "color": "#606266",
+    "fontSize": 12,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "按钮 · 创设核心",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "按钮 · 发行通知",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "按钮 · 存续公告",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "按钮 · 创设核心",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "按钮 · 发行通知",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "按钮 · 存续公告",
+    "parent": "G.dlg.genYg"
+   }
+  ]
+ },
+ {
+  "id": "cs_c5i10a",
+  "name": "样式4",
+  "category": "button",
+  "refs": 4,
+  "uniqueNames": 4,
+  "names": [
+   "L.btn.add",
+   "G.btn.generate",
+   "G.btn.sealFlow",
+   "G.btn.batchDownload"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#2D87F8",
+    "h": 36,
+    "radius": 0,
+    "strokeWidth": 0
+   },
+   "text": {
+    "color": "#FFFFFF",
+    "fontSize": 14,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "L.btn.add",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "G.btn.generate",
+    "parent": null
+   },
+   {
+    "name": "G.btn.sealFlow",
+    "parent": null
+   },
+   {
+    "name": "G.btn.batchDownload",
+    "parent": null
+   }
+  ]
+ },
+ {
+  "id": "cs_pcfxnp",
+  "name": "样式5",
+  "category": "button",
+  "refs": 4,
+  "uniqueNames": 4,
+  "names": [
+   "L.btn.query",
+   "L.btn.reset",
+   "G.btn.query",
+   "G.btn.reset"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#F7F7F7",
+    "h": 34,
+    "radius": 0,
+    "strokeColor": "#DDDDDD",
+    "strokeWidth": 1
+   },
+   "text": {
+    "color": "#141A26",
+    "fontSize": 14,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "L.btn.query",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.btn.reset",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "G.btn.query",
+    "parent": null
+   },
+   {
+    "name": "G.btn.reset",
+    "parent": null
+   }
+  ]
+ },
+ {
+  "id": "cs_cbf6ax",
+  "name": "样式6",
+  "category": "button",
+  "refs": 4,
+  "uniqueNames": 2,
+  "names": [
+   "按钮 · ‹",
+   "按钮 · ›"
+  ],
+  "parents": [
+   "G.pager"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "h": 36,
+    "radius": 0,
+    "strokeColor": "#E3E8F0",
+    "strokeWidth": 1
+   },
+   "text": {
+    "color": "#6B7789",
+    "fontSize": 15,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "按钮 · ‹",
+    "parent": "G.pager"
+   },
+   {
+    "name": "按钮 · ›",
+    "parent": "G.pager"
+   },
+   {
+    "name": "按钮 · ‹",
+    "parent": "G.pager"
+   },
+   {
+    "name": "按钮 · ›",
+    "parent": "G.pager"
+   }
+  ]
+ },
+ {
+  "id": "cs_hj8qmo",
+  "name": "样式7",
+  "category": "button",
+  "refs": 4,
+  "uniqueNames": 2,
+  "names": [
+   "按钮 · 查询",
+   "按钮 · 重置"
+  ],
+  "parents": [
+   "G.dlg.genTitans",
+   "G.dlg.genYg"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#F7F7F7",
+    "h": 28,
+    "radius": 2,
+    "strokeColor": "#DEDEDE",
+    "strokeWidth": 1
+   },
+   "text": {
+    "color": "#303133",
+    "fontSize": 13,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "按钮 · 查询",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "按钮 · 重置",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "按钮 · 查询",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "按钮 · 重置",
+    "parent": "G.dlg.genYg"
+   }
+  ]
+ },
+ {
+  "id": "cs_hmirrk",
+  "name": "样式8",
+  "category": "button",
+  "refs": 4,
+  "uniqueNames": 1,
+  "names": [
+   "按钮 · ×"
+  ],
+  "parents": [
+   "G.dlg.genTitans",
+   "G.dlg.genYg",
+   "G.dlg.groupMgr",
+   "G.dlg.seal"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF00",
+    "h": 28,
+    "radius": 2,
+    "strokeWidth": 0
+   },
+   "text": {
+    "color": "#909399",
+    "fontSize": 18,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "按钮 · ×",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "按钮 · ×",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "按钮 · ×",
+    "parent": "G.dlg.groupMgr"
+   },
+   {
+    "name": "按钮 · ×",
+    "parent": "G.dlg.seal"
+   }
+  ]
+ },
+ {
+  "id": "cs_5pkt4q",
+  "name": "样式9",
+  "category": "button",
+  "refs": 4,
+  "uniqueNames": 3,
+  "names": [
+   "按钮 · 开始生成",
+   "按钮 · 保存",
+   "按钮 · 确定"
+  ],
+  "parents": [
+   "G.dlg.genTitans",
+   "G.dlg.genYg",
+   "G.dlg.groupMgr",
+   "G.dlg.seal"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#2D87F8",
+    "h": 36,
+    "radius": 2,
+    "strokeWidth": 0
+   },
+   "text": {
+    "color": "#FFFFFF",
+    "fontSize": 13,
+    "fontWeight": 500
+   }
+  },
+  "sample": [
+   {
+    "name": "按钮 · 开始生成",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "按钮 · 开始生成",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "按钮 · 保存",
+    "parent": "G.dlg.groupMgr"
+   },
+   {
+    "name": "按钮 · 确定",
+    "parent": "G.dlg.seal"
+   }
+  ]
+ },
+ {
+  "id": "cs_asrca3",
+  "name": "样式10",
+  "category": "button",
+  "refs": 3,
+  "uniqueNames": 3,
+  "names": [
+   "按钮 · 同步至TITANS",
+   "按钮 · 抓取TITANS",
+   "按钮 · 返回"
+  ],
+  "parents": [
+   "D.footer.state"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#F7F7F7",
+    "h": 34,
+    "radius": 0,
+    "strokeColor": "#DEDEDE",
+    "strokeWidth": 1
+   },
+   "text": {
+    "color": "#333333",
+    "fontSize": 14,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "按钮 · 同步至TITANS",
+    "parent": "D.footer.state"
+   },
+   {
+    "name": "按钮 · 抓取TITANS",
+    "parent": "D.footer.state"
+   },
+   {
+    "name": "按钮 · 返回",
+    "parent": "D.footer.state"
+   }
+  ]
+ },
+ {
+  "id": "cs_mnvqy9",
+  "name": "样式11",
+  "category": "button",
+  "refs": 2,
+  "uniqueNames": 2,
+  "names": [
+   "L.btn.batchGrab",
+   "L.btn.import"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#F7F7F7",
+    "h": 36,
+    "radius": 0,
+    "strokeColor": "#DDDDDD",
+    "strokeWidth": 1
+   },
+   "text": {
+    "color": "#141A26",
+    "fontSize": 14,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "L.btn.batchGrab",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.btn.import",
+    "parent": "CLN 产品档案-CLN产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_gn1fr6",
+  "name": "样式12",
+  "category": "button",
+  "refs": 2,
+  "uniqueNames": 1,
+  "names": [
+   "按钮 · 1"
+  ],
+  "parents": [
+   "G.pager"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#2E8BFF",
+    "h": 36,
+    "radius": 0,
+    "strokeWidth": 0
+   },
+   "text": {
+    "color": "#FFFFFF",
+    "fontSize": 13,
+    "fontWeight": 500
+   }
+  },
+  "sample": [
+   {
+    "name": "按钮 · 1",
+    "parent": "G.pager"
+   },
+   {
+    "name": "按钮 · 1",
+    "parent": "G.pager"
+   }
+  ]
+ },
+ {
+  "id": "cs_cqj2yg",
+  "name": "样式13",
+  "category": "button",
+  "refs": 2,
+  "uniqueNames": 1,
+  "names": [
+   "按钮 · 确认删除"
+  ],
+  "parents": [
+   "D.dlg.delete",
+   "L.dlg.delete"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#E5484D",
+    "h": 36,
+    "radius": 2,
+    "strokeWidth": 0
+   },
+   "text": {
+    "color": "#FFFFFF",
+    "fontSize": 13,
+    "fontWeight": 500
+   }
+  },
+  "sample": [
+   {
+    "name": "按钮 · 确认删除",
+    "parent": "D.dlg.delete"
+   },
+   {
+    "name": "按钮 · 确认删除",
+    "parent": "L.dlg.delete"
+   }
+  ]
+ },
+ {
+  "id": "cs_gpttdo",
+  "name": "样式14",
+  "category": "button",
+  "refs": 2,
+  "uniqueNames": 1,
+  "names": [
+   "按钮 · 1"
+  ],
+  "parents": [
+   "G.dlg.genTitans",
+   "G.dlg.genYg"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#2D87F8",
+    "h": 22,
+    "radius": 2,
+    "strokeWidth": 0
+   },
+   "text": {
+    "color": "#FFFFFF",
+    "fontSize": 12,
+    "fontWeight": 500
+   }
+  },
+  "sample": [
+   {
+    "name": "按钮 · 1",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "按钮 · 1",
+    "parent": "G.dlg.genYg"
+   }
+  ]
+ },
+ {
+  "id": "cs_xqp2pj",
+  "name": "样式15",
+  "category": "button",
+  "refs": 2,
+  "uniqueNames": 1,
+  "names": [
+   "按钮 · 创设必备"
+  ],
+  "parents": [
+   "G.dlg.genTitans",
+   "G.dlg.genYg"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#2D87F8",
+    "h": 28,
+    "radius": 2,
+    "strokeWidth": 0
+   },
+   "text": {
+    "color": "#FFFFFF",
+    "fontSize": 12,
+    "fontWeight": 500
+   }
+  },
+  "sample": [
+   {
+    "name": "按钮 · 创设必备",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "按钮 · 创设必备",
+    "parent": "G.dlg.genYg"
+   }
+  ]
+ },
+ {
+  "id": "cs_cr3s1f",
+  "name": "样式16",
+  "category": "button",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "按钮 · ＋ 新增客户"
+  ],
+  "parents": [
+   "产品信息"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#F7F7F7",
+    "h": 30,
+    "radius": 0,
+    "strokeColor": "#DEDEDE",
+    "strokeWidth": 1
+   },
+   "text": {
+    "color": "#343F46",
+    "fontSize": 13,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "按钮 · ＋ 新增客户",
+    "parent": "产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_d87tvu",
+  "name": "样式17",
+  "category": "button",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "按钮 · 保存"
+  ],
+  "parents": [
+   "D.footer.state"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#2D87F8",
+    "h": 34,
+    "radius": 0,
+    "strokeWidth": 0
+   },
+   "text": {
+    "color": "#FFFFFF",
+    "fontSize": 14,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "按钮 · 保存",
+    "parent": "D.footer.state"
+   }
+  ]
+ },
+ {
+  "id": "cs_izoyod",
+  "name": "样式18",
+  "category": "button",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "按钮 · 删除"
+  ],
+  "parents": [
+   "D.footer.state"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#F7F7F7",
+    "h": 34,
+    "radius": 0,
+    "strokeColor": "#DEDEDE",
+    "strokeWidth": 1
+   },
+   "text": {
+    "color": "#E5484D",
+    "fontSize": 14,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "按钮 · 删除",
+    "parent": "D.footer.state"
+   }
+  ]
+ },
+ {
+  "id": "cs_30fsgt",
+  "name": "样式1",
+  "category": "input",
+  "refs": 50,
+  "uniqueNames": 50,
+  "names": [
+   "行内输入框 · 产品代码",
+   "行内输入框 · 创设备案文件编号",
+   "行内输入框 · 产品中文简称",
+   "行内输入框 · 产品中文全称",
+   "行内输入框 · 产品英文简称",
+   "行内输入框 · 产品英文全称"
+  ],
+  "parents": [
+   "产品信息"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "h": 34,
+    "radius": 0,
+    "strokeColor": "#DEDEDE",
+    "strokeWidth": 1
+   },
+   "label": {
+    "color": "#555555",
+    "fontSize": 14
+   },
+   "placeholder": {
+    "color": "#333333",
+    "fontSize": 13
+   },
+   "required": {
+    "color": "#FB4C4C"
+   },
+   "text": {
+    "color": "#333333",
+    "fontSize": 13,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "行内输入框 · 产品代码",
+    "parent": "产品信息"
+   },
+   {
+    "name": "行内输入框 · 创设备案文件编号",
+    "parent": "产品信息"
+   },
+   {
+    "name": "行内输入框 · 产品中文简称",
+    "parent": "产品信息"
+   },
+   {
+    "name": "行内输入框 · 产品中文全称",
+    "parent": "产品信息"
+   },
+   {
+    "name": "行内输入框 · 产品英文简称",
+    "parent": "产品信息"
+   },
+   {
+    "name": "行内输入框 · 产品英文全称",
+    "parent": "产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_5zs75s",
+  "name": "样式2",
+  "category": "input",
+  "refs": 11,
+  "uniqueNames": 11,
+  "names": [
+   "genYg 筛选1",
+   "genYg 筛选2",
+   "genYg 筛选3",
+   "genYg 筛选4",
+   "genYg 筛选5",
+   "genTitans 筛选1"
+  ],
+  "parents": [
+   "G.dlg.genYg",
+   "G.dlg.genTitans",
+   "多选下拉面板"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "h": 28,
+    "radius": 2,
+    "strokeColor": "#DCDFE6",
+    "strokeWidth": 1
+   },
+   "placeholder": {
+    "color": "#C0C4CC",
+    "fontSize": 12
+   },
+   "text": {
+    "color": "#C0C4CC",
+    "fontSize": 12,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "genYg 筛选1",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "genYg 筛选2",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "genYg 筛选3",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "genYg 筛选4",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "genYg 筛选5",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "genTitans 筛选1",
+    "parent": "G.dlg.genTitans"
+   }
+  ]
+ },
+ {
+  "id": "cs_b26zqn",
+  "name": "样式3",
+  "category": "input",
+  "refs": 6,
+  "uniqueNames": 6,
+  "names": [
+   "L.filter.innerCode",
+   "L.filter.isin",
+   "L.filter.shortName",
+   "L.filter.start",
+   "L.filter.end",
+   "L.filter.currency"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "h": 34,
+    "radius": 0,
+    "strokeColor": "#E3E8F0",
+    "strokeWidth": 1
+   },
+   "label": {
+    "color": "#141A26",
+    "fontSize": 13
+   },
+   "placeholder": {
+    "color": "#9AA5B8",
+    "fontSize": 13
+   },
+   "text": {
+    "color": "#9AA5B8",
+    "fontSize": 13,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "L.filter.innerCode",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.filter.isin",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.filter.shortName",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.filter.start",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.filter.end",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.filter.currency",
+    "parent": "CLN 产品档案-CLN产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_6plmev",
+  "name": "样式4",
+  "category": "input",
+  "refs": 6,
+  "uniqueNames": 6,
+  "names": [
+   "L.filter.underlyingType",
+   "L.filter.status",
+   "G.filter.filter_fileType",
+   "G.filter.filter_dataSource",
+   "G.filter.filter_genStatus",
+   "G.filter.filter_sealStatus"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "h": 34,
+    "radius": 0,
+    "strokeColor": "#E3E8F0",
+    "strokeWidth": 1
+   },
+   "label": {
+    "color": "#141A26",
+    "fontSize": 13
+   },
+   "placeholder": {
+    "color": "#141A26",
+    "fontSize": 13
+   },
+   "text": {
+    "color": "#141A26",
+    "fontSize": 13,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "L.filter.underlyingType",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.filter.status",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "G.filter.filter_fileType",
+    "parent": null
+   },
+   {
+    "name": "G.filter.filter_dataSource",
+    "parent": null
+   },
+   {
+    "name": "G.filter.filter_genStatus",
+    "parent": null
+   },
+   {
+    "name": "G.filter.filter_sealStatus",
+    "parent": null
+   }
+  ]
+ },
+ {
+  "id": "cs_js9g4b",
+  "name": "样式5",
+  "category": "input",
+  "refs": 5,
+  "uniqueNames": 5,
+  "names": [
+   "行内输入框 · ISIN（参考债券）",
+   "行内输入框 · 产品创设总额（万元）",
+   "行内输入框 · 创设总金额（亿元）",
+   "行内输入框 · 发行总额（万元）",
+   "行内输入框 · 付息日"
+  ],
+  "parents": [
+   "产品信息"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#F5F7FA",
+    "h": 34,
+    "radius": 0,
+    "strokeColor": "#DEDEDE",
+    "strokeWidth": 1
+   },
+   "label": {
+    "color": "#555555",
+    "fontSize": 14
+   },
+   "placeholder": {
+    "color": "#666666",
+    "fontSize": 13
+   },
+   "required": {
+    "color": "#FB4C4C"
+   },
+   "text": {
+    "color": "#666666",
+    "fontSize": 13,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "行内输入框 · ISIN（参考债券）",
+    "parent": "产品信息"
+   },
+   {
+    "name": "行内输入框 · 产品创设总额（万元）",
+    "parent": "产品信息"
+   },
+   {
+    "name": "行内输入框 · 创设总金额（亿元）",
+    "parent": "产品信息"
+   },
+   {
+    "name": "行内输入框 · 发行总额（万元）",
+    "parent": "产品信息"
+   },
+   {
+    "name": "行内输入框 · 付息日",
+    "parent": "产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_ha708z",
+  "name": "样式6",
+  "category": "input",
+  "refs": 4,
+  "uniqueNames": 4,
+  "names": [
+   "genYg 筛选6",
+   "genYg 筛选7",
+   "genTitans 筛选6",
+   "genTitans 筛选7"
+  ],
+  "parents": [
+   "G.dlg.genYg",
+   "G.dlg.genTitans"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "h": 28,
+    "radius": 2,
+    "strokeColor": "#DCDFE6",
+    "strokeWidth": 1
+   },
+   "placeholder": {
+    "color": "#303133",
+    "fontSize": 12
+   },
+   "text": {
+    "color": "#303133",
+    "fontSize": 12,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "genYg 筛选6",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "genYg 筛选7",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "genTitans 筛选6",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "genTitans 筛选7",
+    "parent": "G.dlg.genTitans"
+   }
+  ]
+ },
+ {
+  "id": "cs_y5fmwh",
+  "name": "样式7",
+  "category": "input",
+  "refs": 3,
+  "uniqueNames": 3,
+  "names": [
+   "seal 盖章模式",
+   "seal 自动盖章",
+   "seal 预设位置"
+  ],
+  "parents": [
+   "G.dlg.seal"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "h": 32,
+    "radius": 2,
+    "strokeColor": "#DCDFE6",
+    "strokeWidth": 1
+   },
+   "placeholder": {
+    "color": "#303133",
+    "fontSize": 13
+   },
+   "text": {
+    "color": "#303133",
+    "fontSize": 13,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "seal 盖章模式",
+    "parent": "G.dlg.seal"
+   },
+   {
+    "name": "seal 自动盖章",
+    "parent": "G.dlg.seal"
+   },
+   {
+    "name": "seal 预设位置",
+    "parent": "G.dlg.seal"
+   }
+  ]
+ },
+ {
+  "id": "cs_s16aln",
+  "name": "样式8",
+  "category": "input",
+  "refs": 3,
+  "uniqueNames": 3,
+  "names": [
+   "行内输入框 · 信用事件",
+   "行内输入框 · 第一批未盖章正文",
+   "行内输入框 · 第二批未盖章正文"
+  ],
+  "parents": [
+   "产品信息"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "h": 96,
+    "radius": 0,
+    "strokeColor": "#DEDEDE",
+    "strokeWidth": 1
+   },
+   "label": {
+    "color": "#555555",
+    "fontSize": 14
+   },
+   "placeholder": {
+    "color": "#333333",
+    "fontSize": 13
+   },
+   "required": {
+    "color": "#FB4C4C"
+   },
+   "text": {
+    "color": "#333333",
+    "fontSize": 13,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "行内输入框 · 信用事件",
+    "parent": "产品信息"
+   },
+   {
+    "name": "行内输入框 · 第一批未盖章正文",
+    "parent": "产品信息"
+   },
+   {
+    "name": "行内输入框 · 第二批未盖章正文",
+    "parent": "产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_n5qflu",
+  "name": "样式9",
+  "category": "input",
+  "refs": 2,
+  "uniqueNames": 2,
+  "names": [
+   "genYg 每页条数",
+   "genTitans 每页条数"
+  ],
+  "parents": [
+   "G.dlg.genYg",
+   "G.dlg.genTitans"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "h": 22,
+    "radius": 2,
+    "strokeColor": "#DCDFE6",
+    "strokeWidth": 1
+   },
+   "placeholder": {
+    "color": "#303133",
+    "fontSize": 12
+   },
+   "text": {
+    "color": "#303133",
+    "fontSize": 12,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "genYg 每页条数",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "genTitans 每页条数",
+    "parent": "G.dlg.genTitans"
+   }
+  ]
+ },
+ {
+  "id": "cs_odamj1",
+  "name": "样式10",
+  "category": "input",
+  "refs": 2,
+  "uniqueNames": 1,
+  "names": [
+   "G.pagesize"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "h": 34,
+    "radius": 8,
+    "strokeColor": "#E3E8F0",
+    "strokeWidth": 1
+   },
+   "placeholder": {
+    "color": "#141A26",
+    "fontSize": 13
+   },
+   "text": {
+    "color": "#141A26",
+    "fontSize": 13,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "G.pagesize",
+    "parent": null
+   },
+   {
+    "name": "G.pagesize",
+    "parent": "CLN 产品档案-CLN产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_urywik",
+  "name": "样式11",
+  "category": "input",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "L.filter.payFreq"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "h": 34,
+    "radius": 0,
+    "strokeColor": "#E3E8F0",
+    "strokeWidth": 1
+   },
+   "placeholder": {
+    "color": "#9AA5B8",
+    "fontSize": 13
+   },
+   "text": {
+    "color": "#9AA5B8",
+    "fontSize": 13,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "L.filter.payFreq",
+    "parent": "CLN 产品档案-CLN产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_7u4a8c",
+  "name": "样式12",
+  "category": "input",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "G.filter.filter_product"
+  ],
+  "parents": [],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "h": 34,
+    "radius": 8,
+    "strokeColor": "#E3E8F0",
+    "strokeWidth": 1
+   },
+   "label": {
+    "color": "#141A26",
+    "fontSize": 13
+   },
+   "placeholder": {
+    "color": "#9AA5B8",
+    "fontSize": 13
+   },
+   "text": {
+    "color": "#9AA5B8",
+    "fontSize": 13,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "G.filter.filter_product",
+    "parent": null
+   }
+  ]
+ },
+ {
+  "id": "cs_o8vtrq",
+  "name": "样式13",
+  "category": "input",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "groupMgr 名称"
+  ],
+  "parents": [
+   "G.dlg.groupMgr"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "h": 32,
+    "radius": 2,
+    "strokeColor": "#DCDFE6",
+    "strokeWidth": 1
+   },
+   "placeholder": {
+    "color": "#C0C4CC",
+    "fontSize": 12
+   },
+   "text": {
+    "color": "#C0C4CC",
+    "fontSize": 12,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "groupMgr 名称",
+    "parent": "G.dlg.groupMgr"
+   }
+  ]
+ },
+ {
+  "id": "cs_t2tsfz",
+  "name": "样式14",
+  "category": "input",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "行内输入框 · 备查文件清单"
+  ],
+  "parents": [
+   "产品信息"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "h": 72,
+    "radius": 0,
+    "strokeColor": "#DEDEDE",
+    "strokeWidth": 1
+   },
+   "label": {
+    "color": "#555555",
+    "fontSize": 14
+   },
+   "placeholder": {
+    "color": "#333333",
+    "fontSize": 13
+   },
+   "required": {
+    "color": "#FB4C4C"
+   },
+   "text": {
+    "color": "#333333",
+    "fontSize": 13,
+    "fontWeight": 400
+   }
+  },
+  "sample": [
+   {
+    "name": "行内输入框 · 备查文件清单",
+    "parent": "产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_ngtu9h",
+  "name": "样式1",
+  "category": "checkbox",
+  "refs": 5,
+  "uniqueNames": 5,
+  "names": [
+   "文件勾选",
+   "genYg 产品勾选",
+   "genYg 协议勾选",
+   "genTitans 产品勾选",
+   "genTitans 协议勾选"
+  ],
+  "parents": [
+   "CLN 产品档案-文件生成",
+   "G.dlg.genYg",
+   "G.dlg.genTitans"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#2D87F8",
+    "radius": 2,
+    "size": 16,
+    "strokeColor": "#2D87F8"
+   },
+   "boxChecked": {
+    "fill": "#2D87F8",
+    "strokeColor": "#2D87F8"
+   }
+  },
+  "sample": [
+   {
+    "name": "文件勾选",
+    "parent": "CLN 产品档案-文件生成"
+   },
+   {
+    "name": "genYg 产品勾选",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "genYg 协议勾选",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "genTitans 产品勾选",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "genTitans 协议勾选",
+    "parent": "G.dlg.genTitans"
+   }
+  ]
+ },
+ {
+  "id": "cs_nicxpj",
+  "name": "样式2",
+  "category": "checkbox",
+  "refs": 3,
+  "uniqueNames": 3,
+  "names": [
+   "genYg 全选",
+   "genTitans 全选",
+   "groupMgr 协议多选"
+  ],
+  "parents": [
+   "G.dlg.genYg",
+   "G.dlg.genTitans",
+   "多选下拉面板"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "radius": 2,
+    "size": 16,
+    "strokeColor": "#DCDFE6"
+   },
+   "boxChecked": {
+    "fill": "#FFFFFF",
+    "strokeColor": "#DCDFE6"
+   }
+  },
+  "sample": [
+   {
+    "name": "genYg 全选",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "genTitans 全选",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "groupMgr 协议多选",
+    "parent": "多选下拉面板"
+   }
+  ]
+ },
+ {
+  "id": "cs_j2yfnd",
+  "name": "样式1",
+  "category": "table",
+  "refs": 3,
+  "uniqueNames": 3,
+  "names": [
+   "L.table",
+   "G.fileTable",
+   "G.groupTable"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "CLN 产品档案-文件生成",
+   "G.dlg.groupMgr"
+  ],
+  "slots": {
+   "divider": {
+    "color": "#E3E8F0",
+    "inset": 0,
+    "show": true,
+    "width": 1
+   },
+   "header": {
+    "color": "#6B7688",
+    "fill": "#F4F6FA",
+    "fontSize": 11,
+    "fontWeight": 600,
+    "letterSpacing": 0.2
+   },
+   "padding": {
+    "x": 16
+   },
+   "row": {
+    "altFill": null,
+    "color": "#141A26",
+    "fill": null,
+    "fontSize": 12,
+    "fontWeight": 400,
+    "zebra": false
+   },
+   "surface": {
+    "fill": "#FFFFFF",
+    "radius": 10,
+    "shadow": "none",
+    "strokeColor": "#E3E8F0",
+    "strokeWidth": 1
+   }
+  },
+  "sample": [
+   {
+    "name": "L.table",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "G.fileTable",
+    "parent": "CLN 产品档案-文件生成"
+   },
+   {
+    "name": "G.groupTable",
+    "parent": "G.dlg.groupMgr"
+   }
+  ]
+ },
+ {
+  "id": "cs_bdj4wt",
+  "name": "样式1",
+  "category": "shape-text",
+  "refs": 51,
+  "uniqueNames": 24,
+  "names": [
+   "说明",
+   "分组名称标签",
+   "协议类型标签",
+   "副标题",
+   "产品代码标签",
+   "创设备案文件编号标签"
+  ],
+  "parents": [
+   "G.dlg.groupMgr",
+   "G.dlg.seal",
+   "G.dlg.genYg",
+   "G.dlg.genTitans"
+  ],
+  "slots": {
+   "text": {
+    "color": "#606266",
+    "fontSize": 12,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "说明",
+    "parent": "G.dlg.groupMgr"
+   },
+   {
+    "name": "分组名称标签",
+    "parent": "G.dlg.groupMgr"
+   },
+   {
+    "name": "协议类型标签",
+    "parent": "G.dlg.groupMgr"
+   },
+   {
+    "name": "副标题",
+    "parent": "G.dlg.seal"
+   },
+   {
+    "name": "产品代码标签",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "创设备案文件编号标签",
+    "parent": "G.dlg.genYg"
+   }
+  ]
+ },
+ {
+  "id": "cs_8429i4",
+  "name": "样式2",
+  "category": "shape-text",
+  "refs": 40,
+  "uniqueNames": 16,
+  "names": [
+   "协议名称",
+   "产品中文全称1",
+   "发行日1",
+   "产品中文全称2",
+   "发行日2",
+   "产品中文全称3"
+  ],
+  "parents": [
+   "G.dlg.genYg",
+   "G.dlg.genTitans"
+  ],
+  "slots": {
+   "text": {
+    "color": "#303133",
+    "fontSize": 12,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "协议名称",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "协议名称",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "协议名称",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "协议名称",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "协议名称",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "协议名称",
+    "parent": "G.dlg.genYg"
+   }
+  ]
+ },
+ {
+  "id": "cs_cqompm",
+  "name": "样式3",
+  "category": "shape-text",
+  "refs": 24,
+  "uniqueNames": 24,
+  "names": [
+   "L.side.sub.0",
+   "L.side.sub.1",
+   "L.side.sub.2",
+   "L.side.sub.3",
+   "L.side.sub.4",
+   "L.side.sub.5"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "CLN 产品档案-文件生成",
+   "CLN 产品档案-产品详情"
+  ],
+  "slots": {
+   "text": {
+    "color": "#FFFFFF",
+    "fontSize": 12,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "L.side.sub.0",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.sub.1",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.sub.2",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.sub.3",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.sub.4",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.sub.5",
+    "parent": "CLN 产品档案-CLN产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_a0wfyu",
+  "name": "样式4",
+  "category": "shape-text",
+  "refs": 24,
+  "uniqueNames": 24,
+  "names": [
+   "D.log.r0c0",
+   "D.log.r0c1",
+   "D.log.r0c2",
+   "D.log.r0c4",
+   "D.log.r0c5",
+   "D.log.r0c6"
+  ],
+  "parents": [
+   "操作记录"
+  ],
+  "slots": {
+   "text": {
+    "color": "#141A26",
+    "fontSize": 12,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.log.r0c0",
+    "parent": "操作记录"
+   },
+   {
+    "name": "D.log.r0c1",
+    "parent": "操作记录"
+   },
+   {
+    "name": "D.log.r0c2",
+    "parent": "操作记录"
+   },
+   {
+    "name": "D.log.r0c4",
+    "parent": "操作记录"
+   },
+   {
+    "name": "D.log.r0c5",
+    "parent": "操作记录"
+   },
+   {
+    "name": "D.log.r0c6",
+    "parent": "操作记录"
+   }
+  ]
+ },
+ {
+  "id": "cs_6pmn19",
+  "name": "样式5",
+  "category": "shape-text",
+  "refs": 18,
+  "uniqueNames": 18,
+  "names": [
+   "L.side.top.系统管理",
+   "L.side.top.用户管理",
+   "L.side.top.工作台管理",
+   "L.side.top.衍生品业务管理",
+   "L.side.prodTitle",
+   "L.side.ficcTitle"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "CLN 产品档案-文件生成",
+   "CLN 产品档案-产品详情"
+  ],
+  "slots": {
+   "text": {
+    "color": "#FFFFFF",
+    "fontSize": 13,
+    "fontWeight": 500,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "L.side.top.系统管理",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.top.用户管理",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.top.工作台管理",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.top.衍生品业务管理",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.prodTitle",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.ficcTitle",
+    "parent": "CLN 产品档案-CLN产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_gljxvv",
+  "name": "样式6",
+  "category": "shape-text",
+  "refs": 14,
+  "uniqueNames": 2,
+  "names": [
+   "提示文案",
+   "L.toast.deleted.text"
+  ],
+  "parents": [
+   "L.toast.query",
+   "L.toast.reset",
+   "L.toast.grab",
+   "L.toast.import"
+  ],
+  "slots": {
+   "text": {
+    "color": "#141A26",
+    "fontSize": 12,
+    "fontWeight": 500,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "提示文案",
+    "parent": "L.toast.query"
+   },
+   {
+    "name": "提示文案",
+    "parent": "L.toast.reset"
+   },
+   {
+    "name": "提示文案",
+    "parent": "L.toast.grab"
+   },
+   {
+    "name": "提示文案",
+    "parent": "L.toast.import"
+   },
+   {
+    "name": "提示文案",
+    "parent": "D.toast.group"
+   },
+   {
+    "name": "提示文案",
+    "parent": "D.toast.group"
+   }
+  ]
+ },
+ {
+  "id": "cs_2e0hsa",
+  "name": "样式7",
+  "category": "shape-text",
+  "refs": 12,
+  "uniqueNames": 6,
+  "names": [
+   "产品中文简称1",
+   "产品中文简称2",
+   "产品中文简称3",
+   "产品中文简称4",
+   "产品中文简称5",
+   "提示文案"
+  ],
+  "parents": [
+   "G.dlg.genYg",
+   "G.dlg.genTitans",
+   "toast"
+  ],
+  "slots": {
+   "text": {
+    "color": "#303133",
+    "fontSize": 12,
+    "fontWeight": 500,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "产品中文简称1",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "产品中文简称2",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "产品中文简称3",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "产品中文简称4",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "产品中文简称5",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "产品中文简称1",
+    "parent": "G.dlg.genTitans"
+   }
+  ]
+ },
+ {
+  "id": "cs_2drogo",
+  "name": "样式8",
+  "category": "shape-text",
+  "refs": 10,
+  "uniqueNames": 6,
+  "names": [
+   "表头-产品代码",
+   "表头-创设备案文件编号",
+   "表头-产品中文简称",
+   "表头-产品中文全称",
+   "表头-发行日",
+   "表头-缴款日"
+  ],
+  "parents": [
+   "G.dlg.genYg",
+   "G.dlg.genTitans"
+  ],
+  "slots": {
+   "text": {
+    "color": "#606266",
+    "fontSize": 12,
+    "fontWeight": 600,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "表头-产品代码",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "表头-创设备案文件编号",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "表头-产品中文简称",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "表头-产品中文全称",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "表头-发行日",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "表头-产品代码",
+    "parent": "G.dlg.genTitans"
+   }
+  ]
+ },
+ {
+  "id": "cs_c4rj3k",
+  "name": "样式9",
+  "category": "shape-text",
+  "refs": 8,
+  "uniqueNames": 1,
+  "names": [
+   "状态图标"
+  ],
+  "parents": [
+   "L.toast.query",
+   "L.toast.reset",
+   "L.toast.grab",
+   "L.toast.import"
+  ],
+  "slots": {
+   "text": {
+    "color": "#2D87F8",
+    "fontSize": 12,
+    "fontWeight": 700,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "状态图标",
+    "parent": "L.toast.query"
+   },
+   {
+    "name": "状态图标",
+    "parent": "L.toast.reset"
+   },
+   {
+    "name": "状态图标",
+    "parent": "L.toast.grab"
+   },
+   {
+    "name": "状态图标",
+    "parent": "L.toast.import"
+   },
+   {
+    "name": "状态图标",
+    "parent": "D.toast.group"
+   },
+   {
+    "name": "状态图标",
+    "parent": "D.toast.group"
+   }
+  ]
+ },
+ {
+  "id": "cs_j5sl94",
+  "name": "样式10",
+  "category": "shape-text",
+  "refs": 8,
+  "uniqueNames": 8,
+  "names": [
+   "D.top.user",
+   "页签2",
+   "页签4",
+   "页签3",
+   "D.tt.tab1",
+   "D.tt.tab2"
+  ],
+  "parents": [
+   "CLN 产品档案-产品详情",
+   "D.tabs",
+   "TITANS 数据"
+  ],
+  "slots": {
+   "text": {
+    "color": "#343F46",
+    "fontSize": 14,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.top.user",
+    "parent": "CLN 产品档案-产品详情"
+   },
+   {
+    "name": "页签2",
+    "parent": "D.tabs"
+   },
+   {
+    "name": "页签4",
+    "parent": "D.tabs"
+   },
+   {
+    "name": "页签3",
+    "parent": "D.tabs"
+   },
+   {
+    "name": "D.tt.tab1",
+    "parent": "TITANS 数据"
+   },
+   {
+    "name": "D.tt.tab2",
+    "parent": "TITANS 数据"
+   }
+  ]
+ },
+ {
+  "id": "cs_yoa32t",
+  "name": "样式11",
+  "category": "shape-text",
+  "refs": 8,
+  "uniqueNames": 5,
+  "names": [
+   "已选产品数",
+   "管理分组",
+   "筛选反馈",
+   "已选标签1",
+   "已选标签2"
+  ],
+  "parents": [
+   "G.dlg.genYg",
+   "G.dlg.genTitans",
+   "多选下拉触发框"
+  ],
+  "slots": {
+   "text": {
+    "color": "#2D87F8",
+    "fontSize": 12,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "已选产品数",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "管理分组",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "已选产品数",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "管理分组",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "筛选反馈",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "筛选反馈",
+    "parent": "G.dlg.genTitans"
+   }
+  ]
+ },
+ {
+  "id": "cs_s8mvl4",
+  "name": "样式12",
+  "category": "shape-text",
+  "refs": 8,
+  "uniqueNames": 2,
+  "names": [
+   "L.toast.deleted.icon",
+   "状态图标"
+  ],
+  "parents": [
+   "L.toast.deleted",
+   "G.toast.generate",
+   "G.toast.seal",
+   "G.toast.download"
+  ],
+  "slots": {
+   "text": {
+    "color": "#2D87F8",
+    "fontSize": 12,
+    "fontWeight": 700,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "L.toast.deleted.icon",
+    "parent": "L.toast.deleted"
+   },
+   {
+    "name": "状态图标",
+    "parent": "G.toast.generate"
+   },
+   {
+    "name": "状态图标",
+    "parent": "G.toast.seal"
+   },
+   {
+    "name": "状态图标",
+    "parent": "G.toast.download"
+   },
+   {
+    "name": "状态图标",
+    "parent": "G.toast.group"
+   },
+   {
+    "name": "状态图标",
+    "parent": "G.toast.delete"
+   }
+  ]
+ },
+ {
+  "id": "cs_ugdfkv",
+  "name": "样式13",
+  "category": "shape-text",
+  "refs": 7,
+  "uniqueNames": 7,
+  "names": [
+   "D.f.A.t",
+   "D.f.B.t",
+   "D.f.C.t",
+   "D.f.D.t",
+   "D.f.E.t",
+   "D.f.F.t"
+  ],
+  "parents": [
+   "产品信息"
+  ],
+  "slots": {
+   "text": {
+    "color": "#333333",
+    "fontSize": 14,
+    "fontWeight": 700,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.f.A.t",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.B.t",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.C.t",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.D.t",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.E.t",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.F.t",
+    "parent": "产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_5vtuoj",
+  "name": "样式14",
+  "category": "shape-text",
+  "refs": 7,
+  "uniqueNames": 7,
+  "names": [
+   "D.log.h0",
+   "D.log.h1",
+   "D.log.h2",
+   "D.log.h3",
+   "D.log.h4",
+   "D.log.h5"
+  ],
+  "parents": [
+   "操作记录"
+  ],
+  "slots": {
+   "text": {
+    "color": "#6B7688",
+    "fontSize": 13,
+    "fontWeight": 600,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.log.h0",
+    "parent": "操作记录"
+   },
+   {
+    "name": "D.log.h1",
+    "parent": "操作记录"
+   },
+   {
+    "name": "D.log.h2",
+    "parent": "操作记录"
+   },
+   {
+    "name": "D.log.h3",
+    "parent": "操作记录"
+   },
+   {
+    "name": "D.log.h4",
+    "parent": "操作记录"
+   },
+   {
+    "name": "D.log.h5",
+    "parent": "操作记录"
+   }
+  ]
+ },
+ {
+  "id": "cs_8sqijm",
+  "name": "样式15",
+  "category": "shape-text",
+  "refs": 6,
+  "uniqueNames": 3,
+  "names": [
+   "D.dlg.title",
+   "L.dlg.title",
+   "标题"
+  ],
+  "parents": [
+   "D.dlg.delete",
+   "L.dlg.delete",
+   "G.dlg.genYg",
+   "G.dlg.genTitans"
+  ],
+  "slots": {
+   "text": {
+    "color": "#1F2329",
+    "fontSize": 16,
+    "fontWeight": 600,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.dlg.title",
+    "parent": "D.dlg.delete"
+   },
+   {
+    "name": "L.dlg.title",
+    "parent": "L.dlg.delete"
+   },
+   {
+    "name": "标题",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "标题",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "标题",
+    "parent": "G.dlg.groupMgr"
+   },
+   {
+    "name": "标题",
+    "parent": "G.dlg.seal"
+   }
+  ]
+ },
+ {
+  "id": "cs_8fgesz",
+  "name": "样式16",
+  "category": "shape-text",
+  "refs": 5,
+  "uniqueNames": 5,
+  "names": [
+   "D.f.G.h0",
+   "D.f.G.h1",
+   "D.f.G.h2",
+   "D.f.G.h3",
+   "D.f.G.h4"
+  ],
+  "parents": [
+   "产品信息"
+  ],
+  "slots": {
+   "text": {
+    "color": "#555555",
+    "fontSize": 13,
+    "fontWeight": 600,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.f.G.h0",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.G.h1",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.G.h2",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.G.h3",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.G.h4",
+    "parent": "产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_x1li97",
+  "name": "样式17",
+  "category": "shape-text",
+  "refs": 5,
+  "uniqueNames": 5,
+  "names": [
+   "D.f.G.r0",
+   "D.f.G.r1",
+   "D.f.G.r2",
+   "D.f.G.r3",
+   "D.f.G.r4"
+  ],
+  "parents": [
+   "产品信息"
+  ],
+  "slots": {
+   "text": {
+    "color": "#555555",
+    "fontSize": 13,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.f.G.r0",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.G.r1",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.G.r2",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.G.r3",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.G.r4",
+    "parent": "产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_6terwd",
+  "name": "样式18",
+  "category": "shape-text",
+  "refs": 4,
+  "uniqueNames": 4,
+  "names": [
+   "L.top.user",
+   "页签2",
+   "G.top.user",
+   "页签1"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "L.tabs",
+   "CLN 产品档案-文件生成",
+   "G.tabs"
+  ],
+  "slots": {
+   "text": {
+    "color": "#141A26",
+    "fontSize": 14,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "L.top.user",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "页签2",
+    "parent": "L.tabs"
+   },
+   {
+    "name": "G.top.user",
+    "parent": "CLN 产品档案-文件生成"
+   },
+   {
+    "name": "页签1",
+    "parent": "G.tabs"
+   }
+  ]
+ },
+ {
+  "id": "cs_gq3ruj",
+  "name": "样式19",
+  "category": "shape-text",
+  "refs": 4,
+  "uniqueNames": 2,
+  "names": [
+   "步骤1标题",
+   "步骤2标题"
+  ],
+  "parents": [
+   "G.dlg.genYg",
+   "G.dlg.genTitans"
+  ],
+  "slots": {
+   "text": {
+    "color": "#1F2329",
+    "fontSize": 14,
+    "fontWeight": 600,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "步骤1标题",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "步骤2标题",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "步骤1标题",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "步骤2标题",
+    "parent": "G.dlg.genTitans"
+   }
+  ]
+ },
+ {
+  "id": "cs_ko5gww",
+  "name": "样式20",
+  "category": "shape-text",
+  "refs": 4,
+  "uniqueNames": 4,
+  "names": [
+   "D.tt.json1",
+   "D.tt.json2",
+   "D.tt.json3",
+   "D.tt.json4"
+  ],
+  "parents": [
+   "产品簿记",
+   "合约簿记",
+   "认购流水",
+   "关联债券"
+  ],
+  "slots": {
+   "text": {
+    "color": "#333333",
+    "fontSize": 12,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.5
+   }
+  },
+  "sample": [
+   {
+    "name": "D.tt.json1",
+    "parent": "产品簿记"
+   },
+   {
+    "name": "D.tt.json2",
+    "parent": "合约簿记"
+   },
+   {
+    "name": "D.tt.json3",
+    "parent": "认购流水"
+   },
+   {
+    "name": "D.tt.json4",
+    "parent": "关联债券"
+   }
+  ]
+ },
+ {
+  "id": "cs_0yav47",
+  "name": "样式21",
+  "category": "shape-text",
+  "refs": 4,
+  "uniqueNames": 4,
+  "names": [
+   "D.tt.sel1",
+   "D.tt.sel2",
+   "D.tt.sel3",
+   "D.tt.sel4"
+  ],
+  "parents": [
+   "TITANS 数据"
+  ],
+  "slots": {
+   "text": {
+    "color": "#2E8BFF",
+    "fontSize": 14,
+    "fontWeight": 600,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.tt.sel1",
+    "parent": "TITANS 数据"
+   },
+   {
+    "name": "D.tt.sel2",
+    "parent": "TITANS 数据"
+   },
+   {
+    "name": "D.tt.sel3",
+    "parent": "TITANS 数据"
+   },
+   {
+    "name": "D.tt.sel4",
+    "parent": "TITANS 数据"
+   }
+  ]
+ },
+ {
+  "id": "cs_3l5cho",
+  "name": "样式22",
+  "category": "shape-text",
+  "refs": 3,
+  "uniqueNames": 3,
+  "names": [
+   "L.side.logoText",
+   "G.side.logoText",
+   "D.side.logoText"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "CLN 产品档案-文件生成",
+   "CLN 产品档案-产品详情"
+  ],
+  "slots": {
+   "text": {
+    "color": "#FFFFFF",
+    "fontSize": 15,
+    "fontWeight": 700,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "L.side.logoText",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "G.side.logoText",
+    "parent": "CLN 产品档案-文件生成"
+   },
+   {
+    "name": "D.side.logoText",
+    "parent": "CLN 产品档案-产品详情"
+   }
+  ]
+ },
+ {
+  "id": "cs_lfbj5z",
+  "name": "样式23",
+  "category": "shape-text",
+  "refs": 3,
+  "uniqueNames": 3,
+  "names": [
+   "L.side.clnActive",
+   "G.side.clnActive",
+   "D.side.clnActive"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "CLN 产品档案-文件生成",
+   "CLN 产品档案-产品详情"
+  ],
+  "slots": {
+   "text": {
+    "color": "#FFFFFF",
+    "fontSize": 12,
+    "fontWeight": 500,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "L.side.clnActive",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "G.side.clnActive",
+    "parent": "CLN 产品档案-文件生成"
+   },
+   {
+    "name": "D.side.clnActive",
+    "parent": "CLN 产品档案-产品详情"
+   }
+  ]
+ },
+ {
+  "id": "cs_73dhtu",
+  "name": "样式24",
+  "category": "shape-text",
+  "refs": 3,
+  "uniqueNames": 2,
+  "names": [
+   "L.pager.total",
+   "G.pager.total"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息"
+  ],
+  "slots": {
+   "text": {
+    "color": "#6B7789",
+    "fontSize": 13,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "L.pager.total",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "G.pager.total",
+    "parent": null
+   },
+   {
+    "name": "G.pager.total",
+    "parent": "CLN 产品档案-CLN产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_rsrebt",
+  "name": "样式25",
+  "category": "shape-text",
+  "refs": 3,
+  "uniqueNames": 3,
+  "names": [
+   "D.sub.code",
+   "D.sub.statusLabel",
+   "D.sub.grabLabel"
+  ],
+  "parents": [
+   "CLN 产品档案-产品详情"
+  ],
+  "slots": {
+   "text": {
+    "color": "#343F46",
+    "fontSize": 10,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.sub.code",
+    "parent": "CLN 产品档案-产品详情"
+   },
+   {
+    "name": "D.sub.statusLabel",
+    "parent": "CLN 产品档案-产品详情"
+   },
+   {
+    "name": "D.sub.grabLabel",
+    "parent": "CLN 产品档案-产品详情"
+   }
+  ]
+ },
+ {
+  "id": "cs_82hgyz",
+  "name": "样式26",
+  "category": "shape-text",
+  "refs": 3,
+  "uniqueNames": 1,
+  "names": [
+   "字段标签"
+  ],
+  "parents": [
+   "G.dlg.seal"
+  ],
+  "slots": {
+   "text": {
+    "color": "#606266",
+    "fontSize": 13,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "字段标签",
+    "parent": "G.dlg.seal"
+   },
+   {
+    "name": "字段标签",
+    "parent": "G.dlg.seal"
+   },
+   {
+    "name": "字段标签",
+    "parent": "G.dlg.seal"
+   }
+  ]
+ },
+ {
+  "id": "cs_jurnhh",
+  "name": "样式27",
+  "category": "shape-text",
+  "refs": 3,
+  "uniqueNames": 3,
+  "names": [
+   "D.log.r0c3",
+   "D.log.r1c3",
+   "D.log.r3c3"
+  ],
+  "parents": [
+   "操作记录"
+  ],
+  "slots": {
+   "text": {
+    "color": "#12A05C",
+    "fontSize": 12,
+    "fontWeight": 500,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.log.r0c3",
+    "parent": "操作记录"
+   },
+   {
+    "name": "D.log.r1c3",
+    "parent": "操作记录"
+   },
+   {
+    "name": "D.log.r3c3",
+    "parent": "操作记录"
+   }
+  ]
+ },
+ {
+  "id": "cs_ksp1f5",
+  "name": "样式28",
+  "category": "shape-text",
+  "refs": 2,
+  "uniqueNames": 2,
+  "names": [
+   "L.top.avatarText",
+   "G.top.avatarText"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "CLN 产品档案-文件生成"
+  ],
+  "slots": {
+   "text": {
+    "color": "#2D87F8",
+    "fontSize": 11,
+    "fontWeight": 600,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "L.top.avatarText",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "G.top.avatarText",
+    "parent": "CLN 产品档案-文件生成"
+   }
+  ]
+ },
+ {
+  "id": "cs_rpkrk3",
+  "name": "样式29",
+  "category": "shape-text",
+  "refs": 2,
+  "uniqueNames": 2,
+  "names": [
+   "L.top.title",
+   "G.top.title"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "CLN 产品档案-文件生成"
+  ],
+  "slots": {
+   "text": {
+    "color": "#141A26",
+    "fontSize": 16,
+    "fontWeight": 700,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "L.top.title",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "G.top.title",
+    "parent": "CLN 产品档案-文件生成"
+   }
+  ]
+ },
+ {
+  "id": "cs_iggczg",
+  "name": "样式30",
+  "category": "shape-text",
+  "refs": 2,
+  "uniqueNames": 2,
+  "names": [
+   "页签1",
+   "页签2"
+  ],
+  "parents": [
+   "L.tabs",
+   "G.tabs"
+  ],
+  "slots": {
+   "text": {
+    "color": "#2D87F8",
+    "fontSize": 14,
+    "fontWeight": 600,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "页签1",
+    "parent": "L.tabs"
+   },
+   {
+    "name": "页签2",
+    "parent": "G.tabs"
+   }
+  ]
+ },
+ {
+  "id": "cs_ow7vil",
+  "name": "样式31",
+  "category": "shape-text",
+  "refs": 2,
+  "uniqueNames": 2,
+  "names": [
+   "选项1文字",
+   "选项2文字"
+  ],
+  "parents": [
+   "G.genMenu"
+  ],
+  "slots": {
+   "text": {
+    "color": "#141A26",
+    "fontSize": 13,
+    "fontWeight": 500,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "选项1文字",
+    "parent": "G.genMenu"
+   },
+   {
+    "name": "选项2文字",
+    "parent": "G.genMenu"
+   }
+  ]
+ },
+ {
+  "id": "cs_hl7bu0",
+  "name": "样式32",
+  "category": "shape-text",
+  "refs": 2,
+  "uniqueNames": 2,
+  "names": [
+   "D.dlg.body",
+   "L.dlg.body"
+  ],
+  "parents": [
+   "D.dlg.delete",
+   "L.dlg.delete"
+  ],
+  "slots": {
+   "text": {
+    "color": "#606266",
+    "fontSize": 13,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.7
+   }
+  },
+  "sample": [
+   {
+    "name": "D.dlg.body",
+    "parent": "D.dlg.delete"
+   },
+   {
+    "name": "L.dlg.body",
+    "parent": "L.dlg.delete"
+   }
+  ]
+ },
+ {
+  "id": "cs_3ysuwe",
+  "name": "样式33",
+  "category": "shape-text",
+  "refs": 2,
+  "uniqueNames": 2,
+  "names": [
+   "D.tt.note",
+   "D.log.note"
+  ],
+  "parents": [
+   "TITANS 数据",
+   "操作记录"
+  ],
+  "slots": {
+   "text": {
+    "color": "#9AA5B8",
+    "fontSize": 11,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.tt.note",
+    "parent": "TITANS 数据"
+   },
+   {
+    "name": "D.log.note",
+    "parent": "操作记录"
+   }
+  ]
+ },
+ {
+  "id": "cs_sncc9y",
+  "name": "样式34",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "L.filter.dateDash"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息"
+  ],
+  "slots": {
+   "text": {
+    "color": "#6B7789",
+    "fontSize": 14,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "L.filter.dateDash",
+    "parent": "CLN 产品档案-CLN产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_ksec0a",
+  "name": "样式35",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "D.top.title"
+  ],
+  "parents": [
+   "CLN 产品档案-产品详情"
+  ],
+  "slots": {
+   "text": {
+    "color": "#343F46",
+    "fontSize": 16,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.top.title",
+    "parent": "CLN 产品档案-产品详情"
+   }
+  ]
+ },
+ {
+  "id": "cs_4ugvx6",
+  "name": "样式36",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "D.top.avatarText"
+  ],
+  "parents": [
+   "CLN 产品档案-产品详情"
+  ],
+  "slots": {
+   "text": {
+    "color": "#2E8BFF",
+    "fontSize": 10,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.top.avatarText",
+    "parent": "CLN 产品档案-产品详情"
+   }
+  ]
+ },
+ {
+  "id": "cs_l1u2s0",
+  "name": "样式37",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "D.sub.name"
+  ],
+  "parents": [
+   "CLN 产品档案-产品详情"
+  ],
+  "slots": {
+   "text": {
+    "color": "#343F46",
+    "fontSize": 16,
+    "fontWeight": 700,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.sub.name",
+    "parent": "CLN 产品档案-产品详情"
+   }
+  ]
+ },
+ {
+  "id": "cs_wa5vtx",
+  "name": "样式38",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "标签文字"
+  ],
+  "parents": [
+   "D.tag"
+  ],
+  "slots": {
+   "text": {
+    "color": "#50565F",
+    "fontSize": 10,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "标签文字",
+    "parent": "D.tag"
+   }
+  ]
+ },
+ {
+  "id": "cs_qy9jmj",
+  "name": "样式39",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "D.sub.grabValue"
+  ],
+  "parents": [
+   "CLN 产品档案-产品详情"
+  ],
+  "slots": {
+   "text": {
+    "color": "#666666",
+    "fontSize": 10,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.sub.grabValue",
+    "parent": "CLN 产品档案-产品详情"
+   }
+  ]
+ },
+ {
+  "id": "cs_akbgj9",
+  "name": "样式40",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "页签1"
+  ],
+  "parents": [
+   "D.tabs"
+  ],
+  "slots": {
+   "text": {
+    "color": "#2E8BFF",
+    "fontSize": 14,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "页签1",
+    "parent": "D.tabs"
+   }
+  ]
+ },
+ {
+  "id": "cs_cp9sy0",
+  "name": "样式41",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "下拉箭头"
+  ],
+  "parents": [
+   "多选下拉触发框"
+  ],
+  "slots": {
+   "text": {
+    "color": "#909399",
+    "fontSize": 13,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "下拉箭头",
+    "parent": "多选下拉触发框"
+   }
+  ]
+ },
+ {
+  "id": "cs_jhp1t6",
+  "name": "样式42",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "协议总数"
+  ],
+  "parents": [
+   "多选下拉面板"
+  ],
+  "slots": {
+   "text": {
+    "color": "#909399",
+    "fontSize": 12,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "协议总数",
+    "parent": "多选下拉面板"
+   }
+  ]
+ },
+ {
+  "id": "cs_w0fmzi",
+  "name": "样式43",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "数据源提示"
+  ],
+  "parents": [
+   "G.dlg.genTitans"
+  ],
+  "slots": {
+   "text": {
+    "color": "#2D6FE0",
+    "fontSize": 12,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "数据源提示",
+    "parent": "G.dlg.genTitans"
+   }
+  ]
+ },
+ {
+  "id": "cs_1ftr17",
+  "name": "样式44",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "左侧说明"
+  ],
+  "parents": [
+   "G.dlg.groupMgr"
+  ],
+  "slots": {
+   "text": {
+    "color": "#86909C",
+    "fontSize": 12,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.5
+   }
+  },
+  "sample": [
+   {
+    "name": "左侧说明",
+    "parent": "G.dlg.groupMgr"
+   }
+  ]
+ },
+ {
+  "id": "cs_of8tvc",
+  "name": "样式45",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "G.hint.generate"
+  ],
+  "parents": [],
+  "slots": {
+   "text": {
+    "color": "#9AA5B8",
+    "fontSize": 12,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "G.hint.generate",
+    "parent": null
+   }
+  ]
+ },
+ {
+  "id": "cs_9c6ddn",
+  "name": "样式46",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "说明"
+  ],
+  "parents": [
+   "G.dlg.seal"
+  ],
+  "slots": {
+   "text": {
+    "color": "#A0A8B8",
+    "fontSize": 12,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "说明",
+    "parent": "G.dlg.seal"
+   }
+  ]
+ },
+ {
+  "id": "cs_1cn8aa",
+  "name": "样式47",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "D.f.G.sum"
+  ],
+  "parents": [
+   "产品信息"
+  ],
+  "slots": {
+   "text": {
+    "color": "#666666",
+    "fontSize": 12,
+    "fontWeight": 400,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.f.G.sum",
+    "parent": "产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_dplqci",
+  "name": "样式48",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "D.log.r2c3"
+  ],
+  "parents": [
+   "操作记录"
+  ],
+  "slots": {
+   "text": {
+    "color": "#E5484D",
+    "fontSize": 12,
+    "fontWeight": 500,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "D.log.r2c3",
+    "parent": "操作记录"
+   }
+  ]
+ },
+ {
+  "id": "cs_g6gzfp",
+  "name": "样式49",
+  "category": "shape-text",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "热区文字"
+  ],
+  "parents": [
+   "热区"
+  ],
+  "slots": {
+   "text": {
+    "color": "#0E9F8A",
+    "fontSize": 11,
+    "fontWeight": 600,
+    "letterSpacing": 0,
+    "lineHeight": 1.35
+   }
+  },
+  "sample": [
+   {
+    "name": "热区文字",
+    "parent": "热区"
+   }
+  ]
+ },
+ {
+  "id": "cs_o68qlp",
+  "name": "样式1",
+  "category": "shape-rect",
+  "refs": 22,
+  "uniqueNames": 15,
+  "names": [
+   "L.side.logoBg",
+   "L.side.prodPill",
+   "页签1下划线",
+   "G.side.logoBg",
+   "G.side.prodPill",
+   "D.side.logoBg"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "L.tabs",
+   "CLN 产品档案-文件生成",
+   "G.tabs"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#2D87F8",
+    "radius": 0,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "L.side.logoBg",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.prodPill",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "页签1下划线",
+    "parent": "L.tabs"
+   },
+   {
+    "name": "G.side.logoBg",
+    "parent": "CLN 产品档案-文件生成"
+   },
+   {
+    "name": "G.side.prodPill",
+    "parent": "CLN 产品档案-文件生成"
+   },
+   {
+    "name": "页签1下划线",
+    "parent": "G.tabs"
+   }
+  ]
+ },
+ {
+  "id": "cs_hz5aom",
+  "name": "样式2",
+  "category": "shape-rect",
+  "refs": 13,
+  "uniqueNames": 1,
+  "names": [
+   "提示底"
+  ],
+  "parents": [
+   "L.toast.query",
+   "L.toast.reset",
+   "L.toast.grab",
+   "L.toast.import"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "radius": 0,
+    "shadow": "sm",
+    "strokeColor": "#E3E8F0",
+    "strokeWidth": 1
+   }
+  },
+  "sample": [
+   {
+    "name": "提示底",
+    "parent": "L.toast.query"
+   },
+   {
+    "name": "提示底",
+    "parent": "L.toast.reset"
+   },
+   {
+    "name": "提示底",
+    "parent": "L.toast.grab"
+   },
+   {
+    "name": "提示底",
+    "parent": "L.toast.import"
+   },
+   {
+    "name": "提示底",
+    "parent": "D.toast.group"
+   },
+   {
+    "name": "提示底",
+    "parent": "D.toast.group"
+   }
+  ]
+ },
+ {
+  "id": "cs_gs74at",
+  "name": "样式3",
+  "category": "shape-rect",
+  "refs": 11,
+  "uniqueNames": 6,
+  "names": [
+   "行分割线1",
+   "行分割线2",
+   "行分割线3",
+   "行分割线4",
+   "行分割线5",
+   "分割线"
+  ],
+  "parents": [
+   "G.dlg.genYg",
+   "G.dlg.genTitans",
+   "多选下拉面板"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#EBEEF5",
+    "radius": 0,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "行分割线1",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "行分割线2",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "行分割线3",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "行分割线4",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "行分割线5",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "行分割线1",
+    "parent": "G.dlg.genTitans"
+   }
+  ]
+ },
+ {
+  "id": "cs_yas4b7",
+  "name": "样式4",
+  "category": "shape-rect",
+  "refs": 9,
+  "uniqueNames": 9,
+  "names": [
+   "D.top.line",
+   "底部分割线",
+   "D.f.G.ln",
+   "D.tt.divider",
+   "D.log.s0",
+   "D.log.s1"
+  ],
+  "parents": [
+   "CLN 产品档案-产品详情",
+   "D.tabs",
+   "产品信息",
+   "TITANS 数据"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#E5E7EB",
+    "radius": 0,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "D.top.line",
+    "parent": "CLN 产品档案-产品详情"
+   },
+   {
+    "name": "底部分割线",
+    "parent": "D.tabs"
+   },
+   {
+    "name": "D.f.G.ln",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.tt.divider",
+    "parent": "TITANS 数据"
+   },
+   {
+    "name": "D.log.s0",
+    "parent": "操作记录"
+   },
+   {
+    "name": "D.log.s1",
+    "parent": "操作记录"
+   }
+  ]
+ },
+ {
+  "id": "cs_kg8esg",
+  "name": "样式5",
+  "category": "shape-rect",
+  "refs": 7,
+  "uniqueNames": 7,
+  "names": [
+   "D.f.A.card",
+   "D.f.B.card",
+   "D.f.C.card",
+   "D.f.D.card",
+   "D.f.E.card",
+   "D.f.F.card"
+  ],
+  "parents": [
+   "产品信息"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "radius": 8,
+    "shadow": "none",
+    "strokeColor": "#E3E8F0",
+    "strokeWidth": 1
+   }
+  },
+  "sample": [
+   {
+    "name": "D.f.A.card",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.B.card",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.C.card",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.D.card",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.E.card",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.f.F.card",
+    "parent": "产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_b1tq5b",
+  "name": "样式6",
+  "category": "shape-rect",
+  "refs": 7,
+  "uniqueNames": 7,
+  "names": [
+   "D.ul.r1",
+   "D.ul.r2",
+   "D.ul.r3",
+   "D.tt.ul.r1",
+   "D.tt.ul.r2",
+   "D.tt.ul.r3"
+  ],
+  "parents": [
+   "下划线-产品信息",
+   "下划线-TITANS 数据",
+   "下划线-操作记录",
+   "下划线-产品簿记"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#2E8BFF",
+    "radius": 0,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "D.ul.r1",
+    "parent": "下划线-产品信息"
+   },
+   {
+    "name": "D.ul.r2",
+    "parent": "下划线-TITANS 数据"
+   },
+   {
+    "name": "D.ul.r3",
+    "parent": "下划线-操作记录"
+   },
+   {
+    "name": "D.tt.ul.r1",
+    "parent": "下划线-产品簿记"
+   },
+   {
+    "name": "D.tt.ul.r2",
+    "parent": "下划线-合约簿记"
+   },
+   {
+    "name": "D.tt.ul.r3",
+    "parent": "下划线-认购流水"
+   }
+  ]
+ },
+ {
+  "id": "cs_yf4lav",
+  "name": "样式7",
+  "category": "shape-rect",
+  "refs": 6,
+  "uniqueNames": 5,
+  "names": [
+   "L.top.line",
+   "底部分割线",
+   "L.topDivider",
+   "G.top.line",
+   "G.topDivider"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "L.tabs",
+   "CLN 产品档案-文件生成",
+   "G.tabs"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#E3E8F0",
+    "radius": 0,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "L.top.line",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "底部分割线",
+    "parent": "L.tabs"
+   },
+   {
+    "name": "L.topDivider",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "G.top.line",
+    "parent": "CLN 产品档案-文件生成"
+   },
+   {
+    "name": "底部分割线",
+    "parent": "G.tabs"
+   },
+   {
+    "name": "G.topDivider",
+    "parent": "CLN 产品档案-文件生成"
+   }
+  ]
+ },
+ {
+  "id": "cs_m281rp",
+  "name": "样式8",
+  "category": "shape-rect",
+  "refs": 6,
+  "uniqueNames": 6,
+  "names": [
+   "D.f.G.tb",
+   "D.log.bg",
+   "D.tt.bg1",
+   "D.tt.bg2",
+   "D.tt.bg3",
+   "D.tt.bg4"
+  ],
+  "parents": [
+   "产品信息",
+   "操作记录",
+   "产品簿记",
+   "合约簿记"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "radius": 0,
+    "shadow": "none",
+    "strokeColor": "#DEDEDE",
+    "strokeWidth": 1
+   }
+  },
+  "sample": [
+   {
+    "name": "D.f.G.tb",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.log.bg",
+    "parent": "操作记录"
+   },
+   {
+    "name": "D.tt.bg1",
+    "parent": "产品簿记"
+   },
+   {
+    "name": "D.tt.bg2",
+    "parent": "合约簿记"
+   },
+   {
+    "name": "D.tt.bg3",
+    "parent": "认购流水"
+   },
+   {
+    "name": "D.tt.bg4",
+    "parent": "关联债券"
+   }
+  ]
+ },
+ {
+  "id": "cs_baqvsp",
+  "name": "样式9",
+  "category": "shape-rect",
+  "refs": 4,
+  "uniqueNames": 1,
+  "names": [
+   "弹窗底"
+  ],
+  "parents": [
+   "G.dlg.genYg",
+   "G.dlg.genTitans",
+   "G.dlg.groupMgr",
+   "G.dlg.seal"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "radius": 2,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "弹窗底",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "弹窗底",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "弹窗底",
+    "parent": "G.dlg.groupMgr"
+   },
+   {
+    "name": "弹窗底",
+    "parent": "G.dlg.seal"
+   }
+  ]
+ },
+ {
+  "id": "cs_n49bm9",
+  "name": "样式10",
+  "category": "shape-rect",
+  "refs": 4,
+  "uniqueNames": 4,
+  "names": [
+   "标题条",
+   "genYg_bar底",
+   "genTitans_bar底",
+   "groupMgr_bar底"
+  ],
+  "parents": [
+   "G.dlg.seal",
+   "genYg_bar",
+   "genTitans_bar",
+   "groupMgr_bar"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#2D87F8",
+    "radius": 1,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "标题条",
+    "parent": "G.dlg.seal"
+   },
+   {
+    "name": "genYg_bar底",
+    "parent": "genYg_bar"
+   },
+   {
+    "name": "genTitans_bar底",
+    "parent": "genTitans_bar"
+   },
+   {
+    "name": "groupMgr_bar底",
+    "parent": "groupMgr_bar"
+   }
+  ]
+ },
+ {
+  "id": "cs_hytgky",
+  "name": "样式11",
+  "category": "shape-rect",
+  "refs": 4,
+  "uniqueNames": 3,
+  "names": [
+   "D.dlg.box",
+   "L.dlg.box",
+   "提示底"
+  ],
+  "parents": [
+   "D.dlg.delete",
+   "L.dlg.delete",
+   "toast"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "radius": 2,
+    "shadow": "md",
+    "strokeColor": "#E5E6EB",
+    "strokeWidth": 1
+   }
+  },
+  "sample": [
+   {
+    "name": "D.dlg.box",
+    "parent": "D.dlg.delete"
+   },
+   {
+    "name": "L.dlg.box",
+    "parent": "L.dlg.delete"
+   },
+   {
+    "name": "提示底",
+    "parent": "toast"
+   },
+   {
+    "name": "提示底",
+    "parent": "toast"
+   }
+  ]
+ },
+ {
+  "id": "cs_lc23r2",
+  "name": "样式12",
+  "category": "shape-rect",
+  "refs": 4,
+  "uniqueNames": 4,
+  "names": [
+   "genYg_divider底",
+   "genTitans_divider底",
+   "groupMgr_divider底",
+   "seal_divider底"
+  ],
+  "parents": [
+   "genYg_divider",
+   "genTitans_divider",
+   "groupMgr_divider",
+   "seal_divider"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#DEDEDE",
+    "radius": 0,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "genYg_divider底",
+    "parent": "genYg_divider"
+   },
+   {
+    "name": "genTitans_divider底",
+    "parent": "genTitans_divider"
+   },
+   {
+    "name": "groupMgr_divider底",
+    "parent": "groupMgr_divider"
+   },
+   {
+    "name": "seal_divider底",
+    "parent": "seal_divider"
+   }
+  ]
+ },
+ {
+  "id": "cs_g7m87m",
+  "name": "样式13",
+  "category": "shape-rect",
+  "refs": 3,
+  "uniqueNames": 3,
+  "names": [
+   "L.side.bg",
+   "G.side.bg",
+   "D.side.bg"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "CLN 产品档案-文件生成",
+   "CLN 产品档案-产品详情"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#2F393F",
+    "radius": 0,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "L.side.bg",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "G.side.bg",
+    "parent": "CLN 产品档案-文件生成"
+   },
+   {
+    "name": "D.side.bg",
+    "parent": "CLN 产品档案-产品详情"
+   }
+  ]
+ },
+ {
+  "id": "cs_a4whx9",
+  "name": "样式14",
+  "category": "shape-rect",
+  "refs": 3,
+  "uniqueNames": 3,
+  "names": [
+   "D.top.bg",
+   "D.f.G.th",
+   "D.log.head.bg"
+  ],
+  "parents": [
+   "CLN 产品档案-产品详情",
+   "产品信息",
+   "操作记录"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#F7F7F7",
+    "radius": 0,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "D.top.bg",
+    "parent": "CLN 产品档案-产品详情"
+   },
+   {
+    "name": "D.f.G.th",
+    "parent": "产品信息"
+   },
+   {
+    "name": "D.log.head.bg",
+    "parent": "操作记录"
+   }
+  ]
+ },
+ {
+  "id": "cs_f5lrl7",
+  "name": "样式15",
+  "category": "shape-rect",
+  "refs": 2,
+  "uniqueNames": 2,
+  "names": [
+   "L.top.bg",
+   "G.top.bg"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "CLN 产品档案-文件生成"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "radius": 0,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "L.top.bg",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "G.top.bg",
+    "parent": "CLN 产品档案-文件生成"
+   }
+  ]
+ },
+ {
+  "id": "cs_yykv2m",
+  "name": "样式16",
+  "category": "shape-rect",
+  "refs": 2,
+  "uniqueNames": 2,
+  "names": [
+   "D.sub.bg",
+   "D.bottom.bg"
+  ],
+  "parents": [
+   "CLN 产品档案-产品详情",
+   "D.footer.state"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FBFBFB",
+    "radius": 0,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "D.sub.bg",
+    "parent": "CLN 产品档案-产品详情"
+   },
+   {
+    "name": "D.bottom.bg",
+    "parent": "D.footer.state"
+   }
+  ]
+ },
+ {
+  "id": "cs_rck37w",
+  "name": "样式17",
+  "category": "shape-rect",
+  "refs": 2,
+  "uniqueNames": 2,
+  "names": [
+   "已选标签底1",
+   "已选标签底2"
+  ],
+  "parents": [
+   "多选下拉触发框"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#EEF5FF",
+    "radius": 2,
+    "shadow": "none",
+    "strokeColor": "#BBD6FF",
+    "strokeWidth": 1
+   }
+  },
+  "sample": [
+   {
+    "name": "已选标签底1",
+    "parent": "多选下拉触发框"
+   },
+   {
+    "name": "已选标签底2",
+    "parent": "多选下拉触发框"
+   }
+  ]
+ },
+ {
+  "id": "cs_tuzvxu",
+  "name": "样式18",
+  "category": "shape-rect",
+  "refs": 2,
+  "uniqueNames": 2,
+  "names": [
+   "多选下拉框底",
+   "全选复选框"
+  ],
+  "parents": [
+   "多选下拉触发框",
+   "多选下拉面板"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "radius": 2,
+    "shadow": "none",
+    "strokeColor": "#DCDFE6",
+    "strokeWidth": 1
+   }
+  },
+  "sample": [
+   {
+    "name": "多选下拉框底",
+    "parent": "多选下拉触发框"
+   },
+   {
+    "name": "全选复选框",
+    "parent": "多选下拉面板"
+   }
+  ]
+ },
+ {
+  "id": "cs_r15k1y",
+  "name": "样式19",
+  "category": "shape-rect",
+  "refs": 2,
+  "uniqueNames": 2,
+  "names": [
+   "选项1底",
+   "选项2底"
+  ],
+  "parents": [
+   "G.genMenu"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "radius": 6,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "选项1底",
+    "parent": "G.genMenu"
+   },
+   {
+    "name": "选项2底",
+    "parent": "G.genMenu"
+   }
+  ]
+ },
+ {
+  "id": "cs_vjcp61",
+  "name": "样式20",
+  "category": "shape-rect",
+  "refs": 2,
+  "uniqueNames": 1,
+  "names": [
+   "表头底"
+  ],
+  "parents": [
+   "G.dlg.genYg",
+   "G.dlg.genTitans"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#F7F7F7",
+    "radius": 2,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "表头底",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "表头底",
+    "parent": "G.dlg.genTitans"
+   }
+  ]
+ },
+ {
+  "id": "cs_5lx8yo",
+  "name": "样式21",
+  "category": "shape-rect",
+  "refs": 2,
+  "uniqueNames": 1,
+  "names": [
+   "产品列表底"
+  ],
+  "parents": [
+   "G.dlg.genYg",
+   "G.dlg.genTitans"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "radius": 2,
+    "shadow": "none",
+    "strokeColor": "#E5E6EB",
+    "strokeWidth": 1
+   }
+  },
+  "sample": [
+   {
+    "name": "产品列表底",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "产品列表底",
+    "parent": "G.dlg.genTitans"
+   }
+  ]
+ },
+ {
+  "id": "cs_6q5tyf",
+  "name": "样式22",
+  "category": "shape-rect",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "标签底"
+  ],
+  "parents": [
+   "D.tag"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#F0F3F7",
+    "radius": 12,
+    "shadow": "none",
+    "strokeColor": "#E2E5E9",
+    "strokeWidth": 1
+   }
+  },
+  "sample": [
+   {
+    "name": "标签底",
+    "parent": "D.tag"
+   }
+  ]
+ },
+ {
+  "id": "cs_769dr4",
+  "name": "样式23",
+  "category": "shape-rect",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "下拉面板底"
+  ],
+  "parents": [
+   "多选下拉面板"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "radius": 2,
+    "shadow": "sm",
+    "strokeColor": "#DCDFE6",
+    "strokeWidth": 1
+   }
+  },
+  "sample": [
+   {
+    "name": "下拉面板底",
+    "parent": "多选下拉面板"
+   }
+  ]
+ },
+ {
+  "id": "cs_uqt6m0",
+  "name": "样式24",
+  "category": "shape-rect",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "浮层底"
+  ],
+  "parents": [
+   "G.genMenu"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "radius": 8,
+    "shadow": "md",
+    "strokeColor": "#E3E8F0",
+    "strokeWidth": 1
+   }
+  },
+  "sample": [
+   {
+    "name": "浮层底",
+    "parent": "G.genMenu"
+   }
+  ]
+ },
+ {
+  "id": "cs_au3pr4",
+  "name": "样式25",
+  "category": "shape-rect",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "数据源提示底"
+  ],
+  "parents": [
+   "G.dlg.genTitans"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#F4F8FF",
+    "radius": 2,
+    "shadow": "none",
+    "strokeColor": "#D9E8FF",
+    "strokeWidth": 1
+   }
+  },
+  "sample": [
+   {
+    "name": "数据源提示底",
+    "parent": "G.dlg.genTitans"
+   }
+  ]
+ },
+ {
+  "id": "cs_2554oi",
+  "name": "样式26",
+  "category": "shape-rect",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "L.toast.deleted.bg"
+  ],
+  "parents": [
+   "L.toast.deleted"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "radius": 0,
+    "shadow": "none",
+    "strokeColor": "#E3E8F0",
+    "strokeWidth": 1
+   }
+  },
+  "sample": [
+   {
+    "name": "L.toast.deleted.bg",
+    "parent": "L.toast.deleted"
+   }
+  ]
+ },
+ {
+  "id": "cs_e040as",
+  "name": "样式27",
+  "category": "shape-rect",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "热区底"
+  ],
+  "parents": [
+   "热区"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#0E9F8A14",
+    "radius": 8,
+    "shadow": "none",
+    "strokeColor": "#0E9F8A",
+    "strokeWidth": 1
+   }
+  },
+  "sample": [
+   {
+    "name": "热区底",
+    "parent": "热区"
+   }
+  ]
+ },
+ {
+  "id": "cs_huj781",
+  "name": "样式1",
+  "category": "shape-line",
+  "refs": 48,
+  "uniqueNames": 48,
+  "names": [
+   "L.side.ico.系统管理.l1",
+   "L.side.ico.系统管理.l2",
+   "L.side.ico.系统管理.l3",
+   "L.side.ico.用户管理.body",
+   "L.side.ico.工作台管理.screen",
+   "L.side.ico.工作台管理.stem"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "CLN 产品档案-产品详情",
+   "CLN 产品档案-文件生成"
+  ],
+  "slots": {
+   "line": {
+    "color": "#FFFFFF",
+    "width": 1.4
+   }
+  },
+  "sample": [
+   {
+    "name": "L.side.ico.系统管理.l1",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.ico.系统管理.l2",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.ico.系统管理.l3",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.ico.用户管理.body",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.ico.工作台管理.screen",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.ico.工作台管理.stem",
+    "parent": "CLN 产品档案-CLN产品信息"
+   }
+  ]
+ },
+ {
+  "id": "cs_x3q1kg",
+  "name": "样式2",
+  "category": "shape-line",
+  "refs": 6,
+  "uniqueNames": 6,
+  "names": [
+   "L.side.ico.衍生品业务管理.path",
+   "L.side.ico.衍生品业务管理.arrow",
+   "D.side.ico.衍生品业务管理.path",
+   "D.side.ico.衍生品业务管理.arrow",
+   "G.side.ico.衍生品业务管理.path",
+   "G.side.ico.衍生品业务管理.arrow"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "CLN 产品档案-产品详情",
+   "CLN 产品档案-文件生成"
+  ],
+  "slots": {
+   "line": {
+    "color": "#FFFFFF",
+    "width": 1.5
+   }
+  },
+  "sample": [
+   {
+    "name": "L.side.ico.衍生品业务管理.path",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.ico.衍生品业务管理.arrow",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "D.side.ico.衍生品业务管理.path",
+    "parent": "CLN 产品档案-产品详情"
+   },
+   {
+    "name": "D.side.ico.衍生品业务管理.arrow",
+    "parent": "CLN 产品档案-产品详情"
+   },
+   {
+    "name": "G.side.ico.衍生品业务管理.path",
+    "parent": "CLN 产品档案-文件生成"
+   },
+   {
+    "name": "G.side.ico.衍生品业务管理.arrow",
+    "parent": "CLN 产品档案-文件生成"
+   }
+  ]
+ },
+ {
+  "id": "cs_pq24oa",
+  "name": "样式3",
+  "category": "shape-line",
+  "refs": 6,
+  "uniqueNames": 3,
+  "names": [
+   "发行币种下拉箭头",
+   "TITANS 产品状态下拉箭头",
+   "分页-每页条数箭头"
+  ],
+  "parents": [
+   "G.dlg.genYg",
+   "G.dlg.genTitans"
+  ],
+  "slots": {
+   "line": {
+    "color": "#9AA5B8",
+    "width": 1.6
+   }
+  },
+  "sample": [
+   {
+    "name": "发行币种下拉箭头",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "TITANS 产品状态下拉箭头",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "分页-每页条数箭头",
+    "parent": "G.dlg.genYg"
+   },
+   {
+    "name": "发行币种下拉箭头",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "TITANS 产品状态下拉箭头",
+    "parent": "G.dlg.genTitans"
+   },
+   {
+    "name": "分页-每页条数箭头",
+    "parent": "G.dlg.genTitans"
+   }
+  ]
+ },
+ {
+  "id": "cs_hmyc5l",
+  "name": "样式4",
+  "category": "shape-line",
+  "refs": 3,
+  "uniqueNames": 3,
+  "names": [
+   "L.side.ico.用户管理.head",
+   "D.side.ico.用户管理.head",
+   "G.side.ico.用户管理.head"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "CLN 产品档案-产品详情",
+   "CLN 产品档案-文件生成"
+  ],
+  "slots": {
+   "line": {
+    "color": "#FFFFFF",
+    "width": 1.3
+   }
+  },
+  "sample": [
+   {
+    "name": "L.side.ico.用户管理.head",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "D.side.ico.用户管理.head",
+    "parent": "CLN 产品档案-产品详情"
+   },
+   {
+    "name": "G.side.ico.用户管理.head",
+    "parent": "CLN 产品档案-文件生成"
+   }
+  ]
+ },
+ {
+  "id": "cs_mcd8mt",
+  "name": "样式5",
+  "category": "shape-line",
+  "refs": 3,
+  "uniqueNames": 1,
+  "names": [
+   "下拉箭头"
+  ],
+  "parents": [
+   "G.dlg.seal"
+  ],
+  "slots": {
+   "line": {
+    "color": "#909399",
+    "width": 1.6
+   }
+  },
+  "sample": [
+   {
+    "name": "下拉箭头",
+    "parent": "G.dlg.seal"
+   },
+   {
+    "name": "下拉箭头",
+    "parent": "G.dlg.seal"
+   },
+   {
+    "name": "下拉箭头",
+    "parent": "G.dlg.seal"
+   }
+  ]
+ },
+ {
+  "id": "cs_75lupq",
+  "name": "样式6",
+  "category": "shape-line",
+  "refs": 2,
+  "uniqueNames": 2,
+  "names": [
+   "L.top.chev",
+   "G.top.chev"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "CLN 产品档案-文件生成"
+  ],
+  "slots": {
+   "line": {
+    "color": "#6B7789",
+    "width": 1.4
+   }
+  },
+  "sample": [
+   {
+    "name": "L.top.chev",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "G.top.chev",
+    "parent": "CLN 产品档案-文件生成"
+   }
+  ]
+ },
+ {
+  "id": "cs_2f2ptt",
+  "name": "样式7",
+  "category": "shape-line",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "D.top.chev"
+  ],
+  "parents": [
+   "CLN 产品档案-产品详情"
+  ],
+  "slots": {
+   "line": {
+    "color": "#2E8BFF",
+    "width": 1.4
+   }
+  },
+  "sample": [
+   {
+    "name": "D.top.chev",
+    "parent": "CLN 产品档案-产品详情"
+   }
+  ]
+ },
+ {
+  "id": "cs_rflhdg",
+  "name": "样式1",
+  "category": "shape-ellipse",
+  "refs": 16,
+  "uniqueNames": 2,
+  "names": [
+   "状态图标底",
+   "L.toast.deleted.iconBg"
+  ],
+  "parents": [
+   "L.toast.query",
+   "L.toast.reset",
+   "L.toast.grab",
+   "L.toast.import"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#E8EEFB",
+    "radius": 0,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "状态图标底",
+    "parent": "L.toast.query"
+   },
+   {
+    "name": "状态图标底",
+    "parent": "L.toast.reset"
+   },
+   {
+    "name": "状态图标底",
+    "parent": "L.toast.grab"
+   },
+   {
+    "name": "状态图标底",
+    "parent": "L.toast.import"
+   },
+   {
+    "name": "状态图标底",
+    "parent": "D.toast.group"
+   },
+   {
+    "name": "状态图标底",
+    "parent": "D.toast.group"
+   }
+  ]
+ },
+ {
+  "id": "cs_d1vhxv",
+  "name": "样式2",
+  "category": "shape-ellipse",
+  "refs": 12,
+  "uniqueNames": 12,
+  "names": [
+   "L.side.ico.系统管理.k1",
+   "L.side.ico.系统管理.k2",
+   "L.side.ico.系统管理.k3",
+   "L.side.ico.收益凭证管理.core",
+   "D.side.ico.系统管理.k1",
+   "D.side.ico.系统管理.k2"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "CLN 产品档案-产品详情",
+   "CLN 产品档案-文件生成"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#FFFFFF",
+    "radius": 0,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "L.side.ico.系统管理.k1",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.ico.系统管理.k2",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.ico.系统管理.k3",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "L.side.ico.收益凭证管理.core",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "D.side.ico.系统管理.k1",
+    "parent": "CLN 产品档案-产品详情"
+   },
+   {
+    "name": "D.side.ico.系统管理.k2",
+    "parent": "CLN 产品档案-产品详情"
+   }
+  ]
+ },
+ {
+  "id": "cs_fiyf13",
+  "name": "样式3",
+  "category": "shape-ellipse",
+  "refs": 2,
+  "uniqueNames": 2,
+  "names": [
+   "L.top.avatar",
+   "G.top.avatar"
+  ],
+  "parents": [
+   "CLN 产品档案-CLN产品信息",
+   "CLN 产品档案-文件生成"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#E8EEFB",
+    "radius": 3,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "L.top.avatar",
+    "parent": "CLN 产品档案-CLN产品信息"
+   },
+   {
+    "name": "G.top.avatar",
+    "parent": "CLN 产品档案-文件生成"
+   }
+  ]
+ },
+ {
+  "id": "cs_abmcwl",
+  "name": "样式4",
+  "category": "shape-ellipse",
+  "refs": 1,
+  "uniqueNames": 1,
+  "names": [
+   "D.top.avatar"
+  ],
+  "parents": [
+   "CLN 产品档案-产品详情"
+  ],
+  "slots": {
+   "box": {
+    "fill": "#ECF2FF",
+    "radius": 10,
+    "shadow": "none",
+    "strokeWidth": 0
+   }
+  },
+  "sample": [
+   {
+    "name": "D.top.avatar",
+    "parent": "CLN 产品档案-产品详情"
+   }
+  ]
+ }
+];
+const CAT_LABEL = {
+  button:'按钮', input:'输入框', checkbox:'复选框', table:'表格',
+  'shape-text':'文字', 'shape-rect':'矩形 / 卡片', 'shape-line':'线条', 'shape-ellipse':'圆形 / 椭圆'
+};
+const CAT_COLOR = {
+  button:'#2d87f8', input:'#7b61ff', checkbox:'#15a36d', table:'#0ea5b7',
+  'shape-text':'#e58a00', 'shape-rect':'#e66a9a', 'shape-line':'#8091a8', 'shape-ellipse':'#9a6df2'
+};
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const col = (v, fb='#d9e0ea') => {
+  if (typeof v === 'string') return v;
+  if (v && typeof v === 'object' && v.token) return 'var(--token-'+v.token+')';
+  return fb;
+};
+const isTransparent = (c) => !c || c === 'transparent' || /^#[0-9a-f]{6}00$/i.test(c);
+const cssFill = (v) => {
+  const c = col(v, 'transparent');
+  return isTransparent(c) ? 'transparent' : c;
+};
+const rgba = (hex, a) => {
+  if(!hex || hex[0] !== '#' || hex.length < 7) return hex;
+  const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+};
+
+const byCat = {};
+for (const s of DATA) (byCat[s.category] ??= []).push(s);
+for (const k of Object.keys(byCat)) byCat[k].sort((a,b)=>b.refs-a.refs || a.name.localeCompare(b.name));
+
+/* KPI */
+const totalRefs = DATA.reduce((a,s)=>a+s.refs,0);
+const singles = DATA.filter(s=>s.refs===1).length;
+$('#kpis').innerHTML = `
+  <div class="kpi"><b>${totalRefs}</b><span>已绑定组件（节点）</span></div>
+  <div class="kpi"><b>${DATA.length}</b><span>样式条目（8 个分类）</span></div>
+  <div class="kpi"><b>${singles}</b><span>仅 1 个组件引用的样式</span></div>
+  <div class="kpi"><b>${Math.round(singles/DATA.length*100)}%</b><span>“一次性”样式占比</span></div>
+`;
+
+/* 结论 */
+const b = byCat.button, i = byCat.input, t = byCat['shape-text'], r = byCat['shape-rect'];
+const btnSingles = b.filter(x=>x.refs<=2).length, btnTiny = b.filter(x=>x.refs<=4).length;
+$('#insight').innerHTML = `
+  <b>你的直觉是对的：</b>按钮并没有 18 种业务样式。18 条里 <b>${btnTiny}</b> 条只覆盖 1~4 个按钮；输入框 14 条里 <b>${i.filter(x=>x.refs<=5).length}</b> 条只覆盖 ≤5 个；文字 49 条里 <b>${t.filter(x=>x.refs===1).length}</b> 条只被 1 个节点引用；矩形 27 条里 <b>${r.filter(x=>x.refs===1).length}</b> 条只被 1 个节点引用。<br/>
+  原因是这一轮采用「当前外观完全一致才归为一组」的保守策略：按钮高度 22/28/34/36、圆角 0/2、灰底 #F7F7F7/#F7F8FA、蓝底 #2D87F8/#2E8BFF、字号 12/13/14/15/18 都分别计数。
+  <div class="row">
+    <span class="chip warn">按钮：${b.length} 条 → 建议 5 类</span>
+    <span class="chip warn">输入框：${i.length} 条 → 建议 5 类</span>
+    <span class="chip warn">文字：${t.length} 条 → 建议约 10 类</span>
+    <span class="chip warn">矩形：${r.length} 条 → 建议约 9 类</span>
+    <span class="chip good">合并后约 35~40 条，引用关系不变</span>
+  </div>
+`;
+
+/* 分类分布 */
+const catOrder = ['button','input','checkbox','table','shape-text','shape-rect','shape-line','shape-ellipse'];
+const maxStyles = Math.max(...catOrder.map(c=>byCat[c].length));
+const maxRefs = Math.max(...catOrder.map(c=>byCat[c].reduce((a,s)=>a+s.refs,0)));
+$('#bars').innerHTML = catOrder.map(c=>{
+  const list = byCat[c], refs = list.reduce((a,s)=>a+s.refs,0);
+  const w1 = Math.round(list.length / maxStyles * 100);
+  const w2 = Math.round(refs / maxRefs * 100);
+  const singlesC = list.filter(x=>x.refs===1).length;
+  return `<div class="bar-row">
+    <div class="bar-name"><span class="dot" style="background:${CAT_COLOR[c]}"></span>${CAT_LABEL[c]}</div>
+    <div class="bar-track" title="${list.length} 条样式 / ${refs} 个组件引用">
+      <div class="bar-fill" style="width:${w1}%;background:${CAT_COLOR[c]}"></div>
+      <div class="bar-fill alt" style="width:${Math.max(2, Math.round(w2/2))}%"></div>
+    </div>
+    <div class="bar-meta">${list.length} 条 / ${refs} 引用${singlesC?` · 单引 ${singlesC}`:''}</div>
+  </div>`;
+}).join('');
+
+/* ============ 按钮预览 ============ */
+function btnPreview(s){
+  const bx = s.slots.box || {}, tx = s.slots.text || {};
+  const label = s.names[0] || '按钮';
+  return `<div class="preview"><div class="btn-preview" style="
+    height:${bx.h||32}px; background:${cssFill(bx.fill)};
+    border:${bx.strokeWidth ? `${bx.strokeWidth}px solid ${col(bx.strokeColor,'transparent')}` : '0'};
+    border-radius:${bx.radius ?? 0}px; color:${col(tx.color,'#222')};
+    font-size:${tx.fontSize||13}px; font-weight:${tx.fontWeight||400};
+    ${isTransparent(col(bx.fill)) ? 'box-shadow:inset 0 0 0 1px rgba(120,130,145,.25);' : ''}
+  ">${esc(label.replace(/^按钮 · /,''))}</div></div>`;
+}
+function btnFamily(s){
+  const bx = s.slots.box || {}, tx = s.slots.text || {};
+  const fill = typeof bx.fill === 'string' ? bx.fill.toUpperCase() : '';
+  if (isTransparent(fill)) return '图标';
+  if (fill.startsWith('#E5484D') || (typeof tx.color === 'string' && tx.color.toUpperCase().startsWith('#E5484D'))) return '危险';
+  if (fill.startsWith('#2D87F8') || fill.startsWith('#2E8BFF')) return '主蓝';
+  if (fill.startsWith('#F7')) return '浅灰底';
+  if (fill === '#FFFFFF') return '白底';
+  return '其他';
+}
+const btnFilters = ['全部','主蓝','浅灰底','白底','图标','危险'];
+let activeBtnFamily = '全部';
+function renderBtns(){
+  $('#btn-filters').innerHTML = btnFilters.map(f=>{
+    const n = f==='全部' ? b.length : b.filter(s=>btnFamily(s)===f).length;
+    return `<button class="filter-btn${f===activeBtnFamily?' on':''}" data-f="${f}">${f} · ${n}</button>`;
+  }).join('');
+  document.querySelectorAll('#btn-filters .filter-btn').forEach(el=>el.onclick=()=>{activeBtnFamily=el.dataset.f;renderBtns();});
+  const list = activeBtnFamily==='全部' ? b : b.filter(s=>btnFamily(s)===activeBtnFamily);
+  $('#btn-grid').innerHTML = list.map(s=>{
+    const bx=s.slots.box||{}, tx=s.slots.text||{};
+    return `<div class="style-card">
+      <div class="sc-top"><span class="sc-name">${esc(s.name)} <span class="chip blue" style="margin-left:4px">${btnFamily(s)}</span></span><span class="sc-refs">${s.refs} 个引用</span></div>
+      ${btnPreview(s)}
+      <div class="sc-attrs">
+        <span class="attr">H ${bx.h??'-'}</span><span class="attr">R ${bx.radius??0}</span>
+        <span class="attr">底 ${isTransparent(bx.fill)?'透明':String(bx.fill).toUpperCase()}</span>
+        ${bx.strokeWidth?`<span class="attr">描边 ${String(bx.strokeColor).toUpperCase()} / ${bx.strokeWidth}px</span>`:''}
+        <span class="attr">字 ${String(tx.color).toUpperCase()} · ${tx.fontSize||'-'}px · ${tx.fontWeight||400}</span>
+      </div>
+      <div class="sc-names"><b>${s.uniqueNames} 个不同名称：</b>${esc(s.names.slice(0,5).join(' / '))}${s.uniqueNames>5?' …':''}</div>
+    </div>`;
+  }).join('');
+}
+renderBtns();
+
+/* ============ 输入框 ============ */
+function inputFamily(s){
+  const bx=s.slots.box||{}, ph=s.slots.placeholder||{};
+  if ((bx.h||0) >= 60) return '文本域';
+  if ((bx.h||0) <= 28) return '筛选/小号';
+  if ((bx.radius||0) >= 4) return '圆角控件';
+  if (s.slots.label) return '行内表单';
+  return '选择/弹层';
+}
+function inputPreview(s){
+  const bx=s.slots.box||{}, ph=s.slots.placeholder||{}, lb=s.slots.label||{};
+  const textCol = col((ph.color||'#9aa5b8'),'#9aa5b8');
+  const h = Math.min(64, bx.h||34);
+  return `<div class="preview" style="align-items:flex-start;flex-direction:column;gap:3px;justify-content:center">
+    ${lb.fontSize?`<span style="font-size:${Math.min(12,lb.fontSize)}px;color:${col(lb.color,'#555')};line-height:1.1">${esc(s.names[0].includes('行内')?'字段标签':'标签')}</span>`:''}
+    <div style="width:100%;height:${h}px;background:${cssFill(bx.fill)};border:${bx.strokeWidth?`${bx.strokeWidth}px solid ${col(bx.strokeColor)}`:'0'};border-radius:${bx.radius??0}px;display:flex;align-items:center;padding:0 8px;font-size:${ph.fontSize||12}px;color:${textCol};overflow:hidden;white-space:nowrap">
+      ${esc(h>=60?'多行文本…':'请输入 / 请选择')}
+    </div>
+  </div>`;
+}
+const inputFilters = ['全部','行内表单','筛选/小号','选择/弹层','圆角控件','文本域'];
+let activeInputFamily = '全部';
+function renderInputs(){
+  $('#input-filters').innerHTML = inputFilters.map(f=>{
+    const n = f==='全部' ? i.length : i.filter(s=>inputFamily(s)===f).length;
+    return `<button class="filter-btn${f===activeInputFamily?' on':''}" data-f="${f}">${f} · ${n}</button>`;
+  }).join('');
+  document.querySelectorAll('#input-filters .filter-btn').forEach(el=>el.onclick=()=>{activeInputFamily=el.dataset.f;renderInputs();});
+  const list = activeInputFamily==='全部' ? i : i.filter(s=>inputFamily(s)===activeInputFamily);
+  $('#input-grid').innerHTML = list.map(s=>{
+    const bx=s.slots.box||{}, ph=s.slots.placeholder||{}, tx=s.slots.text||{}, lb=s.slots.label||{};
+    return `<div class="style-card">
+      <div class="sc-top"><span class="sc-name">${esc(s.name)} <span class="chip blue" style="margin-left:4px">${inputFamily(s)}</span></span><span class="sc-refs">${s.refs} 个引用</span></div>
+      ${inputPreview(s)}
+      <div class="sc-attrs">
+        <span class="attr">H ${bx.h??'-'}</span><span class="attr">R ${bx.radius??0}</span>
+        <span class="attr">底 ${isTransparent(bx.fill)?'透明':String(bx.fill).toUpperCase()}</span>
+        ${bx.strokeWidth?`<span class="attr">边 ${String(bx.strokeColor).toUpperCase()}</span>`:''}
+        <span class="attr">占位 ${String(ph.color||tx.color||'').toUpperCase()} · ${ph.fontSize||tx.fontSize||'-'}px</span>
+        ${lb.fontSize?`<span class="attr">标签 ${String(lb.color||'').toUpperCase()} · ${lb.fontSize}px</span>`:''}
+      </div>
+      <div class="sc-names"><b>${s.uniqueNames} 个不同名称：</b>${esc(s.names.slice(0,4).join(' / '))}${s.uniqueNames>4?' …':''}</div>
+    </div>`;
+  }).join('');
+}
+renderInputs();
+
+/* ============ 文字 ============ */
+let textSort = 'refs';
+function textPreview(s){
+  const tx=s.slots.text||{};
+  const label = s.names[0] || '示例文字';
+  return `<span style="color:${col(tx.color,'#222')};font-size:${Math.min(18,tx.fontSize||12)}px;font-weight:${tx.fontWeight||400};letter-spacing:${tx.letterSpacing||0}px;line-height:${tx.lineHeight||1.35};background:#f7f9fc;border-radius:4px;padding:1px 6px;display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(label)}</span>`;
+}
+function renderText(){
+  const filters = [['refs','按引用数'],['size','按字号'],['color','按颜色']];
+  $('#text-filters').innerHTML = filters.map(([k,l])=>`<button class="filter-btn${textSort===k?' on':''}" data-k="${k}">${l}</button>`).join('');
+  document.querySelectorAll('#text-filters .filter-btn').forEach(el=>el.onclick=()=>{textSort=el.dataset.k;renderText();});
+  let list = [...t];
+  if (textSort==='refs') list.sort((a,b)=>b.refs-a.refs);
+  if (textSort==='size') list.sort((a,b)=>(b.slots.text?.fontSize||0)-(a.slots.text?.fontSize||0)||b.refs-a.refs);
+  if (textSort==='color') list.sort((a,b)=>String(a.slots.text?.color).localeCompare(String(b.slots.text?.color))||b.refs-a.refs);
+  const top = list.slice(0, 18);
+  const rest = list.slice(18);
+  const row = s => {
+    const tx=s.slots.text||{};
+    return `<tr>
+      <td><b>${esc(s.name)}</b></td>
+      <td>${textPreview(s)}</td>
+      <td><span class="swatch" style="background:${col(tx.color,'#ccc')}"></span> ${String(tx.color||'').toUpperCase()}</td>
+      <td>${tx.fontSize??'-'}px / ${tx.fontWeight??400}${tx.lineHeight?` / 行高 ${tx.lineHeight}`:''}${tx.letterSpacing?` / 字距 ${tx.letterSpacing}`:''}</td>
+      <td><b>${s.refs}</b> ${s.refs===1?'<span class="chip warn">仅 1 处</span>':''}</td>
+      <td style="color:#5d6b7f">${esc(s.uniqueNames? s.names.slice(0,4).join(' / '):'')}${s.uniqueNames>4?' …':''}</td>
+    </tr>`;
+  };
+  $('#text-table-wrap').innerHTML = `
+    <table class="tbl"><thead><tr><th>样式</th><th>外观预览</th><th>颜色</th><th>字号 / 字重</th><th>引用</th><th>典型组件名称</th></tr></thead>
+    <tbody>${top.map(row).join('')}</tbody></table>
+    ${rest.length ? `<div style="margin-top:10px"><button class="toggle-btn" id="text-more-btn">展开剩余 ${rest.length} 条文字样式</button><div id="text-more" style="display:none;margin-top:10px"><table class="tbl"><tbody>${rest.map(row).join('')}</tbody></table></div></div>` : ''}
+  `;
+  const mb = document.getElementById('text-more-btn');
+  if(mb) mb.onclick = ()=>{ const d=document.getElementById('text-more'); const open=d.style.display!=='none'; d.style.display=open?'none':'block'; mb.textContent=open?`展开剩余 ${rest.length} 条文字样式`:'收起'; };
+}
+renderText();
+
+/* ============ 矩形 / 线条 / 圆形 / 复选框 / 表格 ============ */
+function rectPreview(s){
+  const bx=s.slots.box||{};
+  const shadow = bx.shadow && bx.shadow!=='none' ? '0 4px 10px rgba(24,33,47,.18)' : 'none';
+  const fill=String(bx.fill||'').toUpperCase();
+  return `<div class="preview"><div class="rect-prev" style="
+    background:${cssFill(bx.fill)};
+    border:${bx.strokeWidth ? `${bx.strokeWidth}px solid ${col(bx.strokeColor,'#ddd')}` : '0'};
+    border-radius:${Math.min(18,bx.radius??0)}px; box-shadow:${shadow};
+    ${isTransparent(col(bx.fill))?'box-shadow:inset 0 0 0 1px rgba(120,130,145,.25);':''}
+  "></div></div>`;
+}
+function compactRect(s){
+  const bx=s.slots.box||{};
+  return `<div class="compact-item">
+    <div style="display:flex;justify-content:space-between;gap:6px"><b>${esc(s.name)}</b><span class="sc-refs">${s.refs}</span></div>
+    ${rectPreview(s)}
+    <div class="sc-attrs" style="margin-top:4px">
+      <span class="attr">${isTransparent(bx.fill)?'透明':String(bx.fill).toUpperCase()}</span>
+      <span class="attr">R ${bx.radius??0}</span>
+      ${bx.strokeWidth?`<span class="attr">边 ${String(bx.strokeColor).toUpperCase()}</span>`:''}
+      ${bx.shadow&&bx.shadow!=='none'?`<span class="attr">阴影 ${bx.shadow}</span>`:''}
+    </div>
+    <div class="sc-names" style="margin-top:4px">${esc(s.names.slice(0,3).join(' / '))}${s.uniqueNames>3?' …':''}</div>
+  </div>`;
+}
+$('#tag-rect').textContent = `${(byCat['shape-rect']||[]).length} 条样式 / ${(byCat['shape-rect']||[]).reduce((a,s)=>a+s.refs,0)} 个引用`;
+$('#rect-grid').innerHTML = (byCat['shape-rect']||[]).map(compactRect).join('');
+
+const lines = byCat['shape-line']||[];
+$('#tag-line').textContent = `${lines.length} 条样式 / ${lines.reduce((a,s)=>a+s.refs,0)} 个引用`;
+$('#line-grid').innerHTML = lines.map(s=>{
+  const ln=s.slots.line||{};
+  return `<div class="compact-item">
+    <div style="display:flex;justify-content:space-between"><b>${esc(s.name)}</b><span class="sc-refs">${s.refs}</span></div>
+    <div class="preview" style="min-height:36px"><div class="line-prev" style="height:${Math.max(1,ln.width||1)}px;background:${col(ln.color,'#333')}"></div></div>
+    <div class="sc-attrs"><span class="attr">${String(ln.color||'').toUpperCase()}</span><span class="attr">${ln.width??1}px</span></div>
+    <div class="sc-names">${esc(s.names.slice(0,3).join(' / '))}</div>
+  </div>`;
+}).join('');
+
+const ellipses = byCat['shape-ellipse']||[];
+$('#tag-ellipse').textContent = `${ellipses.length} 条 / ${ellipses.reduce((a,s)=>a+s.refs,0)} 个引用`;
+$('#ellipse-grid').innerHTML = ellipses.map(s=>{
+  const bx=s.slots.box||{};
+  return `<div class="compact-item">
+    <div style="display:flex;justify-content:space-between"><b>${esc(s.name)}</b><span class="sc-refs">${s.refs}</span></div>
+    <div class="preview" style="min-height:46px"><div class="ellipse-prev" style="background:${cssFill(bx.fill)};border-radius:${(bx.radius??0)>6?999:Math.min(999,((bx.radius??0)>0?999:999))}px"></div></div>
+    <div class="sc-attrs"><span class="attr">${String(bx.fill||'').toUpperCase()}</span>${bx.radius?`<span class="attr">R ${bx.radius}</span>`:''}</div>
+    <div class="sc-names">${esc(s.names.slice(0,3).join(' / '))}</div>
+  </div>`;
+}).join('');
+
+const checks = byCat.checkbox||[], tables = byCat.table||[];
+$('#tag-checkbox').textContent = `${checks.length} 条 / ${checks.reduce((a,s)=>a+s.refs,0)} 个引用`;
+$('#tag-table').textContent = `${tables.length} 条 / ${tables.reduce((a,s)=>a+s.refs,0)} 个引用`;
+$('#check-table-grid').innerHTML = checks.map((s,idx)=>{
+  const bx=s.slots.box||{}, bc=s.slots.boxChecked||{};
+  const fill=bc.fill||bx.fill||'#2D87F8', stroke=bc.strokeColor||bx.strokeColor||fill;
+  const on = idx===0;
+  return `<div class="compact-item">
+    <div style="display:flex;justify-content:space-between"><b>${esc(s.name)}</b><span class="sc-refs">${s.refs}</span></div>
+    <div class="preview" style="min-height:46px"><div class="check-preview"><span class="check-box" style="background:${on?fill:'#fff'};border:1px solid ${stroke};color:#fff">${on?'✓':''}</span>选项文字</div></div>
+    <div class="sc-attrs"><span class="attr">选中 ${String(fill).toUpperCase()}</span><span class="attr">边 ${String(stroke).toUpperCase()}</span><span class="attr">16px</span></div>
+    <div class="sc-names">${esc(s.names.slice(0,3).join(' / '))}</div>
+  </div>`;
+}).join('') + tables.map(s=>{
+  const h=s.slots.header||{}, row=s.slots.row||{}, div=s.slots.divider||{};
+  return `<div class="compact-item">
+    <div style="display:flex;justify-content:space-between"><b>${esc(s.name)}（表格）</b><span class="sc-refs">${s.refs}</span></div>
+    <div class="preview" style="min-height:58px">
+      <div style="width:100%;max-width:220px;border:1px solid ${col(s.slots.surface?.strokeColor,'#e3e8f0')};border-radius:${Math.min(10,s.slots.surface?.radius??0)}px;overflow:hidden;background:#fff">
+        <div style="background:${col(h.fill,'#f4f6fa')};color:${col(h.color,'#6b7688')};font-size:10px;padding:4px 8px;font-weight:600">列名 A &nbsp;&nbsp; 列名 B</div>
+        <div style="color:${col(row.color,'#141a26')};font-size:11px;padding:5px 8px;border-top:1px dashed ${col(div.color,'#e3e8f0')}">数据行示例内容</div>
+      </div>
+    </div>
+    <div class="sc-attrs"><span class="attr">表头 ${String(h.fill||'').toUpperCase()}</span><span class="attr">行字 ${String(row.color||'').toUpperCase()}</span><span class="attr">线 ${String(div.color||'').toUpperCase()}</span></div>
+    <div class="sc-names">${esc(s.names.slice(0,3).join(' / '))}</div>
+  </div>`;
+}).join('');
+
+/* 标签数字 */
+$('#tag-button').textContent = `${b.length} 条样式 / ${b.reduce((a,s)=>a+s.refs,0)} 个按钮`;
+$('#tag-input').textContent = `${i.length} 条样式 / ${i.reduce((a,s)=>a+s.refs,0)} 个输入框`;
+$('#tag-text').textContent = `${t.length} 条样式 / ${t.reduce((a,s)=>a+s.refs,0)} 个文字节点`;
+
+/* 合并候选提示 */
+const cands = DATA.filter(s=>s.refs===1).slice(0,12).map(s=>`<span class="chip">${CAT_LABEL[s.category]} · ${esc(s.name)}（${s.refs} 处）</span>`).join('');
+$('#merge-candidates').innerHTML = `<span style="font-size:11.5px;font-weight:700">优先清理的一次性样式（示例）：</span>${cands}${singles>12?`<span class="chip">…共 ${singles} 条</span>`:''}`;
+</script>
+</body>
+</html>

@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar · 外部 AI 改 .as 为什么慢（可优化项确认）</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;--violet:#5b3fd6;--violetbg:#efeaff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1080px;margin:0 auto;padding:34px 24px 90px}
+
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,170,255,.24),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9db4dd}
+  .hero h1{margin:10px 0 12px;font-size:28px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:760px;font-size:14.5px;color:#cdd9ec}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute)}
+  .kpi.bad b{color:var(--bad)}
+  .kpi.warn b{color:var(--warn)}
+  .kpi.ok b{color:var(--ok)}
+  @media (max-width:860px){.kpis{grid-template-columns:1fr 1fr}}
+
+  h2{font-size:19px;margin:38px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:12.5px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  h3{font-size:15px;margin:28px 0 4px;display:flex;align-items:center;gap:8px}
+  .lead{color:var(--mute);margin:0 0 14px;font-size:13.5px}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  tr:last-child td{border-bottom:none}
+  td.c,th.c{text-align:center}
+  td.w62{width:62px;white-space:nowrap}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;
+    background:#f2f5fb;border:1px solid #e4eaf4;border-radius:5px;padding:1px 5px;color:#2a3a58}
+
+  .pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}
+  .p0{background:var(--badbg);color:var(--bad)}
+  .p1{background:var(--brand);color:#fff}
+  .p2{background:var(--grey);color:#4b5563}
+  .ok{background:var(--okbg);color:var(--ok)}
+  .warn{background:var(--warnbg);color:var(--warn)}
+  .vio{background:var(--violetbg);color:var(--violet)}
+
+  .diag{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:12px}
+  @media (max-width:860px){.diag{grid-template-columns:1fr}}
+  .diag .d{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .diag .d > b{display:block;font-size:14px;margin-bottom:4px}
+  .diag .d p{margin:0;font-size:13px;color:var(--ink2)}
+
+  /* 体检条形图 */
+  .bars{display:grid;gap:10px;margin-top:6px}
+  .bar-row{display:grid;grid-template-columns:220px 1fr 96px;gap:12px;align-items:center;font-size:12.5px}
+  .bar-row .lb{color:var(--ink2)}
+  .bar-row .lb small{display:block;color:var(--mute2);font-size:11.5px;line-height:1.4}
+  .bar-row .track{height:12px;border-radius:999px;background:#e9edf5;overflow:hidden}
+  .bar-row .fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#5b7fe8,#3E6BE0)}
+  .bar-row.w .fill{background:linear-gradient(90deg,#e0a24a,#b45309)}
+  .bar-row.r .fill{background:linear-gradient(90deg,#e86a5f,#d92d20)}
+  .bar-row .vv{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+  @media (max-width:760px){.bar-row{grid-template-columns:1fr;gap:4px}.bar-row .vv{text-align:left}}
+
+  .item{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 16px;margin-top:10px;cursor:pointer;
+    transition:border-color .15s,background .15s}
+  .item:hover{border-color:#c8d5f5}
+  .item.hot{border-color:#f3c9c6;background:#fffafa}
+  .item.hot:hover{border-color:#e8b0ac}
+  .item.on{border-color:var(--brand);background:#f7faff;box-shadow:0 0 0 3px rgba(62,107,224,.1)}
+  .item .hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .item .hd b{font-size:14px}
+  .item .hd .id{font-size:11.5px;color:var(--mute2);font-weight:700;letter-spacing:.04em}
+  .item.on .hd .id{color:var(--brand)}
+  .item p{margin:5px 0 0;font-size:13px;color:var(--ink2)}
+  .item .why{margin-top:6px;font-size:12.5px;color:var(--mute)}
+  .item ul{margin:6px 0 0;padding-left:18px;font-size:12.8px;color:var(--ink2)}
+  .item li{margin:2px 0}
+  .item pre{margin:8px 0 0;background:#0f172a;color:#dbe6ff;border-radius:10px;padding:11px 13px;
+    font-size:12px;line-height:1.65;overflow-x:auto}
+  .item .tick{display:none;margin-left:auto;color:#fff;background:var(--brand);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+  .item.on .tick{display:inline-block}
+
+  .choice{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:10px;cursor:pointer}
+  .choice:hover{border-color:#c8d5f5}
+  .choice.on{border-color:var(--brand);box-shadow:0 0 0 3px rgba(62,107,224,.12)}
+  .choice .hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .choice .hd b{font-size:14px}
+  .choice p{margin:6px 0 0;font-size:13px;color:var(--ink2)}
+  .choice .meta{margin-top:7px;font-size:12.5px;color:var(--mute)}
+  .choice .rec{background:var(--okbg);color:var(--ok);border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:600}
+
+  .foot{margin-top:34px;padding:16px 20px;border-radius:14px;background:#fff;border:1px dashed #c8d3ea;
+    font-size:13px;color:var(--ink2)}
+  .foot b{color:var(--ink)}
+  .bar{position:sticky;bottom:14px;margin-top:18px;display:flex;gap:12px;align-items:center;
+    background:#131b2c;color:#dfe8fb;border-radius:14px;padding:12px 16px;font-size:13px;
+    box-shadow:0 10px 30px rgba(15,23,42,.18)}
+  .bar button{background:var(--brand);color:#fff;border:0;border-radius:9px;padding:8px 14px;font-size:13px;cursor:pointer;font-weight:600}
+  .bar button:hover{background:var(--brand2)}
+  .bar .st{margin-left:auto;color:#9db4dd;font-size:12.5px;text-align:right;word-break:break-all}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hero">
+    <div class="eyebrow">Asoar · 外部 AI 改 .as 为什么慢 · 可优化项确认（代码未改）</div>
+    <h1>不是 .as 太复杂，是它「啰嗦 + 靠猜」<br/>让 AI 花时间的是查找和验证，不是理解和编辑</h1>
+    <p>拿 <b>X:\OTC-项目\原型-Asoar\原型输出\CLN产品档案\CLN产品档案V5.as</b>（当前 742 KB · 1,675 节点 · 3 帧；pretty 版 1.25 MB —— 13:59 被重存为紧凑格式）实测：工具链本身很快（inspect 0.21s / gate 0.26s / 导出 2.2s），但 AI 在这份文件上要反复 grep 猜 id、被静默截断、再靠看图验证 —— 今天为止的 .build 里留下了 40 个脚本 / 89 份 HTML / 123 张 PNG。</p>
+    <div class="hint">依据：V5.as 实读 + asoard 实跑（--help / inspect / gate / export / ops）+ src/cli/core/inspect.ts 源码 + .build 今日产物统计</div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><b>742 KB · 1,675 节点</b><span>紧凑 JSON；业务文字只占 1.1%（约 8,200 字），平均 443 字符/节点</span></div>
+    <div class="kpi warn"><b>16–22%</b><span>纯默认值噪音（visible / locked / opacity / rotation… 约 16.5 万字符）</span></div>
+    <div class="kpi bad"><b>78 / 60 / 78 → 只看 40</b><span>三帧顶层子节点全超过 inspect 的 40 上限，被静默截断</span></div>
+    <div class="kpi bad"><b>22 个节点查不到</b><span>浮窗/按钮/提示挂在画板外（parentId=null），inspect --frame 永远看不到</span></div>
+  </div>
+
+  <h2><span class="no">0</span>先说结论：四层原因叠在一起</h2>
+  <p class="lead">不是某一处坏掉，而是「文件啰嗦」「定位靠猜」「工具开口不够」「验证必须看图」四件事同时拖慢。</p>
+  <div class="diag">
+    <div class="d"><b>① 文件很啰嗦：99% 是结构噪音</b>
+      <p>1,675 个节点每个都带 16–18 个字段，其中大半是 <code>visible:true</code> <code>locked:false</code> <code>opacity:1</code> 这类默认值（紧凑格式下占 22.2%，pretty 版占 15.5%）；742 KB 里真正有意义的业务文字才约 8,200 字（1.1%）。整读＝20 万 token 量级，AI 只能分片 grep。</p></div>
+    <div class="d"><b>② 定位靠猜：没有语义入口，名字高度重名</b>
+      <p>41 个 op 里没有任何「查」的能力。重名满天飞：<b>字段标签 83 个、下拉箭头 79 个、输入框底 75 个、占位文案 70 个、必填标识 59 个</b>；id 是 <code>n_5a4xt1iw4j</code> 这种随机串；外观还分散在 39 条 <code>componentStyles</code> 里要交叉查。</p></div>
+    <div class="d"><b>③ 工具开口不够：截断 + 盲区 + 没有批量原语</b>
+      <p><code>inspect</code> 三个静默截断（children 取前 40 / depth 上限 4 / 文案只给 40 字），且<b>不输出样式</b>、<b>不列画板外节点</b>；41 个 op 全是单节点或整表，没有「按条件批量改样式」。于是「弹框全换同源组件」只能手写脚本直接改 JSON（今天 40 个 .cjs、2,792 行）。</p></div>
+    <div class="d"><b>④ 验证必须看图：改一次要跑一整圈</b>
+      <p>改完 → gate → 导出 HTML → 截图 → 读图。弹框交互态一多，一个弹框要验 5–8 次（今天 123 张 PNG ≈ 14.5 MB、89 份 HTML）。错位 1–2px 或蒙层多盖一层就要回炉。</p></div>
+  </div>
+
+  <h2><span class="no">1</span>实测：工具链不慢，时间花在哪</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:230px">动作</th><th class="c" style="width:110px">实测耗时</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td><code>asoard inspect CLN产品档案V5.as</code></td><td class="c"><b>0.21 s</b></td><td>一次拿全量大纲（3 页 3 帧 1,675 节点 96 连线 6 数据集）</td></tr>
+        <tr><td><code>asoard gate CLN产品档案V5.as</code></td><td class="c"><b>0.26 s</b></td><td>14 项体检：13 过 1 警告（22 个游离色值；死链与失效设置文本本轮已清干净）</td></tr>
+        <tr><td><code>asoard export --html --png</code></td><td class="c"><b>2.2 s</b></td><td>约 860 KB 单文件 HTML + PNG 截图</td></tr>
+        <tr><td>今天 AI 留下的中间产物</td><td class="c"><b>40 / 89 / 123</b></td><td>.build 下：40 个 .cjs 脚本（2,792 行）、89 份导出 HTML、123 张 PNG</td></tr>
+      </tbody>
+    </table>
+    <p class="lead" style="margin:12px 0 0">→ 工具本身毫秒级，真正的等待在「多轮 grep 找 id → 改 → gate → 导出 → 看图 → 再改」这个循环被拉长。</p>
+  </div>
+
+  <h2><span class="no">2</span>文件体检：这些数字才是「对 AI 不友好」的证据</h2>
+  <div class="card">
+    <div class="bars">
+      <div class="bar-row w">
+        <div class="lb">默认值字段占比<small>visible / locked / opacity / rotation / shadow / fill / stroke / radius</small></div>
+        <div class="track"><div class="fill" style="width:22.2%"></div></div>
+        <div class="vv">22.2%（≈16.5 万字）</div>
+      </div>
+      <div class="bar-row r">
+        <div class="lb">inspect 能看到的顶层子节点<small>三帧分别 78 / 60 / 78 个，上限 40 → 截掉 49% / 33% / 49%</small></div>
+        <div class="track"><div class="fill" style="width:51%"></div></div>
+        <div class="vv">≤40 / 帧</div>
+      </div>
+      <div class="bar-row r">
+        <div class="lb">画板外节点（inspect 盲区）<small>G.dlg.genPick / G.dlg.groupMgr / G.dlg.seal / G.btn.* / G.filter.* / 5 个 toast</small></div>
+        <div class="track"><div class="fill" style="width:100%"></div></div>
+        <div class="vv">22 个</div>
+      </div>
+      <div class="bar-row w">
+        <div class="lb">同名节点（按名字找会撞车）<small>字段标签 83 · 下拉箭头 79 · 输入框底 75 · 占位文案 70 · 必填标识 59</small></div>
+        <div class="track"><div class="fill" style="width:83%"></div></div>
+        <div class="vv">83 / 最多重名</div>
+      </div>
+      <div class="bar-row w">
+        <div class="lb">隐藏的旧节点（visible:false）<small>历史状态残留，仍占体积、仍出现在数据里</small></div>
+        <div class="track"><div class="fill" style="width:13.4%"></div></div>
+        <div class="vv">225 / 1,675</div>
+      </div>
+      <div class="bar-row">
+        <div class="lb">业务文字占比<small>text 节点 880 个，全部 content 合计约 8,200 字</small></div>
+        <div class="track"><div class="fill" style="width:1.1%"></div></div>
+        <div class="vv">1.1%</div>
+      </div>
+    </div>
+    <p class="lead" style="margin:14px 0 0">另外：<code>inspect</code> 输出里<b>没有</b> fill / fontSize / styleId / control / table 摘要，AI 看不到样式只能翻 JSON；<code>outline</code> 的 problems 也只取前 8 条。</p>
+  </div>
+
+  <h2><span class="no">3</span>可优化项清单（按性价比）</h2>
+  <p class="lead">P0 = 直接砍掉 AI 的查找与试错成本；P1 = 让自检和定位更稳；P2 = 把验证循环也顺手压缩。点卡片可勾选「想做 / 不想做」。</p>
+
+  <h3><span class="pill p0">P0</span> 最快见效：给 AI 一个「按语义找」的入口</h3>
+
+  <div class="item hot" data-pick data-id="O1">
+    <div class="hd"><span class="id">O1</span><b><code>asoard find</code> 语义查找 + <code>asoard node &lt;id&gt;</code> 详情解码</b><span class="pill p0">最大提速点</span><span class="tick">已勾选</span></div>
+    <p>现状 41 个 op 里没有查询类，AI 只能 grep 1.2 MB JSON 猜 id；重名 83 个「字段标签」根本区分不了。加一条按条件找、一条按 id 看全貌的命令（MCP 同步暴露 <code>asr_find</code> / <code>asr_node</code>）。</p>
+    <pre>asoard find CLN产品档案V5.as --text 创设备案 --type text --frame n_5a4x2qmfxu
+  → n_xxx  text  "创设备案文件编号"  path: 文件生成 / G.dlg.genPick / G.sec.fileNo[:1] / 字段标签
+
+asoard node CLN产品档案V5.as n_xxx
+  → 解析后的样式（styleId + fill + fontSize + …）、control / table 绑定、连线、父链、所在页与画板</pre>
+    <div class="why">支持 <code>--name</code>（前缀/包含）、<code>--type</code>、<code>--style</code>、<code>--frame</code>；命中项一律带「祖先路径」，让重名也能唯一指认。验证：对 V5 跑「找出所有行操作按钮」——现在要 5 步以上 grep 猜，改后 1 条命令。</div>
+  </div>
+
+  <div class="item hot" data-pick data-id="O2">
+    <div class="hd"><span class="id">O2</span><b>补 <code>inspect</code> 的 3 个静默截断 + 2 个盲区</b><span class="pill p0">直接看漏</span><span class="tick">已勾选</span></div>
+    <ul>
+      <li><code>children.slice(0, 40)</code>：文件生成/产品详情/产品信息三帧分别 78 / 60 / 78 个子节点，全被截掉一半；表格节点 188 / 155 更夸张。</li>
+      <li><code>--depth</code> 被钳在 0–4：传 4 之后静默到底，AI 以为看全了。</li>
+      <li><code>text</code> 只给前 40 字（全文件 15 个长文案被截）。</li>
+      <li>不输出 <code>fill / fontSize / styleId</code>：AI 看不到样式，只能回原始 JSON 翻。</li>
+      <li>22 个画板外节点（<code>G.dlg.genPick</code>、<code>G.dlg.groupMgr</code>、<code>G.btn.*</code>、toast…）不在任何 frame 子树里 → <code>inspect --frame</code> 查不到，但导出又正常显示。</li>
+    </ul>
+    <div class="why">改法：上限改成 <code>--limit</code>（默认全量或明确标注「还有 N 个未显示」）；depth 放开到 8 或 <code>--all</code>；文案全给；NodeBrief 补 styleId/fill/fontSize/control/table；新增 <code>pageLevel</code> 数组单列画板外节点；problems 全量输出。</div>
+  </div>
+
+  <div class="item" data-pick data-id="O3">
+    <div class="hd"><span class="id">O3</span><b>默认值不落盘：文件瘦身约 22%</b><span class="pill p1">低风险</span><span class="tick">已勾选</span></div>
+    <p>每个节点都写着 <code>visible:true, locked:false, opacity:1, rotation:0, shadow:"none", fill:null, stroke:null, radius:0</code>。约定「缺省即默认」，写盘时不输出、读取时补回，742 KB → 约 577 KB（pretty 版 1.25 MB → 1.03 MB），grep 噪音同步减少。</p>
+    <div class="why">验证：V5 读写往返后节点逐字段一致，导出 PNG 与原文件逐字节一致。</div>
+  </div>
+
+  <div class="item" data-pick data-id="O4">
+    <div class="hd"><span class="id">O4</span><b>批量语义 op：<code>node.restyle</code> / 带 filter 的批量更新</b><span class="pill p0">堵住手写 JSON 的口子</span><span class="tick">已勾选</span></div>
+    <p>41 个 op 只有单节点 <code>node.update</code> 和按 nodeId 的 <code>style.bind</code>。「这一轮所有弹框的输入框/下拉/表格统一换成列表页同源组件」这种整批改造没有原语可用，AI 只能写 cjs 直接改 JSON —— 绕过了 gate，也违背「不手写 .as」的铁律。</p>
+    <pre>node.restyle  { "filter": { "frame": "n_5a4x2qmfxu", "namePrefix": "G.dlg.", "type": "rect" },
+                "to": { "styleId": "cs_list_input" }, "dryRun": true }</pre>
+    <div class="why">filter 直接复用 O1 的查询语义；<code>dryRun</code> 先返回「将影响 N 个节点」清单再执行，可审计、可回滚。</div>
+  </div>
+
+  <h3><span class="pill p1">P1</span> 让自检和后续维护变稳</h3>
+
+  <div class="item" data-pick data-id="O5">
+    <div class="hd"><span class="id">O5</span><b><code>asoard diff a.as b.as</code> 语义差异</b><span class="pill p1">自检 / 评审都能用</span><span class="tick">已勾选</span></div>
+    <p>现在 AI 自检只能写 python 逐字段对比（.build/round4/analyze.cjs 就是这样来的）。加一个语义 diff：按「祖先路径」列出 新增/删除/改动 的节点，及 x/y/w/h/text/styleId/连线 的变化。</p>
+    <div class="why">验证：<code>diff CLN产品档案V5.as.bak CLN产品档案V5.as</code> 能直接复现「删除 2 / 改动 6」这类结果，并带出改的是哪个标签、哪条连线。</div>
+  </div>
+
+  <div class="item" data-pick data-id="O6">
+    <div class="hd"><span class="id">O6</span><b>AGENTS.md 加一页「区块 → 根节点 id」索引（零代码，今天就能做）</b><span class="pill ok">最高即时性价比</span><span class="tick">已勾选</span></div>
+    <p>这些关键 id 每轮都要重新找一遍：<code>G.dlg.genPick = n_gv_genYg</code>、<code>G.dlg.groupMgr = n_gv_groupMgr</code>、<code>L.table = n_5a4yn9ufta</code>、<code>G.fileTable = n_mo2gx4y6j1</code>、<code>G.progTable = n_7h333gbka0</code>、<code>G.genYg.prodTable = n_r4_yg_tbl</code>…</p>
+    <div class="why">做法：每轮改完在 AGENTS.md 追加 8–12 行「区块 → 根 id」。下次 AI 进工作区 30 秒内定位弹框，不用再全文件 grep。</div>
+  </div>
+
+  <div class="item" data-pick data-id="O7">
+    <div class="hd"><span class="id">O7</span><b>文件治理：先让 V5 变干净</b><span class="pill warn">残留包袱</span><span class="tick">已勾选</span></div>
+    <ul>
+      <li>22 个画板外节点：挂回对应画板子树（或由 Asoar 正式支持 page-level 并在 inspect 里显式列出）。</li>
+      <li>225 个 <code>visible:false</code> 旧节点：清理或归档（占节点数 13.4%，仍参与 grep 与遍历）。</li>
+      <li>22 个游离色值（<code>#2f393f</code>、<code>#e5e7eb</code>、<code>#1f2329</code>…）—— gate 当前唯一的警告项。</li>
+      <li>本轮早先快照里的 5 条死链 + 5 处「设置文本：目标图层已删除」在 13:59 重存后已清掉（gate 14 项 13 过）；建议把 <code>asoard fix --prune</code> 固定进交付流程，防止再长回来。</li>
+    </ul>
+    <div class="why">AI 每轮都在「带病改文件」时，每次 gate 失败都要先判断是旧病还是新伤，白白多一轮。</div>
+  </div>
+
+  <div class="item" data-pick data-id="O8">
+    <div class="hd"><span class="id">O8</span><b>命名约定写进 guide：新区块一律 <code>&lt;区块前缀&gt;.&lt;用途&gt;</code></b><span class="pill p1">防重名</span><span class="tick">已勾选</span></div>
+    <p>文件里已经有很好的示范：<code>G.dlg.genPick</code>、<code>D.tag</code>、<code>L.side.bg</code>（L=列表 / D=详情 / G=生成）。把它们写进 <code>ai-authoring.md</code> 必读条目，新节点一律带前缀；老节点不必批量改名（<code>find</code> 靠路径也能定位）。</p>
+    <div class="why">重名现状：字段标签 83、下拉箭头 79、输入框底 75、占位文案 70、必填标识 59、按钮底 32、按钮文字 32…</div>
+  </div>
+
+  <h3><span class="pill p2">P2</span> 把验证循环也压一压</h3>
+
+  <div class="item" data-pick data-id="O9">
+    <div class="hd"><span class="id">O9</span><b><code>asoard shot --states</code>：一次导出多态并拼成一张对比图</b><span class="pill p2">锦上添花</span><span class="tick">已勾选</span></div>
+    <p>现在一个弹框要验 5–8 个交互态，就要 5–8 份 HTML + 多次 shot（今天 89 份 HTML、123 张 PNG、14.5 MB）。改成一条命令跑多个态、输出一张 contact sheet，AI 一次读图看完。</p>
+    <pre>asoard shot out.html --states "genPick,groupMgr,groupMgr+chk,prog" --png states.png --cols 2</pre>
+    <div class="why">验证轮次从 8 轮压到 1–2 轮；顺带减少上下文里的图片张数。</div>
+  </div>
+
+  <h2><span class="no">4</span>落地节奏：选一个方案</h2>
+  <p class="lead">点一个方案，底部「复制确认」会带上勾选清单和方案，可直接贴回给我。</p>
+
+  <div class="choice" data-choice="plan" data-value="A" onclick="pickChoice(this)">
+    <div class="hd"><b>方案 A · 先做 O1 + O2（约半天）</b><span class="pill p0">最小可验证</span></div>
+    <p>加 <code>asoard find</code> / <code>asoard node</code>，修 inspect 的截断与盲区。不改文件格式、不做数据迁移，立刻能拿 V5 对比「改前 / 改后」AI 定位耗时。</p>
+    <div class="meta">涉及：src/cli/core/inspect.ts、src/cli/index.ts、src/mcp/tools.ts、docs/ai-authoring.md 命令表</div>
+  </div>
+  <div class="choice" data-choice="plan" data-value="B" onclick="pickChoice(this)">
+    <div class="hd"><b>方案 B · A + O6 + O7（约 1 天）</b><span class="rec">推荐 · 性价比最高</span></div>
+    <p>在 A 的基础上补「区块 → 根 id」索引、把 V5 的 22 个游离节点挂回画板、清掉 225 个隐藏旧节点与 22 个游离色值，让 gate 回到全绿。</p>
+    <div class="meta">多做的事：AGENTS.md 增索引段、<code>asoard fix --prune</code> 固化进交付流程、游离节点重挂 + 再导出校验</div>
+  </div>
+  <div class="choice" data-choice="plan" data-value="C" onclick="pickChoice(this)">
+    <div class="hd"><b>方案 C · P0 全做（O1–O4，约 1.5–2 天）</b><span class="pill p1">一次到位</span></div>
+    <p>再加上「默认值不落盘」瘦身和批量语义 op（node.restyle + dryRun），以后整批改样式不用再写脚本改 JSON。</p>
+    <div class="meta">多做的事：projectFile 读写与兼容、op 注册 / schema / MCP 暴露、guide 更新、回归脚本</div>
+  </div>
+  <div class="choice" data-choice="plan" data-value="D" onclick="pickChoice(this)">
+    <div class="hd"><b>方案 D · 全做（O1–O9）</b><span class="pill p2">长期方案</span></div>
+    <p>加上语义 diff、命名约定、多态截图。把「找 → 改 → 验」整条链路都压缩。</p>
+    <div class="meta">工期最长，但 AI 每轮的循环时间降到最低</div>
+  </div>
+
+  <div class="foot">
+    <b>说明</b>：本页只是分析确认，<b>代码未改</b>。所有数字来自 2026-12-25 对 <code>CLN产品档案V5.as</code> 的实读与 <code>asoard</code> 实跑（inspect / gate / export / ops），以及 <code>X:\OTC-项目\原型-Asoar\.build</code> 当日的中间产物统计。注：V5.as 在 13:59 被重存为紧凑格式（1.25 MB → 742 KB，节点 1,670 → 1,675），体积类数字已按当前文件重算。<br/>
+    <b>一句话</b>：.as 不是「复杂到 AI 读不懂」，而是「99% 噪音 + 没有语义查找 + 工具输出被截断 + 只能靠看图验收」—— 把 O1 / O2 做掉，AI 改原型的循环时间应该能砍掉一大半。
+  </div>
+
+  <div class="bar">
+    <span>已勾选 <b id="pickedCount" style="color:#fff">0</b> 项 · 方案 <b id="planPick" style="color:#fff">未选</b></span>
+    <button type="button" onclick="copySummary()">复制确认</button>
+    <span class="st" id="copyState">点击卡片勾选；方案点一下即可</span>
+  </div>
+</div>
+
+<script>
+  var picked = {};
+  var planVal = '';
+  document.querySelectorAll('[data-pick]').forEach(function(el){
+    el.addEventListener('click', function(){
+      var key = el.getAttribute('data-id');
+      if (picked[key]) { delete picked[key]; el.classList.remove('on'); }
+      else { picked[key] = true; el.classList.add('on'); }
+      document.getElementById('pickedCount').textContent = Object.keys(picked).length;
+    });
+  });
+  function pickChoice(el){
+    document.querySelectorAll('[data-choice="plan"]').forEach(function(c){ c.classList.remove('on'); });
+    el.classList.add('on');
+    planVal = el.getAttribute('data-value');
+    document.getElementById('planPick').textContent = '方案 ' + planVal;
+  }
+  function copySummary(){
+    var keys = Object.keys(picked).sort(function(a,b){ return parseInt(a.slice(1),10) - parseInt(b.slice(1),10); });
+    var txt = 'AI 改原型慢 · 优化确认：方案=' + (planVal || '未选') + '；勾选=' + (keys.length ? keys.join(', ') : '无');
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function(){
+      document.getElementById('copyState').textContent = '已复制：' + txt;
+    }, function(){ document.getElementById('copyState').textContent = txt; });
+    else document.getElementById('copyState').textContent = txt;
+  }
+</script>
+</body>
+</html>

@@ -272,6 +272,7 @@ app.whenReady().then(async () => {
   check('T0 表格上有按钮样式守卫：0 图层被改，文案/配色原样', guard.touched === 0 && guard.same === true, guard);
 
   // 表格上的样式下拉 = 8 套表格主题；普通矩形上仍是 5 条按钮样式（入口按类型过滤）
+  await sleep(400);
   await js(`(() => { const b = document.querySelector('.style-line'); if (b) b.click(); })()`);
   await sleep(400);
   const tblMenu = await jsTry(`(() => {
@@ -352,6 +353,145 @@ app.whenReady().then(async () => {
   })()`);
   check('T8 旧文档普通 group：tableOf = null，setTableTheme 不生效也不改结构',
     legacy.err === undefined && legacy.isNull && legacy.changed === 0 && legacy.before.kids === legacy.after.kids && legacy.before.w === legacy.after.w && legacy.hasTable === false, legacy);
+
+  /* ---------------------------------------------------------------- */
+  /* 13. 多选框列（format = checkbox）：默认值 / 画布 / 导出 / 预览运行态   */
+  /* ---------------------------------------------------------------- */
+  const cbMatrix = [
+    ['选择', '产品', '状态', '金额'],
+    ['是', '稳健增利', '已生效', '1,280.00'],
+    ['否', '科创 50', '待确认', '860.00'],
+    ['是', '现金管理', '已生效', '2,400.00'],
+    ['否', '红利低波', '草稿', '520.00'],
+  ];
+  const cbSetup = await jsTry(`(() => {
+    const s = window.__asor.store; const root = s.doc.nodes[${JSON.stringify(base.id)}];
+    s.setTableTheme(root.id, 'table-line');
+    const cols = [
+      { w: 64, align: 'center', format: 'checkbox' },
+      { w: 140, align: 'left' },
+      { w: 100, align: 'left', format: 'status' },
+      { w: 110, align: 'right' },
+    ];
+    s.setTableData(root.id, ${JSON.stringify(cbMatrix)}, cols);
+    const c0 = root.table.cols[0];
+    const wAuto = s.autoFitTableColumn(root.id, 0);
+    return { cols: root.table.cols.length, rows: root.table.cells.length, format: c0.format, cb: c0.checkbox,
+      w: c0.w, wAuto, codes: root.table.cells.slice(1).map(r => s.doc.nodes[r[0]].text.content) };
+  })()`);
+  check('CB1 切多选框：默认配置 = 9 个勾选值 / showLabel:false / selectAll:true / interactive:true / 主色 #3E6BE0',
+    cbSetup.format === 'checkbox' && Array.isArray(cbSetup.cb && cbSetup.cb.checkedValues) && cbSetup.cb.checkedValues.length === 9 &&
+      cbSetup.cb.showLabel === false && cbSetup.cb.selectAll === true && cbSetup.cb.interactive === true && cbSetup.cb.color === '#3E6BE0',
+    { format: cbSetup.format, cb: cbSetup.cb });
+  check('CB1 智能列宽：多选框列 ≥ 56 且为数字', typeof cbSetup.wAuto === 'number' && cbSetup.wAuto >= 56, { wAuto: cbSetup.wAuto, w: cbSetup.w });
+
+  const cbCanvas = await jsTry(`(() => {
+    const s = window.__asor.store; const root = s.doc.nodes[${JSON.stringify(base.id)}];
+    s.setSelection([root.id]);
+    return { id: root.id };
+  })()`);
+  await sleep(500);
+  await sleep(300);
+  const cbDom = await jsTry(`(() => {
+    const s = window.__asor.store; const root = s.doc.nodes[${JSON.stringify(base.id)}];
+    const ids = root.table.cells.slice(1).map(r => r[0]);
+    const els = ids.map(id => document.querySelector('[data-node-id="' + id + '"]'));
+    const headEl = document.querySelector('[data-node-id="' + root.table.cells[0][0] + '"]');
+    return { tchk: els.map(e => e ? e.dataset.tchk : null), text: els.map(e => e ? e.textContent : null),
+      headTchk: headEl ? headEl.dataset.tchk : null, headText: headEl ? headEl.textContent : null,
+      ids, allCount: document.querySelectorAll('[data-node-id]').length,
+      sample: Array.from(document.querySelectorAll('[data-node-id]')).slice(0, 5).map(e => e.getAttribute('data-node-id')),
+      rootVisible: root.visible, cellVisible: s.doc.nodes[ids[0]] && s.doc.nodes[ids[0]].visible,
+      frames: s.pageFrames().map(f => f.id), parent: s.doc.nodes[ids[0]] && s.doc.nodes[ids[0]].parentId };
+  })()`);
+  check('CB2 画布：数据行 data-tchk = 1/0/1/0，默认不显示原文（文案为空）',
+    JSON.stringify(cbDom.tchk) === '["1","0","1","0"]' && JSON.stringify(cbDom.text) === '["","","",""]', cbDom);
+  check('CB2 画布：表头全选框 data-tchk=all + 保留表头文字「选择」',
+    cbDom.headTchk === 'all' && cbDom.headText === '选择', { headTchk: cbDom.headTchk, headText: cbDom.headText });
+  await shot('v06-checkbox-canvas.png');
+
+  const cbHtml = await js('window.__asor.exportHtml()');
+  const cbExportFile = path.join(OUT, 'checkbox-export.html');
+  fs.writeFileSync(cbExportFile, cbHtml);
+  const cbMark = {
+    hasCss: cbHtml.includes('.asr-grid .asr-cb{'),
+    hasAll: cbHtml.includes('data-cb-all="1"'),
+    rowCount: (cbHtml.match(/data-cb="1"/g) || []).length,
+    checkedCount: (cbHtml.match(/data-cv="1"/g) || []).length,
+    hasInit: cbHtml.includes('__asrTblCheckInit'),
+    hasRaw: cbHtml.includes('data-raw="是"'),
+    hasHeadLabel: cbHtml.includes('class="asr-cbl">选择</span>'),
+    hasDataLabel: cbHtml.includes('class="asr-cbl">是</span>') || cbHtml.includes('class="asr-cbl">否</span>'),
+  };
+  check('CB3 导出标记：表头全选（保留标题）+ 4 行复选框 + 2 行 checked + data-cv/data-raw + 运行时初始化，默认不带原文标签',
+    cbMark.hasCss && cbMark.hasAll && cbMark.rowCount === 4 && cbMark.checkedCount === 2 && cbMark.hasInit && cbMark.hasRaw &&
+      cbMark.hasHeadLabel && !cbMark.hasDataLabel,
+    cbMark);
+
+  if (cbMark.hasAll && cbMark.rowCount === 4) {
+    const pw = new BrowserWindow({ width: 1100, height: 800, show: false, skipTaskbar: true,
+      webPreferences: { contextIsolation: true, nodeIntegration: false } });
+    await pw.loadFile(cbExportFile);
+    await sleep(900);
+    const cbRt = await pw.webContents.executeJavaScript(`(() => {
+      const tbl = document.querySelector('.asr-tbl');
+      const all = tbl.querySelector('.asr-cb[data-cb-all]');
+      const rows = Array.prototype.slice.call(tbl.querySelectorAll('tbody tr')).map(tr => tr.querySelector('td .asr-cb'));
+      const init = { all: all ? { checked: all.checked, ind: all.indeterminate, disabled: all.disabled } : null,
+        rows: rows.map(c => ({ checked: c.checked, disabled: c.disabled })) };
+      all.checked = true; all.dispatchEvent(new Event('change', { bubbles: true }));
+      const afterAll = { rows: rows.map(c => c.checked), allInd: all.indeterminate, cvs: rows.map(c => c.getAttribute('data-cv')) };
+      rows[0].click();
+      const afterOne = { allChecked: all.checked, allInd: all.indeterminate, rows: rows.map(c => c.checked) };
+      rows[0].click();
+      const afterBack = { allChecked: all.checked, allInd: all.indeterminate, rows: rows.map(c => c.checked) };
+      return { init, afterAll, afterOne, afterBack };
+    })()`);
+    pw.close();
+    check('CB4 预览：初始半选态（2/4 勾选）、未禁用；表头全选→4 行全勾 + data-cv 同步、半选消失',
+      cbRt.init.all && cbRt.init.all.ind === true && cbRt.init.all.checked === false && cbRt.init.all.disabled === false &&
+        JSON.stringify(cbRt.init.rows.map((r) => r.checked)) === '[true,false,true,false]' &&
+        JSON.stringify(cbRt.afterAll.rows) === '[true,true,true,true]' && cbRt.afterAll.allInd === false &&
+        JSON.stringify(cbRt.afterAll.cvs) === '["1","1","1","1"]',
+      cbRt);
+    check('CB4 预览：取消一行→表头回到半选；再点上→表头全选、半选消失',
+      cbRt.afterOne.allChecked === false && cbRt.afterOne.allInd === true &&
+        JSON.stringify(cbRt.afterOne.rows) === '[false,true,true,true]' &&
+        cbRt.afterBack.allChecked === true && cbRt.afterBack.allInd === false &&
+        JSON.stringify(cbRt.afterBack.rows) === '[true,true,true,true]',
+      { afterOne: cbRt.afterOne, afterBack: cbRt.afterBack });
+  }
+
+  const cbCustom = await jsTry(`(() => {
+    const s = window.__asor.store; const root = s.doc.nodes[${JSON.stringify(base.id)}];
+    s.setTableColumn(root.id, 0, { checkbox: { checkedValues: ['否'], showLabel: true, selectAll: true, interactive: false, color: '#0F9D67' } });
+    const html = window.__asor.exportHtml();
+    return { hasLabel: html.includes('class="asr-cbl">否</span>'), hasGreen: html.includes('--cb:#0F9D67'),
+      checkedCount: (html.match(/data-cv="1"/g) || []).length,
+      disabledCount: (html.match(/class="asr-cb"[^>]*disabled/g) || []).length };
+  })()`);
+  check('CB5 自定义：checkedValues=[否] + showLabel + 主色 #0F9D67 + 只读 → 2 行勾选、显示原文「否」、5 个框 disabled（含表头）',
+    cbCustom.hasLabel && cbCustom.hasGreen && cbCustom.checkedCount === 2 && cbCustom.disabledCount === 5, cbCustom);
+
+  const cbDlg = await jsTry(`(async () => {
+    const s = window.__asor.store; const root = s.doc.nodes[${JSON.stringify(base.id)}];
+    s.setSelection([root.id]);
+    await new Promise(r => setTimeout(r, 400));
+    const btn = document.querySelector('[data-table-edit]');
+    if (!btn) return { err: 'no-edit-btn' };
+    btn.click();
+    await new Promise(r => setTimeout(r, 400));
+    const fmts = Array.prototype.slice.call(document.querySelectorAll('.ted-fmts button')).map(b => b.textContent.trim());
+    const cbCells = document.querySelectorAll('.ted-cbcell').length;
+    const sideBoxes = document.querySelectorAll('.ted-side .ted-chk input').length;
+    const cancel = Array.prototype.slice.call(document.querySelectorAll('button')).find(b => b.textContent.trim() === '取消');
+    if (cancel) cancel.click();
+    await new Promise(r => setTimeout(r, 200));
+    return { fmts, cbCells, sideBoxes };
+  })()`);
+  check('CB6 编辑数据弹窗：特殊格式 6 按钮（含 多选框）+ checkbox 列单元格显示框 + 侧栏 3 个配置开关',
+    cbDlg.err === undefined && cbDlg.fmts.length === 6 && cbDlg.fmts.includes('多选框') && cbDlg.cbCells === 4 && cbDlg.sideBoxes === 3,
+    cbDlg);
 
   /* ---------------------------------------------------------------- */
   const pass = RESULT.filter((r) => r.pass).length;

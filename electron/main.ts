@@ -1,8 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, protocol, shell, nativeTheme } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, net, protocol, shell, nativeTheme } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { APP_CSP } from '../src/shared/csp';
+import { syncWorkspaceReadme } from './workspaceReadme';
 
 /**
  * Asoar 桌面壳，有意接受 Chromium 外壳（包体 / 内存 / 版本跟随），
@@ -249,25 +250,57 @@ function createWindow(): void {
   });
 }
 
+/**
+ * asoard CLI 的真实位置：首页「复制 MCP 配置」与 AI 使用说明直接拿它填进客户端配置，
+ * 不再复制占位路径 C:/path/to/Asoar/...（那样客户端必然启动失败）。
+ */
+function resolveAsoardPath(): string {
+  const local = path.join(__dirname, 'asoard.cjs'); // 开发 / 未打包：dist-electron/asoard.cjs
+  if (!app.isPackaged) return local;
+  const unpacked = path.join(process.resourcesPath, 'app.asar.unpacked', 'dist-electron', 'asoard.cjs');
+  if (existsSync(unpacked)) return unpacked;
+  return path.join(process.resourcesPath, 'app.asar', 'dist-electron', 'asoard.cjs');
+}
+
 ipcMain.handle('app:info', () => ({
   version: app.getVersion(),
   platform: process.platform,
   electron: process.versions.electron,
   chrome: process.versions.chrome,
   userData: app.getPath('userData'),
+  /** asoard CLI 绝对路径（复制 MCP 配置用）。 */
+  asoardPath: resolveAsoardPath(),
 }));
 
-/** 保存单文件 HTML：默认落在「文档/Asoar」，用户可改路径。 */
+/** 系统剪贴板：渲染层复制元件名称/文字、复制 UI 选中文本时统一走主进程，保证可跨程序粘贴。 */
+ipcMain.handle('clipboard:writeText', (_event, text: unknown) => {
+  if (typeof text !== 'string') return false;
+  clipboard.writeText(text);
+  return true;
+});
+ipcMain.handle('clipboard:readText', () => clipboard.readText());
+
+/** 保存单文件 HTML：默认落在「文档/Asoar」，用户可改路径。defaultPath（可选）= 上次导出位置。 */
 ipcMain.handle(
   'export:saveHtml',
-  async (_event, payload: { html: string; suggestedName: string }) => {
+  async (_event, payload: { html: string; suggestedName: string; defaultPath?: string }) => {
     const safeName = payload.suggestedName.replace(/[\\/:*?"<>|]/g, '_').slice(0, 80) || 'Asoar 原型';
     const defaultDir = path.join(app.getPath('documents'), 'Asoar');
     await fs.mkdir(defaultDir, { recursive: true });
+    // 第三十三轮：有上次导出记录且目录还在 → 系统保存框默认停在上次的目录 + 文件名（不再每次从文档\Asoar 起）。
+    let defaultFile = path.join(defaultDir, `${safeName}.html`);
+    const preferred = typeof payload.defaultPath === 'string' ? payload.defaultPath.trim() : '';
+    if (preferred && path.isAbsolute(preferred) && /\.html?$/i.test(preferred)) {
+      try {
+        if ((await fs.stat(path.dirname(preferred))).isDirectory()) defaultFile = preferred;
+      } catch {
+        /* 目录不在 → 回退默认位置 */
+      }
+    }
     const win = BrowserWindow.getFocusedWindow() ?? mainWindow ?? undefined;
     const result = await dialog.showSaveDialog(win!, {
       title: '导出单文件 HTML',
-      defaultPath: path.join(defaultDir, `${safeName}.html`),
+      defaultPath: defaultFile,
       filters: [{ name: 'HTML 原型', extensions: ['html'] }],
       properties: ['createDirectory', 'showOverwriteConfirmation'],
     });
@@ -277,10 +310,124 @@ ipcMain.handle(
   },
 );
 
+/**
+ * 第三十三轮：覆盖导出 —— 直接写回 .as 里记录的上次位置（不弹系统保存框）。
+ * 只接受 .html / .htm 的绝对路径，且目录必须已存在（不自动建目录，方案 D6）。
+ */
+ipcMain.handle('export:writeHtml', async (_event, payload: { html: string; path: string }) => {
+  const html = typeof payload?.html === 'string' ? payload.html : '';
+  const target = typeof payload?.path === 'string' ? payload.path.trim() : '';
+  if (!html) return { ok: false as const, error: '导出内容为空，未写入。' };
+  if (!target || !path.isAbsolute(target) || !/\.html?$/i.test(target)) {
+    return { ok: false as const, error: `覆盖目标不合法（需为 .html 绝对路径）：${target}` };
+  }
+  try {
+    const st = await fs.stat(path.dirname(target));
+    if (!st.isDirectory()) return { ok: false as const, error: `目录不存在：${path.dirname(target)}` };
+  } catch {
+    return { ok: false as const, error: `目录不存在：${path.dirname(target)}` };
+  }
+  try {
+    await fs.writeFile(target, html, 'utf8');
+    return { ok: true as const, path: target, bytes: Buffer.byteLength(html, 'utf8') };
+  } catch (err) {
+    return { ok: false as const, error: `写入失败：${(err as Error).message}` };
+  }
+});
+
+/** 第三十三轮：查一次导出目标状态（导出浮层第 1 节据此显示 可覆盖 / 文件已删 / 目录不存在）。 */
+ipcMain.handle('export:inspectTarget', async (_event, target: unknown) => {
+  const p = typeof target === 'string' ? target.trim() : '';
+  if (!p || !path.isAbsolute(p)) return { ok: false as const, dirExists: false, fileExists: false };
+  let dirExists = false;
+  let fileExists = false;
+  try {
+    dirExists = (await fs.stat(path.dirname(p))).isDirectory();
+  } catch {
+    /* 目录不在 */
+  }
+  if (dirExists) {
+    try {
+      fileExists = (await fs.stat(p)).isFile();
+    } catch {
+      /* 文件不在 */
+    }
+  }
+  return { ok: true as const, dirExists, fileExists };
+});
+
 ipcMain.handle('shell:reveal', async (_event, filePath: string) => {
   if (typeof filePath === 'string' && filePath) shell.showItemInFolder(filePath);
   return true;
 });
+
+/**
+ * AI 工作目录的 README 同步（第二十四轮）：
+ * 只写 `README.md` / `AGENTS.md` / `README.md.bak`；结果全部折在返回值里，失败不弹窗。
+ */
+ipcMain.handle(
+  'workspace:syncReadme',
+  async (_event, payload?: { dir?: string; force?: boolean }) => {
+    try {
+      return await syncWorkspaceReadme({
+        dir: typeof payload?.dir === 'string' ? payload.dir : '',
+        version: app.getVersion(),
+        force: payload?.force === true,
+      });
+    } catch (err) {
+      return { ok: false, action: 'error', dir: payload?.dir ?? '', reason: (err as Error).message };
+    }
+  },
+);
+
+/**
+ * 第二十四轮：编辑器内 AI 助手的模型请求代理（OpenAI 兼容 /chat/completions）。
+ *
+ * 生产壳 CSP 是 connect-src 'self'，渲染层不能直连外网；这里由主进程代发 POST，
+ * 只放行 http/https，并限制超时。Key 由渲染层传入、不写日志、不落盘。
+ */
+ipcMain.handle(
+  'ai:chat',
+  async (_event, payload?: { url?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number }) => {
+    try {
+      const rawUrl = typeof payload?.url === 'string' ? payload.url : '';
+      if (!rawUrl) return { ok: false as const, error: '缺少接口地址' };
+      let target: URL;
+      try {
+        target = new URL(rawUrl);
+      } catch {
+        return { ok: false as const, error: '接口地址不是合法 URL' };
+      }
+      if (target.protocol !== 'https:' && target.protocol !== 'http:') {
+        return { ok: false as const, error: '只支持 http / https 接口地址' };
+      }
+      const timeout = Math.min(Math.max(Number(payload?.timeoutMs) || 90_000, 5_000), 180_000);
+      const headers: Record<string, string> = {};
+      if (payload?.headers && typeof payload.headers === 'object') {
+        for (const [k, v] of Object.entries(payload.headers)) {
+          if (typeof v === 'string') headers[k] = v;
+        }
+      }
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), timeout);
+      try {
+        const res = await net.fetch(target.toString(), {
+          method: 'POST',
+          headers,
+          body: typeof payload?.body === 'string' ? payload.body : '',
+          signal: ac.signal,
+        });
+        const text = await res.text();
+        return { ok: true as const, status: res.status, text };
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return { ok: false as const, error: /abort/i.test(msg) ? '请求超时' : msg };
+    }
+  },
+);
 
 /** 打开 `.as`：带路径 = 文件关联/最近文件；不带路径 = 弹系统选择框。 */
 ipcMain.handle(

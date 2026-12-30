@@ -23,7 +23,7 @@
  *   而 DOM/导出对 null 是 transparent，两者只有显式 8 位色才能完全对齐。
  */
 
-import type { AsoarDoc, FillValue, NodeId, NodeType, SceneNode, ShadowKind } from './types';
+import type { AsoarDoc, FillValue, FloatSpec, NodeId, NodeType, SceneNode, ShadowKind } from './types';
 import { createNode } from './doc';
 import { DEFAULT_COL_WIDTHS, TABLE_HEADER_H, TABLE_ROW_H as TABLE_ROW_HEIGHT } from './tableConstants';
 
@@ -80,6 +80,8 @@ interface Spec {
   radius?: number;
   shadow?: ShadowKind;
   opacity?: number;
+  /** 缺省可见；false 时插入后图层先隐藏（例如行内输入框的必填标识 / 下拉箭头）。 */
+  visible?: boolean;
   text?: TextSpec;
   points?: number[];
   children?: Spec[];
@@ -108,6 +110,8 @@ export interface PresetComponent {
   root: Spec;
   /** 结构化组件元信息（目前只有表格）：插入后据此建立 TableModel。 */
   table?: { cols: number; rows: number };
+  /** 浮窗元信息：插入后在 group 根上建立 FloatSpec（默认隐藏）。 */
+  float?: FloatSpec;
 }
 
 /* ------------------------------------------------------------------ */
@@ -233,6 +237,73 @@ const buttonText: PresetComponent = {
   desc: '无底色的纯文字操作，适合列表行内',
   root: group('文字按钮', 120, 32, [
     label('按钮文字', '文字按钮', 0, vCenter(32, 13), 120, 18, 13, 600, BRAND, 'center'),
+  ]),
+};
+
+/* 第二十三轮：按钮预设家族（插入即按钮控件） */
+
+const buttonDanger: PresetComponent = {
+  id: 'btn-danger',
+  name: '危险按钮',
+  category: 'basic',
+  w: 96,
+  h: 36,
+  desc: '红色实心按钮，用于删除 / 确认等危险操作',
+  root: group('危险按钮', 96, 36, [
+    rect('按钮底', 0, 0, 96, 36, '#E5484D', 6),
+    label('按钮文字', '删除', 0, vCenter(36, 14), 96, 18, 14, 600, WHITE, 'center'),
+  ]),
+};
+
+const buttonIcon: PresetComponent = {
+  id: 'btn-icon',
+  name: '图标按钮',
+  category: 'basic',
+  w: 28,
+  h: 28,
+  desc: '纯图标按钮（如关闭 ×）：28×28 透明底',
+  root: group('图标按钮', 28, 28, [
+    rect('按钮底', 0, 0, 28, 28, '#FFFFFF00', 4),
+    label('按钮文字', '×', 0, vCenter(28, 16), 28, 20, 16, 400, '#909399', 'center'),
+  ]),
+};
+
+const buttonWithIcon: PresetComponent = {
+  id: 'btn-with-icon',
+  name: '带图标按钮',
+  category: 'basic',
+  w: 112,
+  h: 32,
+  desc: '左图标 + 文字按钮（如「＋ 新增」）',
+  root: group('带图标按钮', 112, 32, [
+    rect('按钮底', 0, 0, 112, 32, '#F4F6FA', 6),
+    label('按钮文字', '按钮', 0, vCenter(32, 13), 112, 18, 13, 500, INK2, 'center'),
+  ]),
+};
+
+const buttonSeg: PresetComponent = {
+  id: 'btn-seg',
+  name: '分段按钮',
+  category: 'basic',
+  w: 78,
+  h: 28,
+  desc: '分段 / 标签按钮：可设按钮组，同组互斥选中',
+  root: group('分段按钮', 78, 28, [
+    rect('按钮底', 0, 0, 78, 28, '#F4F6FA', 4, { stroke: { color: '#E3E8F0', width: 1 } }),
+    label('按钮文字', '选项', 0, vCenter(28, 12), 78, 18, 12, 500, INK2, 'center'),
+  ]),
+};
+
+const buttonPage: PresetComponent = {
+  id: 'btn-page',
+  name: '页码按钮',
+  category: 'basic',
+  w: 32,
+  h: 32,
+  desc: '分页页码 / 翻页按钮（迷你尺寸）',
+  root: group('页码按钮', 32, 32, [
+    rect('按钮底', 0, 0, 32, 32, WHITE, 4, { stroke: { color: '#E3E8F0', width: 1 } }),
+    label('按钮文字', '1', 0, vCenter(32, 12), 32, 18, 12, 500, INK2, 'center'),
   ]),
 };
 
@@ -384,6 +455,23 @@ const inputField: PresetComponent = {
   ]),
 };
 
+const inputRowField: PresetComponent = {
+  id: 'input-row',
+  name: '行内输入框',
+  category: 'input',
+  w: 640,
+  h: 34,
+  desc: '标签与输入框同行（间距可调）+ 必填标识在框后，只读可切换灰底灰字，支持文本/日期/数字/选项/多行',
+  root: group('行内输入框', 640, 34, [
+    label('字段标签', '标签文字', 0, 8, 200, 19, 14, 400, INK2, 'right'),
+    // 标签右边缘 200 → 输入框 208：默认留 8px 间距，可在右栏「标签间距」调。
+    rect('输入框底', 208, 0, 420, 34, WHITE, 8, { stroke: { color: '#DDE4EE', width: 1 } }),
+    label('占位文案', '请输入内容', 218, 8, 400, 19, 13, 400, FAINT),
+    { ...poly('下拉箭头', 595, 14, 10, 6, [0, 0, 5, 5, 10, 0], FAINT, 1.6), visible: false },
+    label('必填标识', '*', 632, 8, 8, 18, 14, 400, RED, 'center'),
+  ]),
+};
+
 const selectField: PresetComponent = {
   id: 'select',
   name: '下拉框',
@@ -397,6 +485,27 @@ const selectField: PresetComponent = {
     label('选中值', '请选择', 14, 26 + vCenter(44, 13), 260, 18, 13, 400, MUTED),
     // 折线画 chevron：两点一线，宽 10 高 6。
     poly('下拉箭头', 294, 45, 10, 6, [0, 0, 5, 5, 10, 0], FAINT, 1.6),
+  ]),
+};
+
+/**
+ * 行内单选（第十八轮）：标签 + 横排圆点选项 + 框后必填标识，和 input-row 同一口径。
+ * 默认两个选项、一行排布；右栏可改标签/必填/选项文字/默认选中/排列方向。
+ */
+const radioRowField: PresetComponent = {
+  id: 'radio-row',
+  name: '行内单选',
+  category: 'input',
+  w: 633,
+  h: 34,
+  desc: '标签 + 横排单选 + 框后必填标识，支持一行/多行/竖排',
+  root: group('行内单选', 633, 34, [
+    label('字段标签', '标签文字', 0, 8, 200, 19, 14, 400, INK2, 'right'),
+    oval('选项1圆', 201, 10, 14, 14, WHITE, { stroke: { color: BRAND, width: 1.5 } }),
+    label('选项1文字', '城投', 221, 8, 72, 18, 13, 500, INK),
+    oval('选项2圆', 305, 10, 14, 14, WHITE, { stroke: { color: '#C9D2E2', width: 1.5 } }),
+    label('选项2文字', '非城投', 325, 8, 72, 18, 13, 400, INK2),
+    label('必填标识', '*', 405, 8, 8, 18, 14, 400, RED, 'center'),
   ]),
 };
 
@@ -502,6 +611,108 @@ const slider: PresetComponent = {
     oval('滑块', 158, 9, 22, 22, WHITE, { stroke: { color: BRAND, width: 2 }, shadow: 'sm' }),
     label('最小值', '0', 0, 28, 40, 12, 10, 400, FAINT),
     label('最大值', '100', 240, 28, 40, 12, 10, 400, FAINT, 'right'),
+  ]),
+};
+
+/* ------------------------------------------------------------------ */
+/* 行内版式（第二十二轮）：其余 6 类控件的「标签 + 控件 + 框后 *」一行的版本 */
+/* ------------------------------------------------------------------ */
+
+const selectRowField: PresetComponent = {
+  id: 'select-row',
+  name: '行内下拉',
+  category: 'input',
+  w: 640,
+  h: 34,
+  desc: '标签 + 下拉选择 + 框后必填标识，与行内输入框同一口径',
+  root: group('行内下拉', 640, 34, [
+    label('字段标签', '标签文字', 0, 8, 200, 19, 14, 400, INK2, 'right'),
+    rect('输入框底', 208, 0, 420, 34, WHITE, 8, { stroke: { color: '#DDE4EE', width: 1 } }),
+    label('占位文案', '请选择', 218, 8, 400, 19, 13, 400, FAINT),
+    poly('下拉箭头', 595, 14, 10, 6, [0, 0, 5, 5, 10, 0], FAINT, 1.6),
+    label('必填标识', '*', 632, 8, 8, 18, 14, 400, RED, 'center'),
+  ]),
+};
+
+const checkboxRowField: PresetComponent = {
+  id: 'checkbox-row',
+  name: '行内复选',
+  category: 'input',
+  w: 640,
+  h: 34,
+  desc: '标签 + 横排复选项 + 框后必填标识，支持一行/多行/竖排',
+  root: group('行内复选', 640, 34, [
+    label('字段标签', '标签文字', 0, 8, 200, 19, 14, 400, INK2, 'right'),
+    rect('选项1框', 208, 10, 14, 14, BRAND, 4, { stroke: { color: BRAND, width: 1.5 } }),
+    label('选项1文字', '选项一', 228, 8, 72, 18, 13, 500, INK),
+    rect('选项2框', 320, 10, 14, 14, WHITE, 4, { stroke: { color: '#C9D2E2', width: 1.5 } }),
+    label('选项2文字', '选项二', 340, 8, 72, 18, 13, 400, INK2),
+    label('必填标识', '*', 424, 8, 8, 18, 14, 400, RED, 'center'),
+  ]),
+};
+
+const switchRowField: PresetComponent = {
+  id: 'switch-row',
+  name: '行内开关',
+  category: 'input',
+  w: 640,
+  h: 34,
+  desc: '标签 + 开关 + 框后必填标识，可配开/关文案',
+  root: group('行内开关', 640, 34, [
+    label('字段标签', '标签文字', 0, 8, 200, 19, 14, 400, INK2, 'right'),
+    rect('轨道', 208, 5, 48, 24, BRAND, 12),
+    oval('滑块', 234, 7, 20, 20, WHITE, { shadow: 'sm' }),
+    label('必填标识', '*', 272, 8, 8, 18, 14, 400, RED, 'center'),
+  ]),
+};
+
+const stepperRowField: PresetComponent = {
+  id: 'stepper-row',
+  name: '行内步进器',
+  category: 'input',
+  w: 640,
+  h: 34,
+  desc: '标签 + 数字步进器 + 框后必填标识',
+  root: group('行内步进器', 640, 34, [
+    label('字段标签', '标签文字', 0, 8, 200, 19, 14, 400, INK2, 'right'),
+    rect('步进器底', 208, 0, 132, 34, WHITE, 8, { stroke: { color: '#DDE4EE', width: 1 } }),
+    label('减号', '−', 208, vCenter(34, 16), 36, 20, 16, 500, INK2, 'center'),
+    label('数值', '1', 244, vCenter(34, 13), 60, 18, 13, 600, INK, 'center'),
+    label('加号', '+', 304, vCenter(34, 15), 36, 20, 15, 500, INK2, 'center'),
+    poly('左分割线', 244, 7, 1, 20, [0, 0, 0, 20], LINE_SOFT, 1),
+    poly('右分割线', 304, 7, 1, 20, [0, 0, 0, 20], LINE_SOFT, 1),
+    label('必填标识', '*', 356, 8, 8, 18, 14, 400, RED, 'center'),
+  ]),
+};
+
+const ratingRowField: PresetComponent = {
+  id: 'rating-row',
+  name: '行内评分',
+  category: 'input',
+  w: 640,
+  h: 34,
+  desc: '标签 + 星级评分 + 框后必填标识，星数可配',
+  root: group('行内评分', 640, 34, [
+    label('字段标签', '标签文字', 0, 8, 200, 19, 14, 400, INK2, 'right'),
+    label('星标', '★★★★★', 208, vCenter(34, 18), 140, 24, 18, 400, '#F5A623', 'left', { letterSpacing: 2 }),
+    label('分数', '5.0', 352, vCenter(34, 12), 34, 16, 12, 600, MUTED, 'right'),
+    label('必填标识', '*', 400, 8, 8, 18, 14, 400, RED, 'center'),
+  ]),
+};
+
+const sliderRowField: PresetComponent = {
+  id: 'slider-row',
+  name: '行内滑条',
+  category: 'input',
+  w: 640,
+  h: 34,
+  desc: '标签 + 滑动条 + 框后必填标识，可显示当前数值',
+  root: group('行内滑条', 640, 34, [
+    label('字段标签', '标签文字', 0, 8, 200, 19, 14, 400, INK2, 'right'),
+    rect('轨道', 208, 14, 300, 6, LINE, 3),
+    rect('已选进度', 208, 14, 180, 6, BRAND, 3),
+    oval('滑块', 366, 6, 22, 22, WHITE, { stroke: { color: BRAND, width: 2 }, shadow: 'sm' }),
+    label('必填标识', '*', 528, 8, 8, 18, 14, 400, RED, 'center'),
   ]),
 };
 
@@ -868,6 +1079,44 @@ const dialog = (id: string, name: string, doubleButton: boolean): PresetComponen
   ]),
 });
 
+/**
+ * 浮窗容器（第十六轮）
+ *
+ * 与 dialog 预设的区别：dialog 是一张静态弹窗图，浮窗是一个“可装东西的容器”。
+ * 根节点带 float 声明，导出/预览时会被提升为浮层；子树仍是普通图元，
+ * 因此表格可以照常 preset.insert(table, frame=浮窗根) → table.bind。
+ * 内容区底只是视觉占位，后插入的表格/控件会追加在 children 末尾，自然盖在它上面。
+ */
+const floatWindow: PresetComponent = {
+  id: 'float-window',
+  name: '浮窗容器',
+  category: 'template',
+  w: 600,
+  h: 400,
+  desc: '默认隐藏：标题栏 + 关闭按钮 + 内容区，可放表格和控件，支持遮罩 / 置顶 / 居中',
+  float: {
+    defaultOpen: false,
+    placement: 'center',
+    mask: true,
+    maskOpacity: 0.45,
+    closeOnMask: true,
+    closeOnEsc: true,
+    topmost: false,
+    animation: 'scale',
+    duration: 240,
+  },
+  root: group('浮窗容器', 600, 400, [
+    rect('浮窗底', 0, 0, 600, 400, WHITE, 14, { shadow: 'lg' }),
+    rect('标题栏底', 0, 0, 600, 56, PAGE, 14),
+    label('浮窗标题', '浮窗标题', 20, vCenter(56, 15), 300, 22, 15, 700, INK),
+    rect('关闭按钮底', 550, 12, 36, 36, BRAND_SOFT, 9),
+    label('关闭按钮', '×', 550, 12 + vCenter(36, 18), 36, 24, 18, 400, MUTED, 'center'),
+    rule('标题分割线', 0, 55, 600, LINE),
+    rect('内容区底', 20, 76, 560, 288, PAGE, 10),
+    label('内容区提示', '把表格 / 控件放到这里（相对浮窗左上角定位）', 36, 196, 528, 20, 11, 400, FAINT, 'center'),
+  ]),
+};
+
 const messageList: PresetComponent = {
   id: 'list-message',
   name: '消息通知列表',
@@ -947,19 +1196,32 @@ export const PRESETS: PresetComponent[] = [
   buttonPrimary,
   buttonSecondary,
   buttonText,
+  buttonDanger,
+  buttonIcon,
+  buttonWithIcon,
+  buttonSeg,
+  buttonPage,
   imagePlaceholder,
   dataTable,
   maskLayer,
   hotspot,
   // 信息录入
   inputField,
+  inputRowField,
+  selectRowField,
   selectField,
   radioGroup,
+  radioRowField,
+  checkboxRowField,
   checkboxGroup,
   switchControl,
+  switchRowField,
   stepper,
+  stepperRowField,
   rating,
+  ratingRowField,
   slider,
+  sliderRowField,
   // 导航菜单
   navTop,
   navSide,
@@ -985,6 +1247,7 @@ export const PRESETS: PresetComponent[] = [
   toast('toast-danger', '全局提示-危险', RED, RED_SOFT, '×'),
   dialog('dialog-single', '弹窗-单按钮', false),
   dialog('dialog-double', '弹窗-双按钮', true),
+  floatWindow,
   messageList,
   settingsList,
   gridNav,
@@ -1032,6 +1295,7 @@ export function materializePreset(
       radius: spec.radius ?? 0,
       shadow: spec.shadow ?? 'none',
       opacity: spec.opacity ?? 1,
+      visible: spec.visible !== false,
       points: spec.points ? [...spec.points] : undefined,
       text: spec.text
         ? {
@@ -1054,3 +1318,13 @@ export function materializePreset(
 
   return build(preset.root, parentId);
 }
+
+/**
+ * 预设组件使用的设计色集合。
+ * 门禁的 stray-style 检查据此把它们视为系统色，而不是随手取的游离色——
+ * 预设是设计系统的一部分，它们写进文档后仍应享受令牌同等待遇。
+ */
+export const PRESET_PALETTE: readonly string[] = [
+  INK, INK2, MUTED, FAINT, LINE, LINE_SOFT, BRAND, BRAND_SOFT,
+  CYAN, CYAN_SOFT, GREEN, AMBER, AMBER_SOFT, RED, RED_SOFT, PAGE, WHITE, CLEAR,
+].map((c) => c.toLowerCase());

@@ -6,6 +6,7 @@ import type { SnapGuide } from '../model/snapping';
 import { shadowSpecOf } from '../model/shadow';
 import { frameActions, linkCurve, linkTargetFrame, type Curve } from '../model/prototype';
 import { hiddenByPanel, isPanel } from '../model/panel';
+import { isFloat, resolveFloatSpec } from '../model/float';
 
 export interface ScreenRect {
   x: number;
@@ -34,6 +35,10 @@ export interface RenderState {
   guides?: SnapGuide[];
   /** S1：越出画板的顶层对象 id：它们要突破画板裁剪继续画出来，并加虚线标记。 */
   looseIds?: NodeId[];
+  /** 第二十五轮 R10：画布展开滚动区（仅视图）——滚动帧不再按帧矩形裁剪。 */
+  unfoldScroll?: boolean;
+  /** 第二十五轮 R13：幽灵显示隐藏层（35% 透明 + 虚线框，仅视图）。 */
+  ghostHidden?: boolean;
   /** A4：拖到画板边界 8px 内时高亮的那条边。 */
   edgeHint?: { frameId: NodeId; edge: 'left' | 'right' | 'top' | 'bottom' } | null;
   /** 第四轮：选中/悬停的连线，用于画“选中态 / 悬停态”。 */
@@ -217,15 +222,23 @@ export class CanvasRenderer {
       for (const n of descendantsOf(state.doc, id, true)) looseIds.add(n.id);
     }
 
-    // 帧内容裁剪（页面帧不裁剪）。
+    // 帧内容裁剪（页面帧不裁剪；画布打开「展开滚动区」时也不裁剪）。
     ctx.save();
-    if (!pageMode) ctx.clipRRect(rrect, this.ck.ClipOp.Intersect, true);
-    const content = frameContent(state.doc, frame.id);
+    if (!pageMode && !state.unfoldScroll) ctx.clipRRect(rrect, this.ck.ClipOp.Intersect, true);
+    /* 第二十五轮 R13：幽灵模式把隐藏层也画出来（35% 透明）。 */
+    const ghost = state.ghostHidden === true;
+    const content = frameContent(state.doc, frame.id, ghost);
     for (const node of content) {
       if (looseIds.has(node.id)) continue;
       // 第十一轮：只有当前状态可见；非激活状态留在文档里但不画。
       if (hiddenByPanel(state.doc, node.id)) continue;
+      if (!node.visible) {
+        if (!ghost) continue;
+        this.drawNode(ctx, { ...node, visible: true, opacity: Math.max(0.12, node.opacity) * 0.35 });
+        continue;
+      }
       if (isPanel(node)) this.drawPanelChrome(ctx, node, state.viewport.zoom);
+      if (isFloat(node) && !resolveFloatSpec(node.float).defaultOpen) this.drawFloatChrome(ctx, node, state.viewport.zoom);
       this.drawNode(ctx, node);
     }
     ctx.restore();
@@ -272,6 +285,24 @@ export class CanvasRenderer {
     this.strokePaint.setColor(this.color('#6E7BFF'));
     this.strokePaint.setAlphaf(0.55);
     this.strokePaint.setStrokeWidth(1 / zoom);
+    if (dash) this.strokePaint.setPathEffect(dash);
+    const r = Math.max(0, node.radius);
+    ctx.drawRRect(this.ck.RRectXY(this.ck.XYWHRect(node.x, node.y, node.w, node.h), r, r), this.strokePaint);
+    this.strokePaint.setPathEffect(null);
+    dash?.delete();
+  }
+
+  /**
+   * 第十六轮：默认隐藏浮窗的画布提示。
+   * 只画虚线框 + 一层很淡的底色：子树照常绘制，用户仍能把表格/控件拖进来；
+   * 运行时隐藏由 float.defaultOpen 决定，与节点的 visible 完全无关。
+   */
+  private drawFloatChrome(ctx: Canvas, node: SceneNode, zoom: number): void {
+    const dash = this.ck.PathEffect.MakeDash([6 / zoom, 4 / zoom], 0);
+    this.strokePaint.setShader(null);
+    this.strokePaint.setColor(this.color('#3E6BE0'));
+    this.strokePaint.setAlphaf(0.8);
+    this.strokePaint.setStrokeWidth(1.5 / zoom);
     if (dash) this.strokePaint.setPathEffect(dash);
     const r = Math.max(0, node.radius);
     ctx.drawRRect(this.ck.RRectXY(this.ck.XYWHRect(node.x, node.y, node.w, node.h), r, r), this.strokePaint);
@@ -464,11 +495,6 @@ export class CanvasRenderer {
         ctx.drawRect(this.ck.XYWHRect(pt.x - hs / 2, pt.y - hs / 2, hs, hs), this.overlayPaint);
         this.overlayPaint.setStyle(this.ck.PaintStyle.Fill);
       }
-
-      // 尺寸标签（W × H），贴近设计稿的尺寸提示。
-      this.overlayPaint.setColor(this.color('#3E6BE0'));
-      this.overlayPaint.setAlphaf(0.08);
-      ctx.drawRRect(this.ck.RRectXY(this.ck.XYWHRect(p.x, p.y + h + 8, Math.max(58, `${n.w} × ${n.h}`.length * 6.4), 18), 5, 5), this.overlayPaint);
     }
   }
 

@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar · AI 工作目录 README 自动维护（方案确认 V2）</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1080px;margin:0 auto;padding:34px 24px 90px}
+
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,170,255,.24),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9db4dd}
+  .hero h1{margin:10px 0 12px;font-size:28px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:740px;font-size:14.5px;color:#cdd9ec}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute)}
+  @media (max-width:860px){.kpis{grid-template-columns:1fr 1fr}}
+
+  h2{font-size:19px;margin:38px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:12.5px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  .lead{color:var(--mute);margin:0 0 14px;font-size:13.5px}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  tr:last-child td{border-bottom:none}
+  td.c,th.c{text-align:center}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;
+    background:#f2f5fb;border:1px solid #e4eaf4;border-radius:5px;padding:1px 5px;color:#2a3a58}
+  .yes{color:var(--ok);font-weight:700}
+  .no{color:var(--bad);font-weight:700}
+  .na{color:var(--mute2)}
+
+  pre{margin:0;padding:16px 18px;background:#0f172a;color:#dbe6fb;border-radius:12px;overflow:auto;
+    font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre}
+  .pre-cap{font-size:12px;color:var(--mute);margin:14px 0 6px}
+
+  .tree{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  @media (max-width:860px){.tree{grid-template-columns:1fr}}
+  .pane{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .pane h4{margin:0 0 8px;font-size:13px;color:var(--mute);font-weight:600}
+  .owner{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:1px}
+  .owner.auto{background:#e9f8f0;color:var(--ok)}
+  .owner.manual{background:#eef3fe;color:var(--brand2)}
+
+  .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+  @media (max-width:860px){.flow{grid-template-columns:1fr 1fr}}
+  .step{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .step b{display:block;font-size:13px}
+  .step span{display:block;font-size:12px;color:var(--mute);margin-top:3px}
+  .step .n{display:inline-flex;width:20px;height:20px;border-radius:6px;background:#eef3fe;color:var(--brand2);
+    font-size:11px;font-weight:700;align-items:center;justify-content:center;margin-right:6px}
+
+  .q{border-top:1px solid var(--line);padding:14px 0 2px}
+  .q:first-child{border-top:none;padding-top:0}
+  .qh{font-weight:600;font-size:14px}
+  .qn{display:inline-flex;width:20px;height:20px;border-radius:6px;background:#eef3fe;color:var(--brand2);
+    font-size:11px;font-weight:700;align-items:center;justify-content:center;margin-right:7px;vertical-align:1px}
+  .q p{margin:4px 0 8px;color:var(--mute);font-size:12.5px}
+  .opts{display:grid;gap:6px}
+  .opt{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12.5px;background:#fbfcff}
+  .opt.rec{border-color:#9db8f4;background:#eef4ff;color:var(--ink2)}
+
+  .diff{border-left:3px solid var(--warn);background:var(--warnbg);border-radius:8px;padding:10px 14px;
+    font-size:12.5px;color:#5b3a10;margin:12px 0 0}
+  footer{color:var(--mute);font-size:12px;text-align:center;margin-top:34px}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">Asoar · AI 工作目录 · 方案确认 V2（代码未改）</div>
+    <h1>README 整份归 Asoar（只讲 CLI），项目登记搬去 AGENTS.md</h1>
+    <p>读了 <code>X:\OTC-项目\原型-Asoar\README.md</code> 后发现：它一半是<strong>工具用法</strong>（CLI / MCP / 规范 / 验收），
+      一半是<strong>业务登记</strong>（项目定位、目录结构、产出清单、归档、关键路径、工作约定、历史知识）。
+      混在一起就没法自动刷新——程序写的只能是不含业务的那部分。
+      所以拆分：<strong>README.md = Asoar 独占的 CLI / MCP 说明（每换版本整份刷新）</strong>，
+      <strong>AGENTS.md = 本目录的项目登记（含目录结构），Asoar 只种一次骨架，之后永不碰</strong>。</p>
+    <div class="hint">核对依据：v0.3.1 源码 + <code>asoard --help</code> 实跑（12 条命令 / 26 op / 54 预设 / 25 动作 / 12 触发器）</div>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><b>2 个文件</b><span>README.md（自动） + AGENTS.md（手动）各管一件事</span></div>
+    <div class="kpi"><b>整份刷新</b><span>README.md 不再留托管块，版本不同直接整体替换</span></div>
+    <div class="kpi"><b>12 条命令</b><span>asoard 真实命令：guide / ops / new / migrate / list / inspect / run / export / gate / shot / undo / mcp</span></div>
+    <div class="kpi"><b>1 次迁移</b><span>现有手写 README 原文搬成 AGENTS.md，再补 .bak</span></div>
+  </div>
+
+  <h2><span class="no">1</span>现状：这份 README 里什么属于 CLI、什么不属于</h2>
+  <p class="lead">口径：逐段过一遍 <code>X:\OTC-项目\原型-Asoar\README.md</code>（约 140 行），按「程序能否生成」归类。</p>
+  <div class="card">
+    <table>
+      <thead>
+        <tr><th style="width:33%">README 里的段落</th><th style="width:22%">性质</th><th style="width:45%">新去处</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>工具与源码（CLI 命令、安装位置、asoard 能力速览）</td><td><b>CLI / 工具</b></td><td>README.md（Asoar 自动生成，版本一变就刷新）</td></tr>
+        <tr><td>历史知识：Asoar 作者规范 / 控件能力第二轮 / 按钮控件</td><td><b>CLI 使用知识</b></td><td>README.md 只留指针：规范全文走 <code>asoard guide</code>，不在 README 里抄长文</td></tr>
+        <tr><td>项目定位、目录结构、当前产出、历史归档、关键路径、需求来源</td><td><b>业务登记</b></td><td>AGENTS.md（原样搬过去，不删不改）</td></tr>
+        <tr><td>工作约定（1–7 条：放哪、怎么命名、怎么验收）</td><td><b>业务 + 工具混写</b></td><td>放 AGENTS.md；其中纯工具的部分（gate → 导出 PNG → 读图）由 README.md 讲</td></tr>
+        <tr><td>根目录的 <code>.build\</code> 提示</td><td><b>一次性备注</b></td><td>随原文进 AGENTS.md（保持原样，待你清）</td></tr>
+      </tbody>
+    </table>
+    <div class="diff"><b>V1（托管区块 + 文末追加）作废：</b>正文混着业务内容才需要「只替换一段」的折中。
+      现在 README 整份都是工具说明，就不需要标记区间那套，改为整份覆盖——只在文件头留一行版本标记供判断。</div>
+  </div>
+
+  <h2><span class="no">2</span>目录长这样</h2>
+  <div class="tree">
+    <div class="pane">
+      <h4>AI 工作目录</h4>
+<pre>X:\OTC-项目\原型-Asoar\
+├─ README.md      ← Asoar 唯一独占：CLI / MCP 说明
+│                   整份生成，版本驱动刷新，手改会被覆盖
+├─ AGENTS.md     ← 项目登记：定位 / 目录结构 / 产出 /
+│                   归档 / 关键路径 / 约定  只种骨架，永不碰
+└─ 原型输出\
+   ├─ CLN产品档案\  .as · .html · -说明.md
+   └─ 收益凭证产品簿记\ …</pre>
+    </div>
+    <div class="pane">
+      <h4>归属与刷新规则</h4>
+<pre>README.md  <span class="owner auto">Asoar 独占</span>
+  · 文件头一行标记：&lt;!-- asoar:readme v=0.3.1 --&gt;
+  · 版本不同 → 整份重写（保留 .bak 仅首次迁移时）
+  · 版本相同 → 跳过（不碰 mtime）
+  · 不存在 → 直接生成
+
+AGENTS.md  <span class="owner manual">人 / AI</span>
+  · 仅在「缺文件」时种一次骨架
+  · 之后永不读写，业务内容全归你</pre>
+    </div>
+  </div>
+
+  <div class="pre-cap">README.md 生成内容（v0.3.1 实际样子；数字与时间取运行时值）</div>
+<pre>&lt;!-- asoar:readme v=0.3.1 --&gt;
+# Asoar 工作目录 · CLI 与 MCP 使用说明
+
+&gt; 本文件由 Asoar 自动生成与刷新，换版本会整份覆盖（不要手改）。
+&gt; 本目录的项目登记（定位 / 目录结构 / 产出清单 / 关键路径）见 [AGENTS.md](./AGENTS.md)。
+&gt; 由 Asoar 0.3.1 生成 · 2026-12-22 13:41
+
+## 1. 接入方式
+
+- **MCP（推荐）**：客户端配置里加 `asoard mcp --workspace &lt;本目录&gt;`（Asoar 首页「复制 MCP 配置」）
+- **CLI**：`asoard &lt;命令&gt;`，公共参数 `--workspace &lt;目录&gt;`、`--json`
+
+## 2. 命令速查（12 条）
+
+| 命令 | 作用 |
+| --- | --- |
+| `asoard guide` | **必读**：AI 作者规范全文（生成 / 修改 .as 前先看） |
+| `asoard ops [--json]` | 列出全部 op 的字段 / 必填 / 示例 |
+| `asoard new &lt;file.as&gt; [--name 名称] [--size 390x844] [--frames 3]` | 新建工程 |
+| `asoard inspect &lt;file.as&gt; [--frame id] [--depth 2]` | 看画板与节点，拿真实节点 id |
+| `asoard run &lt;plan.json&gt; [--json]` | 原子批量执行 ops |
+| `asoard gate &lt;file.as&gt;` | 导出前体检（退出码 2 = 有阻断） |
+| `asoard export &lt;file.as&gt; --html out.html [--png out.png --w 宽 --h 高 --scale 2 --no-shell]` | 导出单文件 HTML / PNG |
+| `asoard shot &lt;page.html&gt; --png out.png [--w 390 --h 844 --scale 2]` | 给页面截图 |
+| `asoard list [--json]` | 列出工作目录里的工程 |
+| `asoard undo &lt;file.as&gt;` | 撤销上一次修改 |
+| `asoard migrate &lt;old.asr.json&gt; [out.as] [--force]` | 迁移旧版 .asr.json |
+| `asoard mcp [--doc file.as] [--read-only] [--workspace 目录]` | 启动 MCP 服务 |
+
+## 3. 能力速览（随版本自动更新）
+
+- 26 个 op · 54 个预设 · 25 种动作 · 12 种触发器
+- 完整规范：`asoard guide`；机器可读：`asoard ops --json`；MCP 资源 `asr://guide/authoring`、`asr://presets`
+
+## 4. 动手前 & 交付前
+
+1. 先 `inspect` 拿真实节点 id，不要猜 id；表格 / 表单控件 / 按钮一律走 `preset.insert`
+2. 不手写整份 `.as` JSON，只用 MCP 工具或 `asoard run plan.json`
+3. 交付前：`gate` 无阻断 → `export --png` → 亲自读图对照规范 §10 → 修正后再交
+4. 铁律：`link` 只挂叶子图元（button 控件根除外）；不手写 `table` / `control` 字段</pre>
+
+  <div class="pre-cap">AGENTS.md 首次骨架（只在文件不存在时种一次；之后 Asoar 不再读写）</div>
+<pre># 项目登记 · 原型-Asoar
+
+&gt; 骨架由 Asoar 首次生成；之后由你 / AI 维护，Asoar 不会再改这个文件。
+&gt; 工具用法（CLI / MCP、命令、验收）见 [README.md](./README.md)。
+
+## 项目定位
+（本工作区做什么、只放什么）
+
+## 目录结构
+（根目录只放 README.md / AGENTS.md；每个需求一个子目录）
+
+## 当前产出
+（表格：文件 / 说明）
+
+## 工作约定
+（命名、归档、导出、校验）
+
+## 关键路径
+（需求文档、源码、归档目录）</pre>
+
+  <h2><span class="no">3</span>写入时机 &amp; 冲突矩阵</h2>
+  <div class="flow">
+    <div class="step"><b><span class="n">1</span>启动时</b><span>比对 README 文件头版本与 <code>app.getVersion()</code></span></div>
+    <div class="step"><b><span class="n">2</span>改工作目录时</b><span>设置保存后立即同步新目录；旧目录不碰</span></div>
+    <div class="step"><b><span class="n">3</span>版本升级后</b><span>安装新版首次启动 → 整份重写 README</span></div>
+    <div class="step"><b><span class="n">4</span>手动</b><span>设置页「重新生成 README」立即刷新</span></div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <table>
+      <thead>
+        <tr><th style="width:30%">情况</th><th style="width:37%">行为</th><th style="width:33%">不做什么 / 说明</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>工作目录不存在</td><td><code>mkdir -p</code> 后写入</td><td>不提示；失败静默记状态</td></tr>
+        <tr><td>README 不存在</td><td>生成 README；AGENTS.md 不在则种骨架</td><td>不写 .bak</td></tr>
+        <tr><td>README 有 <code>asoar:readme</code> 标记、版本相同</td><td>跳过，返回 <code>unchanged</code></td><td>不碰 mtime</td></tr>
+        <tr><td>README 有标记、版本不同（或手动刷新）</td><td>整份重写 README</td><td>AGENTS.md 不动</td></tr>
+        <tr><td><b>README 无标记（现有手写版）</b>，且 AGENTS.md 不存在</td><td>旧 README 原文<b>整份搬成 AGENTS.md</b>，原文留 <code>README.md.bak</code>，再写新 README</td><td>搬过去的原文逐字节一致，不删段落；.bak 已存在则不覆盖</td></tr>
+        <tr><td>README 无标记，但 AGENTS.md 已存在</td><td>不迁、不覆盖：返回 <code>skipped</code>，设置页提示「请手动处理旧 README」</td><td>宁可不动，避免业务登记被覆盖两次</td></tr>
+        <tr><td>路径是文件 / 非法字符 / 盘符不存在</td><td>跳过 + 原因；设置页显示</td><td>不弹窗</td></tr>
+        <tr><td>目录只读 / 被占用</td><td>原子写失败 → 旧文件原样；清临时文件</td><td>不留半成品</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">4</span>实现落点（待确认后开工）</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:30%">文件</th><th style="width:70%">改动</th></tr></thead>
+      <tbody>
+        <tr><td><code>src/shared/workspaceReadme.ts</code>（新增）</td><td>纯函数：生成 README.md 正文（取版本 / 时间 / 能力计数）、生成 AGENTS.md 骨架、从 README 头部解析 <code>asoar:readme v=x</code>、判断四种处置（write / refresh / unchanged / migrate / skip）</td></tr>
+        <tr><td><code>electron/main.ts</code></td><td>新增 IPC <code>workspace:syncReadme</code>：校验路径 → mkdir → 读旧 README → 按处置分支 → 原子写；返回 <code>{ ok, action, path, version, at, reason? }</code></td></tr>
+        <tr><td><code>electron/preload.ts</code></td><td>暴露 <code>syncWorkspaceReadme(payload)</code>，只写 README.md / AGENTS.md 两个文件</td></tr>
+        <tr><td><code>src/ui/Workspace.tsx</code>（启动）/ <code>src/model/settings.ts</code></td><td>设置加载完成后同步一次；新增 <code>autoSyncReadme</code>、缓存上次同步结果给设置页显示</td></tr>
+        <tr><td><code>src/ui/SettingsDialog.tsx</code></td><td>「AI 工作目录」下加状态行（已同步到 v0.3.1 · 13:41 / 跳过原因）+「重新生成 README」+「打开目录」</td></tr>
+        <tr><td><code>src/ui/AIGuideDialog.tsx</code></td><td>提示：工作目录里的 README 由 Asoar 自动维护，项目登记在 AGENTS.md</td></tr>
+        <tr><td><code>scripts/verify-workspace-readme.cjs</code>（新增）</td><td>临时目录纯 Node 跑第 5 节验证</td></tr>
+        <tr><td><code>CHANGELOG.md</code></td><td>「未发布」条目</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">5</span>验收清单</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th class="c" style="width:6%">#</th><th style="width:44%">场景</th><th style="width:50%">通过标准</th></tr></thead>
+      <tbody>
+        <tr><td class="c">1</td><td>空目录 + 首启</td><td>生成 README.md（带 <code>v=0.3.1</code> 标记）+ AGENTS.md 骨架</td></tr>
+        <tr><td class="c">2</td><td><b>现有手写 README</b> + 首启</td><td>AGENTS.md 与原 README SHA-256 完全一致；<code>README.md.bak</code> 与原文件一致；新 README 含 <code>asoar:readme</code> 标记与 CLI 命令表</td></tr>
+        <tr><td class="c">3</td><td>同版本再启动</td><td>两个文件 mtime 都不变，返回 <code>unchanged</code></td></tr>
+        <tr><td class="c">4</td><td>模拟升版本（0.3.0 → 0.3.1）</td><td>README 整份刷新为 v0.3.1；AGENTS.md 哈希不变</td></tr>
+        <tr><td class="c">5</td><td>手改 AGENTS.md 后再升版本</td><td>AGENTS.md 原样保留（程序不碰）</td></tr>
+        <tr><td class="c">6</td><td>手改 README 内容后再升版本</td><td>被整份覆盖（符合文件头提示）；.bak 不新增</td></tr>
+        <tr><td class="c">7</td><td>README 无标记 + AGENTS.md 已存在</td><td>返回 <code>skipped</code>，两文件都不变，设置页有提示</td></tr>
+        <tr><td class="c">8</td><td>只读目录 / 路径是文件 / 非法字符</td><td>返回 <code>skipped</code> + 原因，无临时文件残留，进程不崩</td></tr>
+        <tr><td class="c">9</td><td>设置页「重新生成 README」</td><td>强制刷新并更新状态行时间；AGENTS.md 仍不动</td></tr>
+        <tr><td class="c">10</td><td>回归</td><td><code>npm run typecheck</code> / <code>build</code> / 既有 verify 脚本不退化；打包版启动无报错</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">6</span>还差你点头的三个选择</h2>
+  <div class="card">
+    <div class="q">
+      <div class="qh"><span class="qn">1</span>项目登记的文件名用哪个？</div>
+      <p>它装的是定位 / 目录结构 / 产出清单 / 归档 / 关键路径 / 约定。</p>
+      <div class="opts">
+        <div class="opt rec">A · <code>AGENTS.md</code>（推荐）：AI 客户端惯例，进目录先自动读它；和 README 各管一件事</div>
+        <div class="opt">B · <code>项目登记.md</code>：中文直观，但 AI 客户端不会自动读</div>
+        <div class="opt">C · <code>PROJECT.md</code>：中性，同样需要人告诉 AI 去读</div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">2</span>现有手写 README 的首次迁移，自动做还是手动做？</div>
+      <p>现有 <code>X:\OTC-项目\原型-Asoar\README.md</code> 是手写版，没有版本标记。</p>
+      <div class="opts">
+        <div class="opt rec">A · Asoar 自动迁移（推荐）：原样搬到 AGENTS.md + 留 .bak，再写新 README；只发生一次</div>
+        <div class="opt">B · 不自动迁：返回 skipped，设置页给「迁移旧 README」按钮由你点</div>
+        <div class="opt">C · 本轮我手动搬一次，Asoar 只管以后（不写迁移逻辑）</div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">3</span>README 里要不要写本机路径与「历史知识」长文？</div>
+      <p>现在 README 里有源码目录、安装位置、一大堆历史轮次知识。</p>
+      <div class="opts">
+        <div class="opt rec">A · 不写（推荐）：只写工作目录本身与命令，换成哪台机器都对；规范全文指到 <code>asoard guide</code></div>
+        <div class="opt">B · 写一行「本机 asoard 路径（自动检测）」，并保留一小段变更速览</div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Asoar · 2026-12-22 · 方案确认页 V2（代码未改动）；确认后按所选方案落地并跑第 5 节 10 条验收。</footer>
+</div>
+</body>
+</html>

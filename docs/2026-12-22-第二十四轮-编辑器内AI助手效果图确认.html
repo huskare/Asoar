@@ -1,0 +1,1069 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar · 第二十四轮 · 编辑器内 AI 助手 · 效果图确认</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;
+    --ui:-apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);font:14px/1.75 var(--ui);-webkit-font-smoothing:antialiased}
+  .page{max-width:1240px;margin:0 auto;padding:34px 24px 120px}
+
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,170,255,.24),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9db4dd}
+  .hero h1{margin:10px 0 12px;font-size:28px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:780px;font-size:14.5px;color:#cdd9ec}
+  .hero p b{color:#fff}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute)}
+  @media (max-width:900px){.kpis{grid-template-columns:1fr 1fr}}
+
+  h2{font-size:19px;margin:40px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:12.5px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  .lead{color:var(--mute);margin:0 0 14px;font-size:13.5px}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+  .card + .card{margin-top:12px}
+  .card h3{margin:0 0 8px;font-size:14.5px}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  tr:last-child td{border-bottom:none}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;
+    background:#f2f5fb;border:1px solid #e4eaf4;border-radius:5px;padding:1px 5px;color:#2a3a58}
+  .tag{display:inline-flex;align-items:center;border-radius:999px;font-size:11.5px;font-weight:700;padding:1px 9px;margin-right:6px}
+  .tag.p0{background:#e8f7f0;color:#0f8a5f}
+  .tag.p1{background:var(--warnbg);color:var(--warn)}
+
+  .flow{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px}
+  @media (max-width:1000px){.flow{grid-template-columns:1fr 1fr 1fr}}
+  .step{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .step b{display:block;font-size:13px}
+  .step span{display:block;font-size:12px;color:var(--mute);margin-top:3px;line-height:1.65}
+  .step .n{display:inline-flex;width:20px;height:20px;border-radius:6px;background:#eef3fe;color:var(--brand2);
+    font-size:11px;font-weight:700;align-items:center;justify-content:center;margin-right:6px}
+
+  /* ---------- 效果图 ---------- */
+  .shot{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 16px 14px;margin-top:14px}
+  .shot-hd{display:flex;gap:12px;align-items:flex-start;padding:2px 4px 12px}
+  .shot-no{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;height:24px;padding:0 10px;
+    border-radius:8px;background:#141d33;color:#fff;font-size:12px;font-weight:700;margin-top:2px}
+  .shot-hd h3{margin:0;font-size:15.5px}
+  .shot-hd p{margin:2px 0 0;color:var(--mute);font-size:12.5px}
+  .shot-frame{position:relative;width:100%;height:700px;overflow:hidden;border-radius:13px;border:1px solid #d9e1ef;background:#fff}
+  .win{position:absolute;left:0;top:0;width:1440px;height:900px;transform-origin:top left;background:#f4f6fa;
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;color:#141a26;overflow:hidden}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 2px 0;font-size:12.5px;color:var(--mute)}
+  .legend span{display:inline-flex;align-items:flex-start;gap:6px}
+  .legend i{display:inline-flex;flex:0 0 18px;width:18px;height:18px;border-radius:50%;background:#f97316;color:#fff;
+    font-style:normal;font-size:11px;font-weight:700;align-items:center;justify-content:center;margin-top:2px}
+  /* ---------- 模拟器：外壳 ---------- */
+  .win .rail{position:absolute;left:0;top:0;bottom:0;width:56px;background:#f7f9fc;border-right:1px solid #e3e8f0;
+    display:flex;flex-direction:column;align-items:center;padding:8px 0 10px;gap:4px;z-index:20}
+  .win .rail-logo{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#4f7cff,#2dd4bf);color:#fff;
+    font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+  .win .rb{width:34px;height:32px;border:0;border-radius:7px;background:transparent;color:#8b95a7;display:flex;align-items:center;justify-content:center;position:relative}
+  .win .rb.on{background:rgba(62,107,224,.1);color:#3e6be0}
+  .win .rb.on:before{content:"";position:absolute;left:-11px;top:7px;bottom:7px;width:2px;border-radius:2px;background:#3e6be0}
+  .win .rsep{width:22px;height:1px;background:#c9d2e0;opacity:.7;margin:4px 0}
+  .win .rfoot{flex:1}
+  .win .ruser{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,#fbbf24,#f87171);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
+
+  .win .main{position:absolute;left:56px;top:0;right:0;bottom:0;display:flex;flex-direction:column}
+  .win .top{height:40px;flex:0 0 40px;display:flex;align-items:center;gap:10px;padding:0 14px 0 12px;border-bottom:1px solid #e3e8f0;background:#fff}
+  .win .t-arrow{color:#4b5568;font-size:15px}
+  .win .t-file{display:flex;align-items:baseline;gap:8px}
+  .win .t-file b{font-size:12.5px;font-weight:600}
+  .win .t-file i{font-style:normal;font-size:11px;color:#8b95a7}
+  .win .t-file i b{color:#0e9f6e;font-size:11px}
+  .win .t-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .win .t-ic{width:26px;height:26px;display:flex;align-items:center;justify-content:center;color:#4b5568;font-size:15px}
+  .win .t-ic.dim{color:#c2cbd9}
+  .win .t-q{width:26px;height:26px;border-radius:50%;border:1px solid #e3e8f0;color:#4b5568;font-size:12px;display:flex;align-items:center;justify-content:center}
+  .win .t-btn{height:28px;padding:0 12px;border-radius:8px;border:1px solid #e3e8f0;background:#fff;color:#4b5568;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  .win .t-btn.pri{border:0;background:linear-gradient(90deg,#3e6be0,#6d8df5);color:#fff}
+  .win .t-btn.ai{border:1px solid #b9cdf7;background:#eef3ff;color:#2547a8;font-weight:700}
+  .win .t-btn.ai.on{background:linear-gradient(90deg,#3e6be0,#6d8df5);border-color:#3e6be0;color:#fff}
+
+  .win .body{display:flex;flex:1;min-height:0;position:relative;height:826px}
+
+  .win .lp{width:288px;flex:0 0 288px;border-right:1px solid #e3e8f0;background:#fff;display:flex;flex-direction:column;overflow:hidden}
+  .win .lp-tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid #eef1f6;align-items:center}
+  .win .lp-tabs button{border:0;background:transparent;font-size:12px;color:#8b95a7;padding:6px 9px 8px;position:relative;font-family:inherit}
+  .win .lp-tabs button.on{color:#141a26;font-weight:700}
+  .win .lp-tabs button.on:after{content:"";position:absolute;left:9px;right:9px;bottom:0;height:2px;border-radius:2px;background:#3e6be0}
+  .win .lp-tabs i{font-style:normal;font-size:10px;color:#9aa3b2;margin-left:2px}
+  .win .lp-pg{display:flex;justify-content:space-between;align-items:center;padding:9px 12px 4px;font-size:11px;color:#8b95a7;letter-spacing:.04em}
+  .win .lp-pg i{font-style:normal;width:20px;height:20px;border:1px solid #e3e8f0;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#4b5568;font-size:13px}
+  .win .lp-pgi{display:flex;align-items:center;gap:6px;margin:2px 10px 8px;padding:6px 9px;border-radius:8px;background:#eef3ff;color:#2547a8;font-size:12px;font-weight:600}
+  .win .lp-pgi i{font-style:normal;font-weight:400;color:#8fa4d6;font-size:11px;margin-left:auto}
+  .win .lp-search{margin:0 10px 8px;height:28px;border:1px solid #e3e8f0;border-radius:8px;display:flex;align-items:center;gap:6px;padding:0 9px;color:#9aa3b2;font-size:11.5px;background:#fbfcfe}
+  .win .lp-filter{display:flex;gap:4px;padding:0 10px 8px}
+  .win .lp-filter span{font-size:11px;color:#6b7689;padding:2px 8px;border-radius:999px;border:1px solid #e3e8f0;background:#fff}
+  .win .lp-filter span.on{background:#eef3ff;border-color:#b9cdf7;color:#2547a8;font-weight:600}
+  .win .lp-list{flex:1;overflow:hidden;padding:0 6px}
+  .win .lp-f{display:flex;align-items:center;gap:5px;padding:5px 8px 4px;font-size:12px;font-weight:700;color:#1f2937}
+  .win .li{display:flex;align-items:center;gap:8px;padding:0 8px;height:26px;border-radius:6px;font-size:12px;color:#4b5568}
+  .win .li i{font-style:normal;width:14px;text-align:center;color:#9aa3b2;font-size:11px}
+  .win .li.on{background:#eef3ff;color:#2547a8;font-weight:600}
+  .win .li.on i{color:#3e6be0}
+  .win .li.ol{box-shadow:inset 0 0 0 1px #b9cdf7}
+  .win .lp-foot{display:flex;justify-content:space-between;padding:8px 14px;border-top:1px solid #eef1f6;font-size:11px;color:#9aa3b2}
+
+  .win .stage{flex:1;position:relative;overflow:hidden;background:#f6f8fb;
+    background-image:radial-gradient(#d9dee9 1px,transparent 1px);background-size:22px 22px}
+  .win .st{height:34px;flex:0 0 34px;display:flex;align-items:center;gap:18px;padding:0 14px;font-size:11px;color:#8b95a7;background:#fff;border-top:1px solid #e3e8f0}
+  .win .st .sr{margin-left:auto}
+  /* 浮动画布坞 */
+  .win .dock{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;
+    background:#fff;border:1px solid #e3e8f0;border-radius:14px;padding:5px 8px;box-shadow:0 6px 20px rgba(20,40,70,.08);white-space:nowrap}
+  .win .seg2{display:flex;background:#f1f4fa;border-radius:9px;padding:2px}
+  .win .seg2 b,.win .seg2 span{padding:3px 10px;border-radius:7px;font-size:11.5px;font-weight:600;color:#6b7689}
+  .win .seg2 b{background:#fff;color:#141a26;box-shadow:0 1px 3px rgba(20,40,70,.12)}
+  .win .dv{width:1px;height:18px;background:#e3e8f0}
+  .win .ti{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#4b5568}
+  .win .ti.on{background:#eef3ff;color:#3e6be0}
+  .win .ti.new{color:#3e6be0}
+  .win .ti.new.on{background:#3e6be0;color:#fff}
+  .win .zoom{position:absolute;left:16px;bottom:16px;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e3e8f0;border-radius:10px;padding:4px 10px;font-size:11.5px;color:#4b5568;box-shadow:0 4px 12px rgba(20,40,70,.06)}
+  .win .zoom b{font-weight:600}
+  .win .zoom i{font-style:normal;color:#8b95a7;border-left:1px solid #e3e8f0;padding-left:8px}
+  .win .tb-hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:11px;color:#8b95a7;
+    background:rgba(255,255,255,.78);border-radius:999px;padding:3px 12px;white-space:nowrap}
+
+  /* 画布里的 3 个手机画板 */
+  .win .frames{position:absolute;left:0;right:0;top:94px;display:flex;justify-content:center;gap:46px}
+  .win .fr{position:relative;width:195px}
+  .win .frlbl{position:absolute;left:0;top:-27px;font-size:11.5px;color:#6b7689;white-space:nowrap;background:#fff;
+    border:1px solid #e3e8f0;border-radius:7px;padding:2px 8px;line-height:1.5}
+  .win .frlbl b{color:#1f2937;font-weight:600}
+  .win .frlbl i{font-style:normal;color:#9aa3b2;margin-left:4px}
+  .win .fr.sel .frlbl{background:#3e6be0;border-color:#3e6be0}
+  .win .fr.sel .frlbl b{color:#fff}
+  .win .fr.sel .frlbl i{color:#c7d5fb}
+  .win .ph{width:195px;height:422px;border-radius:13px;overflow:hidden;background:#fff;position:relative;border:1px solid #e3e8f0;
+    box-shadow:0 8px 22px rgba(20,40,80,.10)}
+  .win .phi{width:390px;height:844px;transform:scale(.5);transform-origin:top left;font-size:14px;color:#1f2937;position:relative}
+  .win .fr.sel .ph{box-shadow:0 0 0 2px #3e6be0,0 8px 22px rgba(20,40,80,.12)}
+
+  .win .f1h{height:196px;padding:26px 24px 0;background:linear-gradient(150deg,#1b2a4d 0%,#27427c 55%,#3e6be0 100%);color:#fff}
+  .win .f1h .k{font-size:13px;color:#c3d2f0}
+  .win .f1h .amt{font-size:34px;font-weight:700;letter-spacing:-.5px;margin-top:4px}
+  .win .f1h .gain{display:inline-block;margin-top:12px;background:rgba(255,255,255,.16);border-radius:999px;padding:5px 14px;font-size:13px}
+  .win .f1s{display:flex;justify-content:space-between;align-items:baseline;padding:18px 24px 8px}
+  .win .f1s b{font-size:16px}
+  .win .f1s i{font-style:normal;font-size:12px;color:#8b95a7}
+  .win .tw{margin:0 16px;border-radius:12px;overflow:hidden;background:#F7F8FA;position:relative}
+  .win .tw .th{display:grid;grid-template-columns:1.35fr 1fr .72fr;padding:9px 12px;font-size:11.5px;color:#8b95a7;background:#eef1f6}
+  .win .tw .tr{display:grid;grid-template-columns:1.35fr 1fr .72fr;padding:11px 12px;font-size:12px;color:#1f2937;border-top:1px solid #e9edf4}
+  .win .tw .up{color:#dc4646}
+  .win .tw .dn{color:#0e9f6e}
+  .win .tw.dark{background:#0f172a}
+  .win .tw.dark .th{background:#1b2537;color:#9fb2d6}
+  .win .tw.dark .tr{color:#e6edff;border-top-color:#223049}
+  .win .tw.dark .up{color:#ff7a7a}
+  .win .tw.dark .dn{color:#3ecf9b}
+  .win .tw .selbox{position:absolute;inset:-5px;border:3px solid #2f6bff;border-radius:9px;pointer-events:none}
+  .win .tw .selbox:before,.win .tw .selbox:after{content:"";position:absolute;width:13px;height:13px;background:#fff;border:3px solid #2f6bff;border-radius:2px}
+  .win .tw .selbox:before{left:-7px;top:-7px}
+  .win .tw .selbox:after{right:-7px;bottom:-7px}
+  .win .tw.pv{outline:3px dashed #3e6be0;outline-offset:6px;overflow:visible}
+  .win .tw.pv .th{border-radius:12px 12px 0 0}
+  .win .tw.selw{overflow:visible}
+  .win .tw.selw .th{border-radius:12px 12px 0 0}
+  .win .pvb{position:absolute;top:-46px;right:-6px;background:#3e6be0;color:#fff;font-size:19px;font-weight:600;
+    border-radius:10px;padding:3px 12px;white-space:nowrap;line-height:1.5}
+  .win .f1tabs{position:absolute;left:0;right:0;bottom:0;height:62px;border-top:1px solid #eef1f6;display:flex;justify-content:space-around;align-items:center;font-size:11.5px;color:#9aa3b2;background:#fff}
+  .win .f1tabs b{color:#3e6be0}
+
+  .win .f2h{margin:18px 16px 0;border-radius:16px;padding:18px 18px 6px;background:linear-gradient(150deg,#1b2a4d,#3e6be0);color:#fff}
+  .win .f2h .k{font-size:12px;color:#c3d2f0}
+  .win .f2h .amt{font-size:26px;font-weight:700;margin-top:3px}
+  .win .f2h .sub{font-size:11px;color:#c3d2f0}
+  .win .f2l{margin:14px 16px 0;border-radius:14px;border:1px solid #eef1f6;padding:12px 14px}
+  .win .f2l .r{display:flex;justify-content:space-between;padding:7px 0;font-size:12px;border-top:1px solid #f0f3f8;color:#4b5568}
+  .win .f2l .r:first-child{border-top:0}
+  .win .f2l .r b{color:#dc4646;font-weight:600}
+  .win .f2cta{margin:18px 16px 0;height:42px;border-radius:10px;background:#3e6be0;color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center;font-size:13px}
+
+  .win .f3h{padding:24px 22px 14px;font-size:18px;font-weight:700}
+  .win .f3c{margin:0 16px;border-radius:14px;background:#fff;border:1px solid #eef1f6;box-shadow:0 2px 8px rgba(20,40,80,.05);padding:14px 16px}
+  .win .f3c .h{font-size:12.5px;color:#8b95a7;margin-bottom:8px}
+  .win .f3c .r{display:flex;justify-content:space-between;font-size:12px;padding:7px 0;border-top:1px solid #f0f3f8;color:#4b5568}
+  .win .f3c .r:first-of-type{border-top:0}
+  .win .f3c .r b{color:#1f2937;font-weight:600}
+  .win .f3c .due{margin-top:10px;padding-top:12px;border-top:1px solid #e9edf4;text-align:right;font-size:12px;color:#8b95a7}
+  .win .f3c .due b{display:block;font-size:22px;color:#141a26;letter-spacing:-.3px}
+  .win .f3n{margin:14px 16px 0;border-radius:12px;padding:12px 14px;background:#fdf6e6;color:#8a5f12;font-size:12px;line-height:1.6}
+  .win .f3btn{position:relative;margin:22px 16px 0;height:46px;border-radius:11px;background:#e8eefb;color:#2f56c4;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:15px}
+  .win .f3btn.primary{background:#3e6be0;color:#fff}
+  .win .f3btn.pv{outline:3px dashed #3e6be0;outline-offset:6px}
+  .win .f3btn.pv .pvb{top:-52px;right:-8px}
+  .win .f3sub{margin-top:14px;text-align:center;font-size:12px;color:#9aa3b2}
+
+  .win .aipill{position:absolute;right:-22px;top:246px;background:#101828;color:#fff;font-size:11px;padding:4px 10px;border-radius:999px;
+    display:flex;align-items:center;gap:4px;box-shadow:0 4px 12px rgba(16,24,40,.25);white-space:nowrap;z-index:5}
+  .win .aipill b{color:#9ec0ff;font-weight:700}
+  .win .region{position:absolute;left:1px;top:100px;width:193px;height:128px;border:2px dashed #3e6be0;border-radius:10px;background:rgba(62,107,224,.07);z-index:4}
+  .win .region-lbl{position:absolute;left:-2px;top:-24px;background:#3e6be0;color:#fff;font-size:11px;padding:2px 9px;border-radius:7px 7px 7px 0;white-space:nowrap;font-weight:600}
+  .win .toast{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#101828;color:#fff;
+    font-size:12px;padding:8px 10px 8px 14px;border-radius:12px;box-shadow:0 12px 30px rgba(16,24,40,.3);white-space:nowrap;z-index:30}
+  .win .toast .tk{color:#5ee6a8;font-weight:700}
+  .win .toast button{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:7px;font-size:11px;padding:3px 9px}
+  .win .call{position:absolute;width:21px;height:21px;border-radius:50%;background:#f97316;color:#fff;font-size:12px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.25);z-index:40}
+  /* ---------- 右侧 AI 面板 ---------- */
+  .rp{background:#fff;display:flex;flex-direction:column;font-size:12px;color:#141a26;min-height:0}
+  .win .rp{width:364px;flex:0 0 364px;border-left:1px solid #e3e8f0;overflow:hidden}
+  .rp-tabs{display:flex;gap:2px;padding:8px 12px 0;border-bottom:1px solid #eef1f6}
+  .rp-tabs button{border:0;background:transparent;font-size:12px;color:#8b95a7;padding:6px 9px 9px;border-bottom:2px solid transparent;font-family:inherit}
+  .rp-tabs button.on{color:#2f56c4;border-bottom-color:#3e6be0;font-weight:700}
+  .ai-top{display:flex;align-items:center;justify-content:space-between;padding:9px 14px 4px}
+  .ai-title{font-weight:700;font-size:13px;color:#1a2333;display:flex;align-items:center;gap:6px}
+  .ai-title em{font-style:normal;color:#3e6be0}
+  .ai-model{font-size:10.5px;color:#8b95a7;display:inline-flex;align-items:center;gap:4px}
+  .dot{width:6px;height:6px;border-radius:50%;background:#0e9f6e;display:inline-block}
+  .rp-body{flex:1;min-height:0;overflow:hidden;padding:0 12px 10px}
+
+  .scope{padding:10px 10px 8px;border:1px solid #e9eef8;border-radius:12px;background:#fbfcff;margin-top:8px}
+  .sc-h{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#8b95a7;letter-spacing:.04em}
+  .sc-h button{border:0;background:transparent;color:#3e6be0;font-size:10.5px;font-weight:600;padding:0;font-family:inherit}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center}
+  .chip{display:inline-flex;align-items:center;gap:4px;border:1px solid #b9cdf7;background:#eef3ff;color:#2547a8;border-radius:999px;
+    padding:3px 9px;font-size:11.5px;font-weight:600;font-family:inherit;white-space:nowrap}
+  .chip .ci{font-style:normal;font-size:10px;opacity:.8}
+  .chip em{font-style:normal;color:#8fa4d6;margin-left:3px;font-weight:400}
+  .chip.add{border:1px dashed #c3cee2;background:#fff;color:#6b7689;font-weight:500}
+  .sc-sub{font-size:10.5px;color:#9aa3b2;margin-top:6px;line-height:1.6}
+
+  .hello{display:flex;gap:8px;margin-top:14px}
+  .ava{width:22px;height:22px;flex:0 0 22px;border-radius:8px;background:linear-gradient(135deg,#4f7cff,#2dd4bf);color:#fff;
+    font-size:12px;display:flex;align-items:center;justify-content:center}
+  .hello b{display:block;font-size:12px;color:#1f2937}
+  .hello p{margin:2px 0 0;font-size:11.5px;color:#6b7689;line-height:1.65}
+  .sugg-t{font-size:10.5px;color:#8b95a7;letter-spacing:.04em;margin:16px 0 6px}
+  .sug{display:block;width:100%;text-align:left;border:1px solid #e3e8f0;background:#fff;border-radius:10px;padding:7px 10px;margin-bottom:6px;font-family:inherit}
+  .sug b{display:block;font-size:11.5px;color:#1f2937;font-weight:600}
+  .sug span{display:block;font-size:10.5px;color:#8b95a7;margin-top:1px}
+
+  .msg-u{margin:12px 0 0 auto;width:fit-content;max-width:88%;background:linear-gradient(90deg,#3e6be0,#5b7cf0);color:#fff;
+    border-radius:12px 12px 4px 12px;padding:7px 11px;font-size:11.5px;line-height:1.65}
+  .msg-a{display:flex;gap:7px;margin-top:10px}
+  .msg-a .bubble{background:#f4f7fc;border-radius:4px 12px 12px 12px;padding:7px 11px;font-size:11.5px;line-height:1.65;color:#1f2937}
+
+  .plan{border:1px solid #d7e0f3;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(20,40,80,.05);overflow:hidden;margin-top:10px}
+  .pl-h{display:flex;align-items:center;gap:6px;padding:9px 11px;background:#f4f7fe;border-bottom:1px solid #e3eaf8}
+  .pl-t{font-weight:700;font-size:12px}
+  .pl-n{font-size:10.5px;color:#3e6be0;background:#e8eefe;border-radius:999px;padding:1px 8px;font-weight:600}
+  .gate{margin-left:auto;font-size:10.5px;color:#0e9f6e;background:#e7f7ef;border-radius:999px;padding:1px 8px;font-weight:600}
+  .pl-g{padding:8px 11px 5px;border-bottom:1px dashed #e6ecf7}
+  .pl-gh{font-size:11.5px;font-weight:700;color:#2b3954;display:flex;align-items:center;gap:6px;margin-bottom:3px}
+  .pl-gh .gi{width:16px;height:16px;border-radius:5px;background:#eef3ff;color:#3e6be0;font-size:9px;display:inline-flex;align-items:center;justify-content:center}
+  .pl-r{display:flex;align-items:center;gap:5px;font-size:11px;line-height:2;padding-left:22px;flex-wrap:wrap}
+  .pl-r .k{width:58px;color:#8b95a7;flex-shrink:0}
+  .pl-r .b{color:#7b8698;text-decoration:line-through;text-decoration-color:#c3cbdb}
+  .pl-r .a{color:#2547a8;font-weight:700}
+  .pl-r .ar{color:#b7c0d2}
+  .sw{width:11px;height:11px;border-radius:3px;display:inline-block;flex-shrink:0}
+  .pl-f{display:flex;align-items:center;gap:6px;padding:9px 11px 4px}
+  .apply{background:linear-gradient(90deg,#3e6be0,#6d8df5);color:#fff;border:0;border-radius:8px;font-size:11.5px;padding:7px 13px;font-weight:700;font-family:inherit}
+  .ghost{background:#fff;border:1px solid #d5ddeb;border-radius:8px;color:#4b5568;font-size:11.5px;padding:6px 10px;font-family:inherit}
+  .lnk2{border:0;background:transparent;color:#3e6be0;font-size:11px;padding:0;font-family:inherit;font-weight:600}
+  .pl-note{padding:4px 11px 10px;font-size:10px;color:#9aa3b2}
+  .plan.done{border-color:#bfe8d4}
+  .plan.done .pl-h{background:#eefaf4;border-bottom-color:#d9f2e5}
+  .done-t{font-weight:700;font-size:12px;color:#0f8a5f}
+  .plan.done .pl-h .lnk2{margin-left:auto}
+  .pl-sub{padding:8px 11px;font-size:10.5px;color:#6b7689;line-height:1.7}
+
+  .ai-in{border-top:1px solid #e8edf5;padding:10px 12px 12px;background:#fff}
+  .ta{border:1px solid #cfd8e9;border-radius:10px;min-height:62px;padding:8px 10px;font-size:11.5px;color:#141a26;line-height:1.6;background:#fff}
+  .ta.focus{border-color:#3e6be0;box-shadow:0 0 0 3px rgba(62,107,224,.12)}
+  .ta .ph1{color:#9aa3b2}
+  .ta .caret{display:inline-block;width:1.5px;height:12px;background:#3e6be0;vertical-align:-2px;margin-left:1px}
+  .in-row{display:flex;align-items:center;justify-content:space-between;margin-top:7px}
+  .ih{font-size:10px;color:#9aa3b2}
+  .send{background:linear-gradient(90deg,#3e6be0,#6d8df5);color:#fff;border:0;border-radius:9px;padding:6px 13px;font-size:11.5px;font-weight:700;font-family:inherit}
+  .send.off{background:#dfe5f0;color:#fff}
+
+  /* ---------- 1:1 细节 ---------- */
+  .detail-row{display:grid;grid-template-columns:1.05fr 1fr;gap:14px;margin-top:12px}
+  @media (max-width:960px){.detail-row{grid-template-columns:1fr}}
+  .detail{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .detail h4{margin:0 0 4px;font-size:13.5px}
+  .detail .ds{font-size:12px;color:var(--mute);margin:0 0 10px}
+  .dline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+  .cap{font-size:11px;color:var(--mute2);margin:10px 0 2px;letter-spacing:.03em}
+  .menu-mock{border:1px solid #e3e8f0;border-radius:12px;background:#fff;box-shadow:0 8px 22px rgba(20,40,80,.08);padding:6px;width:220px;font-size:12px;color:#374151}
+  .menu-mock div{padding:4px 8px;border-radius:7px;display:flex;gap:6px;align-items:center}
+  .menu-mock div.hl{background:#eef3ff;color:#2547a8;font-weight:600}
+  .menu-mock div.sep{height:1px;background:#eef1f6;padding:0;margin:4px 0}
+  .pill-mock{display:inline-flex;align-items:center;gap:4px;background:#101828;color:#fff;font-size:11.5px;padding:5px 11px;border-radius:999px;box-shadow:0 4px 12px rgba(16,24,40,.22)}
+  .pill-mock b{color:#9ec0ff}
+
+  .q{border-top:1px solid var(--line);padding:16px 0 6px}
+  .q:first-child{border-top:none;padding-top:2px}
+  .qh{font-weight:600;font-size:14px}
+  .qn{display:inline-flex;width:20px;height:20px;border-radius:6px;background:#eef3fe;color:var(--brand2);
+    font-size:11px;font-weight:700;align-items:center;justify-content:center;margin-right:7px;vertical-align:1px}
+  .q p{margin:4px 0 8px;color:var(--mute);font-size:12.5px}
+  .opts{display:grid;gap:6px}
+  .opt{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12.5px;background:#fbfcff}
+  .opt.rec{border-color:#9db8f4;background:#eef4ff;color:var(--ink2)}
+  .opt b{font-weight:600}
+  .rec-tag{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;color:#3e6be0;background:#dde8ff;border-radius:999px;padding:0 7px}
+
+  ul.check{margin:6px 0 0;padding-left:0;list-style:none;font-size:13px}
+  ul.check li{padding:5px 0 5px 22px;position:relative;border-bottom:1px dashed #eef1f6}
+  ul.check li:last-child{border-bottom:none}
+  ul.check li:before{content:"✓";position:absolute;left:2px;top:5px;color:#0e9f6e;font-weight:700}
+  .files{font-size:12.5px;line-height:2;color:var(--ink2);margin:6px 0 0}
+  .files span{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;background:#f2f5fb;border:1px solid #e4eaf4;border-radius:5px;padding:1px 5px;color:#2a3a58;margin-right:6px}
+
+  footer{color:var(--mute);font-size:12px;text-align:center;margin-top:34px}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">Asoar · 第二十四轮 · 编辑器内 AI 助手 · 效果图确认（代码未改）</div>
+    <h1>选中什么，就让 AI 改什么</h1>
+    <p>现在 Asoar 的 AI 只能从<b>外面</b>接：开 MCP / 写命令行，还得自己查节点 id。这一轮把 AI 请进编辑器——
+      选中<b>表格 / 按钮 / 组件</b>，或随手框一片<b>区域</b>、指一个<b>页面</b>，说一句话 → AI 给出「<b>变更计划</b>」→ 你点应用才真正落到画布，一步可撤销。</p>
+    <div class="hint">依据：v0.3.1 源码核对（Editor.tsx · EditorChrome.tsx · Shell.tsx · src/cli/core/ops.ts）· 下方效果图为高保真示意，不是最终截屏</div>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><b>4 种范围</b><span>页面 · 画板 · 组件/图元 · 区域</span></div>
+    <div class="kpi"><b>3 个入口</b><span>顶栏 ✦ / 框选工具 A / 选中浮条（+ 右键）</span></div>
+    <div class="kpi"><b>2 步落地</b><span>AI 出变更计划 → 你点「应用到画布」</span></div>
+    <div class="kpi"><b>1 次撤销</b><span>应用后 Ctrl+Z 整单回退</span></div>
+  </div>
+
+  <h2><span class="no">1</span>一条指令的旅程</h2>
+  <p class="lead">先在画布上定「改哪里」，再用一句话说「怎么改」。AI 不会直接动你的稿子，先给计划。</p>
+  <div class="flow">
+    <div class="step"><b><span class="n">1</span>圈定范围</b><span>点选表格 / 框选一片区域 / 选整页——面板顶部自动带出范围 chip。</span></div>
+    <div class="step"><b><span class="n">2</span>说一句话</b><span>「把这张表格换成深色主题」「按钮统一成主按钮」。</span></div>
+    <div class="step"><b><span class="n">3</span>AI 出计划</b><span>按对象分组，逐条列「字段：改前 → 改后」，并自动体检。</span></div>
+    <div class="step"><b><span class="n">4</span>预览 / 应用</b><span>画布上高亮 AI 预览；点「应用到画布」才真正生效。</span></div>
+    <div class="step"><b><span class="n">5</span>撤销或继续</b><span>Ctrl+Z 一次撤销整单；继续对话接着改。</span></div>
+  </div>
+
+  <h2><span class="no">2</span>效果图（4 屏）</h2>
+  <p class="lead">1440 × 900 窗口等比示意：左图层栏不变、右栏在「属性 | ✦ AI」之间切换，画布中间多一个「✦ 框选」工具。橙色圆点对应图下标注。</p>
+
+  <!-- 图 1 -->
+  <figure class="shot" id="s1">
+    <div class="shot-hd">
+      <span class="shot-no">图 1</span>
+      <div><h3>选中谁，就改谁</h3><p>选中画布里的「表格 · 持仓列表」→ AI 面板的作用范围自动带上它，并给出针对这张表格的建议。</p></div>
+    </div>
+    <div class="shot-frame"><div class="win" data-shot="1"></div></div>
+    <figcaption class="legend">
+      <span><i>1</i>顶栏新增 <b>✦ AI</b> 按钮（Ctrl+I）：开关右栏 AI 面板</span>
+      <span><i>2</i>选中对象旁的浮条「✦ 让 AI 改它」，一步进面板</span>
+      <span><i>3</i>作用范围 chip：当前选中自动带出，可 × 或改用整页</span>
+      <span><i>4</i>按范围生成的建议，点一下即填入指令</span>
+      <span><i>5</i>一句话输入框，Enter 发送</span>
+    </figcaption>
+  </figure>
+
+  <!-- 图 2 -->
+  <figure class="shot" id="s2">
+    <div class="shot-hd">
+      <span class="shot-no">图 2</span>
+      <div><h3>框一片区域，整块交给 AI</h3><p>点工具坞里的「✦ 框选」（快捷键 A）在画布上拖一个框，框里的对象自动收成范围「区域 · 3 个对象」。</p></div>
+    </div>
+    <div class="shot-frame"><div class="win" data-shot="2"></div></div>
+    <figcaption class="legend">
+      <span><i>1</i>工具坞新增「✦ 框选」工具（A）</span>
+      <span><i>2</i>拖出的区域：虚线框 + 「AI 区域 · 3 个对象」角标</span>
+      <span><i>3</i>范围 chip 变成「区域」，下方列出框里有哪些对象</span>
+      <span><i>4</i>直接写整块区域怎么改</span>
+    </figcaption>
+  </figure>
+
+  <!-- 图 3 -->
+  <figure class="shot" id="s3">
+    <div class="shot-hd">
+      <span class="shot-no">图 3</span>
+      <div><h3>AI 先给变更计划，你点头才动手</h3><p>对话里返回按对象分组的逐条改动（改前 → 改后），画布上同步高亮 AI 预览；确认前工程一个字节都没动。</p></div>
+    </div>
+    <div class="shot-frame"><div class="win" data-shot="3"></div></div>
+    <figcaption class="legend">
+      <span><i>1</i>画布 AI 预览：将要改动的表格 / 按钮虚线高亮 + 角标</span>
+      <span><i>2</i>变更计划卡：按对象分组、逐条「改前 → 改后」，带色块</span>
+      <span><i>3</i>「✓ 体检通过」：应用前先跑一次 asoard gate</span>
+      <span><i>4</i>「应用到画布 / 放弃 / 逐条查看」</span>
+    </figcaption>
+  </figure>
+
+  <!-- 图 4 -->
+  <figure class="shot" id="s4">
+    <div class="shot-hd">
+      <span class="shot-no">图 4</span>
+      <div><h3>应用完成，一步可撤销</h3><p>点「应用到画布」后才真正改：一次进入撤销栈，Ctrl+Z 整体回退；卡片折叠为「✓ 已应用」，可点「撤销本次」。</p></div>
+    </div>
+    <div class="shot-frame"><div class="win" data-shot="4"></div></div>
+    <figcaption class="legend">
+      <span><i>1</i>底部 toast：「已应用 5 处改动 · Ctrl+Z 可撤销」</span>
+      <span><i>2</i>变更卡折叠成「✓ 已应用 · 5 处改动」，右上是「撤销本次」</span>
+      <span><i>3</i>对话继续：接着提下一个要求就行</span>
+    </figcaption>
+  </figure>
+
+  <h2><span class="no">3</span>作用范围怎么指定</h2>
+  <p class="lead">「改哪里」永远排在「改什么」前面。范围来自画布当前的选择，也可以临时换。</p>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:14%">范围</th><th style="width:34%">怎么选</th><th style="width:26%">面板上的 chip</th><th>落到什么</th></tr></thead>
+      <tbody>
+        <tr><td><b>组件 / 图元</b></td><td>画布点选 / 图层面板点选；Ctrl 多选可一次选多个</td><td><code>▦ 表格 · 持仓列表 ×</code></td><td>只改这几个节点的属性、文案、样式</td></tr>
+        <tr><td><b>区域</b></td><td>工具坞「✦ 框选」（<code>A</code>）在画布上拖一个框；Esc 取消</td><td><code>⬚ 区域 · 3 个对象 ×</code></td><td>框内命中的全部对象，逐个改；下方列出清单可核对</td></tr>
+        <tr><td><b>画板</b></td><td>点画板标题或空白处选中整个画板（未选中任何东西时默认就是当前画板）</td><td><code>▣ 画板 · 持仓总览 ×</code></td><td>画板内全部对象 + 画板自身（背景、尺寸、名称）</td></tr>
+        <tr><td><b>页面</b></td><td>范围下拉里选「整页」，或图层面板点页面名</td><td><code>▤ 页面 · 页面 1 ×</code></td><td>本页全部画板；可做「新增画板 / 统一标题字号 / 页面改名」等</td></tr>
+      </tbody>
+    </table>
+    <div class="detail-row">
+      <div class="detail">
+        <h4>范围区的样子</h4>
+        <p class="ds">同一个位置，三种态：单对象 / 区域 / 多选。</p>
+        <div class="cap">① 选中单个表格</div>
+        <div class="chips">
+          <span class="chip"><i class="ci">▦</i>表格 · 持仓列表<em>×</em></span>
+          <button class="chip add">＋ 添加</button>
+        </div>
+        <div class="cap">② 框选一个区域</div>
+        <div class="chips"><span class="chip"><i class="ci">⬚</i>区域 · 3 个对象<em>×</em></span><button class="chip add">改为整页 ▾</button></div>
+        <div class="sc-sub">文字 持仓收益 · 文字 累计收益 · 表格 持仓列表</div>
+        <div class="cap">③ 多选两个对象</div>
+        <div class="chips">
+          <span class="chip"><i class="ci">▦</i>表格 · 持仓列表<em>×</em></span>
+          <span class="chip"><i class="ci">▭</i>按钮 · 确认买入<em>×</em></span>
+          <button class="chip add">＋ 添加</button>
+        </div>
+      </div>
+      <div class="detail">
+        <h4>另外三个入口</h4>
+        <p class="ds">不打开 AI 面板也能「点一下就进来」。</p>
+        <div class="cap">① 选中浮条（选中后在选区旁出现）</div>
+        <div class="dline"><span class="pill-mock"><b>✦</b> 让 AI 改它</span><span style="font-size:11.5px;color:#9aa3b2">点开即带上当前选中</span></div>
+        <div class="cap">② 右键菜单（选中对象后右键）</div>
+        <div class="dline">
+          <div class="menu-mock">
+            <div>复制 <span style="margin-left:auto;color:#9aa3b2">Ctrl+C</span></div>
+            <div>粘贴 <span style="margin-left:auto;color:#9aa3b2">Ctrl+V</span></div>
+            <div>建立组件</div>
+            <div class="sep"></div>
+            <div class="hl"><b>✦</b> 用 AI 修改所选…</div>
+          </div>
+        </div>
+        <div class="cap">③ 快捷指令（面板里的建议，点一下 = 填入指令）</div>
+        <div class="dline" style="gap:6px">
+          <span class="sug" style="width:auto;margin:0"><b>换成深色主题</b></span>
+          <span class="sug" style="width:auto;margin:0"><b>加一列「涨跌幅」</b></span>
+          <span class="sug" style="width:auto;margin:0"><b>按钮改主按钮</b></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2><span class="no">4</span>变更计划卡 1:1 长什么样</h2>
+  <p class="lead">放大到真实像素：每一行都是一条可核对的改动（字段 / 改前 / 改后），不是一大段 AI 自说自话。</p>
+  <div class="detail-row">
+    <div class="detail">
+      <p class="ds" style="margin-bottom:0">待确认态（点击「应用到画布」之前）</p>
+      <div class="plan">
+        <div class="pl-h"><span class="pl-t">变更计划</span><span class="pl-n">5 处改动</span><span class="gate">✓ 体检通过</span></div>
+        <div class="pl-g">
+          <div class="pl-gh"><span class="gi">▦</span>表格 · 持仓列表</div>
+          <div class="pl-r"><span class="k">主题</span><span class="b">浅色</span><span class="ar">→</span><span class="a">深色专业</span></div>
+          <div class="pl-r"><span class="k">表头底色</span><span class="sw" style="background:#F7F8FA;border:1px solid #d8dfeb"></span><span class="b">#F7F8FA</span><span class="ar">→</span><span class="sw" style="background:#0F172A"></span><span class="a">#0F172A</span></div>
+          <div class="pl-r"><span class="k">文字颜色</span><span class="sw" style="background:#1F2937"></span><span class="b">#1F2937</span><span class="ar">→</span><span class="sw" style="background:#E6EDFF"></span><span class="a">#E6EDFF</span></div>
+        </div>
+        <div class="pl-g">
+          <div class="pl-gh"><span class="gi">▭</span>按钮 · 确认买入</div>
+          <div class="pl-r"><span class="k">变体</span><span class="b">次按钮</span><span class="ar">→</span><span class="a">主按钮</span></div>
+          <div class="pl-r"><span class="k">配色</span><span class="sw" style="background:#E8EEFB;border:1px solid #cfd9f0"></span><span class="sw" style="background:#2F56C4"></span><span class="ar">→</span><span class="sw" style="background:#3E6BE0"></span><span class="sw" style="background:#FFFFFF;border:1px solid #d8dfeb"></span><span class="a">品牌蓝 / 白字</span></div>
+        </div>
+        <div class="pl-f">
+          <button class="apply">应用到画布</button>
+          <button class="ghost">放弃</button>
+          <button class="lnk2">逐条查看</button>
+        </div>
+        <div class="pl-note">应用后可 Ctrl+Z 一次撤销 · 只改这 2 个对象</div>
+      </div>
+    </div>
+    <div class="detail">
+      <div class="cap" style="margin-top:0">已应用态（卡片折叠）</div>
+      <div class="plan done">
+        <div class="pl-h"><span class="done-t">✓ 已应用 · 5 处改动</span><span class="lnk2">撤销本次</span></div>
+        <div class="pl-sub">表格 · 持仓列表 → 深色专业 ；按钮 · 确认买入 → 主按钮</div>
+      </div>
+      <div class="cap">输入框（聚焦态）</div>
+      <div class="ta focus">把这块换成深色主题，按钮统一成主按钮<span class="caret"></span></div>
+      <div class="in-row"><span class="ih">Enter 发送 · Shift+Enter 换行 · Esc 退出框选</span><button class="send">↑ 发送</button></div>
+      <div class="cap">空态 / 未配置模型</div>
+      <div class="ta"><span class="ph1">告诉 AI 要怎么改…</span></div>
+      <div class="in-row"><span class="ih">还没连接模型 · <b style="color:#3e6be0">去设置里填一下</b></span><button class="send off">↑ 发送</button></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h3>AI 能改什么（首版 / 后续）</h3>
+    <table>
+      <thead><tr><th style="width:16%">对象</th><th style="width:46%">首版 <span class="tag p0">P0 · 本轮</span></th><th>后续 <span class="tag p1">P1</span></th></tr></thead>
+      <tbody>
+        <tr><td><b>表格</b></td><td>换主题（浅色 / 深色专业 / 其它内置主题）、表头与文字颜色、字号、列增删改 / 列宽 / 对齐、加一列并绑定数据集列</td><td>批量换多张表、表内数据改值（需确认）</td></tr>
+        <tr><td><b>按钮</b></td><td>变体（主 / 次 / 幽灵 / 文字 / 危险 / 链接）、尺寸、圆角、宽度模式、图标、文案、按钮组</td><td>—</td></tr>
+        <tr><td><b>文字 / 图元</b></td><td>文案、字号、颜色、圆角、位置与尺寸、对齐、层级（上移 / 下移）</td><td>批量图标替换</td></tr>
+        <tr><td><b>画板 / 页面</b></td><td>画板改名、背景色 / 背景图、尺寸；页面级：新增画板、复制画板、统一标题字号</td><td>重排页面、批量背景</td></tr>
+        <tr><td><b>交互</b></td><td>不改动（只提示「这块要连交互吗？」）</td><td>加跳转 / 动作队列 / 显示隐藏</td></tr>
+        <tr><td><b>数据集</b></td><td>不改动</td><td>改值 / 加行 / 导入</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">5</span>模型从哪来 &amp; 安全性</h2>
+  <p class="lead">Asoar 目前完全没有内置模型调用（源码实测），所以这一轮要一起补上「AI 服务」设置。</p>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:22%">事项</th><th>做法</th></tr></thead>
+      <tbody>
+        <tr><td><b>模型接入</b></td><td>设置 → 新增「AI 服务」：协议（OpenAI 兼容）、Base URL、API Key、模型名、<b>测试连接</b>。可接 DeepSeek / 通义 / OpenAI 等，默认给一份示例；Key 只存本机（同现有设置存 localStorage），不进工程文件。</td></tr>
+        <tr><td><b>发什么给模型</b></td><td>只发：指令 + <b>作用范围内</b>的节点摘要（id / 名称 / 类型 / 关键属性）+ 可用操作说明。不发整份工程、不发其它页面。</td></tr>
+        <tr><td><b>模型返回什么</b></td><td>只接收结构化「操作清单」（复用现有 <code>asoard</code> 的 ops 与校验规则，同一套 <code>ai-authoring</code> 规范），不接收整份文档。</td></tr>
+        <tr><td><b>怎么保证不乱改</b></td><td>在文档<b>副本</b>上先试跑 ops → 算差异 → 跑 <code>asoard gate</code> 体检 → 生成变更计划卡。点「应用」才写回当前文档并进撤销栈；校验失败就不给应用，直接说明原因。</td></tr>
+        <tr><td><b>没网 / 没配 Key</b></td><td>面板照常打开，显示「还没连接模型 · 去设置里填一下」，发送置灰，其余编辑功能完全不受影响。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">6</span>确认后怎么落地</h2>
+  <p class="lead">改动集中在编辑器壳层与新增的 AI 模块，导出 / 预览 / MCP / CLI 的既有行为不变。</p>
+  <div class="card">
+    <p class="files">
+      <span>src/ui/AIPanel.tsx（新增）</span> AI 面板：范围区 · 对话 · 变更卡 · 输入框<br>
+      <span>src/model/aiAssistant.ts（新增）</span> 范围收集（选区 / 区域 / 画板 / 页面）· ops 试跑与差异 · 变更计划<br>
+      <span>src/model/aiClient.ts（新增）</span> OpenAI 兼容客户端（fetch）· 连接测试<br>
+      <span>src/model/settings.ts</span> 新增 AI 服务设置项（Base URL / Key / 模型）<br>
+      <span>src/ui/Editor.tsx · EditorChrome.tsx · Shell.tsx</span> 顶栏 ✦ AI 开关、右栏「属性 | ✦ AI」页签、工具坞「✦ 框选」、选中浮条 · 右键菜单入口<br>
+      <span>src/canvas/CanvasView.tsx</span> 框选工具（拖框）与区域高亮、AI 预览态描边<br>
+      <span>src/model/store.ts</span> 预览态（不落盘）· 应用后整单进撤销栈<br>
+      <span>src/ui/SettingsDialog.tsx</span> 「AI 服务」设置区 + 测试连接<br>
+      <span>docs/ai-authoring.md · src/mcp/authoring.ts</span> 同步（如新增 op 字段）
+    </p>
+  </div>
+  <div class="card">
+    <h3>验收口径</h3>
+    <ul class="check">
+      <li><b>范围准确：</b>选中表格 → chip 是表格；框选区域 → 只处理框内对象；未选中 → 默认当前画板，可在下拉改「整页」</li>
+      <li><b>先计划后应用：</b>AI 回复后文档未变（脏标记不变），点「应用到画布」才变；点「放弃」什么都不发生</li>
+      <li><b>一步撤销：</b>应用后 Ctrl+Z 一次回到应用前；「撤销本次」等价</li>
+      <li><b>体检把关：</b>会破坏布局的改动（如表格越界）不给应用并说明原因</li>
+      <li><b>不回归：</b>AI 面板关闭时编辑器与现在完全一致；导出 / 预览 / MCP / CLI 老脚本全绿</li>
+      <li><b>未配置模型：</b>面板可用但不发送，引导去设置；填好 Key 测试连接通过后即可用</li>
+    </ul>
+  </div>
+
+  <h2><span class="no">7</span>需要你拍板的 4 件事</h2>
+  <p class="lead">默认按「推荐」走；有不同意见直接说，我再调效果图。</p>
+  <div class="card">
+    <div class="q">
+      <div class="qh"><span class="qn">1</span>模型怎么接</div>
+      <p>内置模型调用要有个来路。</p>
+      <div class="opts">
+        <div class="opt rec"><b>A. 设置里填 OpenAI 兼容 API</b><span class="rec-tag">推荐</span> —— Base URL + Key + 模型名，可接 DeepSeek / 通义 / OpenAI，测试连接一键验证</div>
+        <div class="opt"><b>B. 只复用本机 AI 命令行</b>（Claude Code / Codex 等）—— 不填 Key，但依赖本机已装且要先登录</div>
+        <div class="opt"><b>C. 两种都要</b> —— 设置里二选一，多一份兼容成本</div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">2</span>AI 面板放哪</div>
+      <p>右栏现在固定 300px 给「属性」。</p>
+      <div class="opts">
+        <div class="opt rec"><b>A. 右栏改成「属性 | ✦ AI」页签</b><span class="rec-tag">推荐</span> —— 不新增浮动层，界面最干净；切回属性就消失</div>
+        <div class="opt"><b>B. 右侧独立浮窗</b> —— 属性和 AI 同时看得到，但会挤画布</div>
+        <div class="opt"><b>C. 底部抽屉</b> —— 横向宽、适合长指令，但会压矮画布</div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">3</span>改动怎么落地</div>
+      <p>AI 是「先给计划」还是「直接改」。</p>
+      <div class="opts">
+        <div class="opt rec"><b>A. 先出变更计划，点「应用到画布」才改</b><span class="rec-tag">推荐</span> —— 错了不心疼，符合效果图</div>
+        <div class="opt"><b>B. 直接改，靠 Ctrl+Z 撤销</b> —— 快一点，但容易一口气改乱</div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">4</span>首版做到哪</div>
+      <p>界面词里说的「表格、按钮、页面等等」先覆盖到哪一层。</p>
+      <div class="opts">
+        <div class="opt rec"><b>A. 表格 + 按钮 + 文字/图元 + 画板 / 页面级</b><span class="rec-tag">推荐</span> —— 对应上表 P0 全部</div>
+        <div class="opt"><b>B. A + 交互连线</b> —— 顺带能说「按钮点了跳到收益趋势」</div>
+        <div class="opt"><b>C. A + 数据集改值</b> —— 能说「把第三行金额改成 30 万」</div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Asoar · 第二十四轮 · 编辑器内 AI 助手效果图确认 · 2026-12-22 · 本轮只出效果图，确认后才动代码</footer>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 图标 ---------- */
+  function ic(name, size) {
+    var s = size || 15;
+    var P = {
+      grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+      layers: 'M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4',
+      comp: 'M5 5h9v9H5zM10 10h9v9h-9z',
+      folder: 'M3 7h6l2 2h10v10H3z',
+      star: 'M12 4l2.4 5.4 5.8.6-4.3 3.9 1.2 5.7L12 16.8 6.9 19.6 8.1 13.9 3.8 10l5.8-.6z',
+      gear: 'M12 9a3 3 0 100 6 3 3 0 000-6zM12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.2 5.2l1.8 1.8M17 17l1.8 1.8M18.8 5.2L17 7M7 17l-1.8 1.8',
+      search: 'M10.5 4a6.5 6.5 0 104.2 11.5L20 20.5',
+      cursor: 'M5 3l14 7-6 1.6L11 19z',
+      frame: 'M4 8h16M4 16h16M8 4v16M16 4v16',
+      square: 'M5 5h14v14H5z',
+      circle: 'M12 5a7 7 0 100 14 7 7 0 000-14z',
+      line: 'M5 19L19 5',
+      text: 'M5 6h14M12 6v13M9 19h6',
+      hand: 'M8 13V5a1.5 1.5 0 013 0v6m0-1V4a1.5 1.5 0 013 0v7m0-2V6a1.5 1.5 0 013 0v9a6 6 0 01-6 6 5 5 0 01-4.5-2.5L5 14a1.5 1.5 0 012.5-1.5L8 14z'
+    };
+    if (name === 'spark') {
+      return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="currentColor"><path d="M12 2.6l2 5.9 5.9 2-5.9 2-2 5.9-2-5.9-5.9-2 5.9-2z"/></svg>';
+    }
+    if (name === 'region') {
+      return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="3.5" width="17" height="17" rx="4" stroke-dasharray="3 2.6"/><path d="M12 7.6l1.35 3.05L16.4 12l-3.05 1.35L12 16.4l-1.35-3.05L7.6 12l3.05-1.35z" fill="currentColor" stroke="none"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + P[name] + '"/></svg>';
+  }
+
+  /* ---------- 左侧面板 ---------- */
+  var LAYERS = [
+    ['▢', '顶部渐变'], ['T', '问候'], ['T', '总资产'], ['▢', '收益胶囊'], ['T', '今日收益'],
+    ['▢', '资产总览卡'], ['T', '持仓收益标题'], ['▢', '近30天底'], ['T', '近30天'],
+    ['T', '累计收益标签'], ['T', '累计收益值'], ['∿', '收益迷你曲线'], ['▦', '持仓列表', 1],
+    ['T', '持仓字1'], ['▢', '持仓点1'], ['T', '持仓字2'], ['▢', '持仓点2']
+  ];
+
+  function leftPanel(opts) {
+    var rows = LAYERS.map(function (r) {
+      var cls = 'li' + (r[2] ? ' on' : '');
+      if (opts.region && (r[1] === '持仓收益标题' || r[1] === '累计收益标签' || r[1] === '持仓列表')) cls = 'li ol';
+      return '<div class="' + cls + '"><i>' + r[0] + '</i>' + r[1] + '</div>';
+    }).join('');
+    return '' +
+      '<aside class="lp">' +
+        '<div class="lp-tabs">' +
+          '<button class="on">图层</button><button>组件<i>0</i></button><button>数据<i>0</i></button><button>资源<i>P1</i></button>' +
+        '</div>' +
+        '<div class="lp-pg"><span>页面</span><i>＋</i></div>' +
+        '<div class="lp-pgi">页面 1<i>4 个画板　↑ ↓ ⌫</i></div>' +
+        '<div class="lp-search">' + ic('search', 12) + '搜索图层 / 文案</div>' +
+        '<div class="lp-filter"><span class="on">全部</span><span>画板</span><span>组</span><span>文本</span><span>形状</span></div>' +
+        '<div class="lp-list">' +
+          '<div class="lp-f">▾ 持仓总览</div>' + rows +
+        '</div>' +
+        '<div class="lp-foot"><span>90 个对象</span><span>1 页 · 3 连线</span></div>' +
+      '</aside>';
+  }
+
+  /* ---------- 画板内容 ---------- */
+  function tableHTML(theme, sel, pv) {
+    var cls = 'tw' + (theme === 'dark' ? ' dark' : '') + (pv ? ' pv' : '') + (sel ? ' selw' : '');
+    return '' +
+      '<div class="' + cls + '">' +
+        (pv ? '<div class="pvb">✦ AI 预览 · 3 处</div>' : '') +
+        (sel ? '<div class="selbox"></div>' : '') +
+        '<div class="th"><span>基金名称</span><span>金额</span><span>涨跌</span></div>' +
+        '<div class="tr"><span>稳健增利债券 A</span><span>¥320,000</span><span class="up">+1.2%</span></div>' +
+        '<div class="tr"><span>科创 50ETF</span><span>¥512,300</span><span class="dn">−3.2%</span></div>' +
+        '<div class="tr"><span>黄金 ETF 联接</span><span>¥288,160</span><span class="dn">−0.6%</span></div>' +
+        '<div class="tr"><span>现金管理 7 天</span><span>¥166,000</span><span class="up">+0.3%</span></div>' +
+      '</div>';
+  }
+
+  function frames(cfg) {
+    var c2 = cfg || {};
+    var f1sel = c2.f1Sel ? ' sel' : '';
+    var f1 = '' +
+      '<div class="fr f1' + f1sel + '">' +
+        '<div class="frlbl"><b>持仓总览</b><i>390 × 844</i></div>' +
+        '<div class="ph"><div class="phi">' +
+          '<div class="f1h"><div class="k">持仓总览</div><div class="amt">1,286,240.55</div><div class="gain">今日收益 +2.4% · +30,230.15</div></div>' +
+          '<div class="f1s"><b>持仓收益</b><i>累计 +86,240.55</i></div>' +
+          tableHTML(c2.f1Theme || 'light', !!c2.f1TableSel, !!c2.f1Pv) +
+          '<div class="f1tabs"><b>首页</b><span>行情</span><span>交易</span><span>我的</span></div>' +
+        '</div></div>' +
+        (c2.aipill ? '<div class="aipill"><b>✦</b> 让 AI 改它</div>' : '') +
+        (c2.region ? '<div class="region"><div class="region-lbl">✦ AI 区域 · 3 个对象</div></div>' : '') +
+      '</div>';
+
+    var f2 = '' +
+      '<div class="fr f2">' +
+        '<div class="frlbl"><b>收益趋势</b><i>390 × 844</i></div>' +
+        '<div class="ph"><div class="phi">' +
+          '<div class="f2h"><div class="k">收益趋势</div><div class="amt">+86,240.55</div><div class="sub">近 30 天 · 已跑赢通胀</div>' +
+            '<svg viewBox="0 0 320 110" width="320" height="110" style="display:block;margin-top:8px">' +
+              '<defs><linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ec0ff" stop-opacity=".45"/><stop offset="1" stop-color="#9ec0ff" stop-opacity="0"/></linearGradient></defs>' +
+              '<path d="M8 92 L50 70 L92 78 L134 56 L176 64 L218 38 L260 46 L304 20 L304 110 L8 110 Z" fill="url(#lg1)"/>' +
+              '<path d="M8 92 L50 70 L92 78 L134 56 L176 64 L218 38 L260 46 L304 20" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>' +
+            '</svg>' +
+          '</div>' +
+          '<div class="f2l">' +
+            '<div class="r"><span>稳健增利债券 A</span><b>+12,240.90</b></div>' +
+            '<div class="r"><span>科创 50ETF</span><b>+52,803.50</b></div>' +
+            '<div class="r"><span>现金管理 7 天</span><b>+21,197.05</b></div>' +
+          '</div>' +
+          '<div class="f2cta">查看交易明细</div>' +
+        '</div></div>' +
+      '</div>';
+
+    var f3 = '' +
+      '<div class="fr f3">' +
+        '<div class="frlbl"><b>交易确认</b><i>390 × 844</i></div>' +
+        '<div class="ph"><div class="phi">' +
+          '<div class="f3h">交易确认</div>' +
+          '<div class="f3c">' +
+            '<div class="h">订单摘要</div>' +
+            '<div class="r"><span>基金名称</span><b>稳健增利债券 A</b></div>' +
+            '<div class="r"><span>买入金额</span><b>¥50,000.00</b></div>' +
+            '<div class="r"><span>确认份额</span><b>46,732.16 份</b></div>' +
+            '<div class="r"><span>预计确认</span><b>T+1 工作日</b></div>' +
+            '<div class="due">应付金额<b>¥50,000.00</b></div>' +
+          '</div>' +
+          '<div class="f3n">风险提示：基金过往业绩不预示未来表现，请根据自身风险承受能力谨慎决策。</div>' +
+          '<div class="f3btn' + (c2.f3Primary ? ' primary' : '') + (c2.f3Pv ? ' pv' : '') + '">确认买入' + (c2.f3Pv ? '<div class="pvb">✦ AI 预览 · 2 处</div>' : '') + '</div>' +
+          '<div class="f3sub">取消 · 返回持仓</div>' +
+        '</div></div>' +
+      '</div>';
+
+    return '<div class="frames">' + f1 + f2 + f3 + '</div>';
+  }
+
+  /* ---------- 右侧 AI 面板 ---------- */
+  function panelHead() {
+    return '' +
+      '<div class="rp-tabs"><button class="on">✦ AI 助手</button><button>属性</button></div>' +
+      '<div class="ai-top">' +
+        '<div class="ai-title"><em>✦</em> AI 助手</div>' +
+        '<div class="ai-model"><span class="dot"></span>已连接 · DeepSeek-V3</div>' +
+      '</div>';
+  }
+
+  function inputHTML(opts) {
+    var ta = opts && opts.text
+      ? '<div class="ta focus">' + opts.text + '<span class="caret"></span></div>'
+      : '<div class="ta"><span class="ph1">告诉 AI 要怎么改…</span></div>';
+    var btn = opts && opts.text ? '<button class="send">↑ 发送</button>' : '<button class="send off">↑ 发送</button>';
+    return '' +
+      '<div class="ai-in">' + ta +
+        '<div class="in-row"><span class="ih">' + ((opts && opts.hint) || 'Enter 发送 · Shift+Enter 换行') + '</span>' + btn + '</div>' +
+      '</div>';
+  }
+
+  function panelS1() {
+    return '<aside class="rp">' + panelHead() +
+      '<div class="rp-body">' +
+        '<div class="scope">' +
+          '<div class="sc-h"><span>作用范围</span><button>整页 ▾</button></div>' +
+          '<div class="chips"><span class="chip"><i class="ci">▦</i>表格 · 持仓列表<em>×</em></span><button class="chip add">＋ 添加</button></div>' +
+          '<div class="sc-sub">来自画布当前选中 · 只改范围内的对象</div>' +
+        '</div>' +
+        '<div class="hello"><div class="ava">✦</div>' +
+          '<div><b>想改这里，直接跟我说～</b><p>已识别到选中的「表格 · 持仓列表」，可以换主题、加列、改字号。</p></div>' +
+        '</div>' +
+        '<div class="sugg-t">试试这些</div>' +
+        '<button class="sug"><b>换成深色主题</b><span>深色专业 · 对比度自动校验</span></button>' +
+        '<button class="sug"><b>加一列「涨跌幅」</b><span>绑定数据集列 + 自动排版</span></button>' +
+        '<button class="sug"><b>表头加粗、字号 13</b><span>只改外观，不动数据</span></button>' +
+        '<div class="sc-sub" style="margin-top:14px">AI 只改作用范围内的对象 · 每次先出变更计划，点「应用」才生效</div>' +
+      '</div>' +
+      inputHTML({}) +
+    '</aside>';
+  }
+
+  function panelS2() {
+    return '<aside class="rp">' + panelHead() +
+      '<div class="rp-body">' +
+        '<div class="scope">' +
+          '<div class="sc-h"><span>作用范围</span><button>改为整页 ▾</button></div>' +
+          '<div class="chips"><span class="chip"><i class="ci">⬚</i>区域 · 3 个对象<em>×</em></span></div>' +
+          '<div class="sc-sub">框内命中：文字 持仓收益 · 文字 累计收益 · 表格 持仓列表</div>' +
+        '</div>' +
+        '<div class="hello"><div class="ava">✦</div>' +
+          '<div><b>框好啦～这片区域里 3 个对象我都能改。</b><p>一起说要怎么改就行，我会逐个给计划。</p></div>' +
+        '</div>' +
+        '<div class="sugg-t">试试这些</div>' +
+        '<button class="sug"><b>整体换成深色主题</b><span>表格 + 两行文字一起换</span></button>' +
+        '<button class="sug"><b>字号统一调大一号</b><span>标题 18 · 文字 13</span></button>' +
+        '<button class="sug"><b>表格列宽重新分配</b><span>金额列加宽，不换行</span></button>' +
+      '</div>' +
+      inputHTML({ text: '这里整体换成深色主题，表格换深色专业' }) +
+    '</aside>';
+  }
+
+  var PLAN_HTML = '' +
+    '<div class="plan">' +
+      '<div class="pl-h"><span class="pl-t">变更计划</span><span class="pl-n">5 处改动</span><span class="gate">✓ 体检通过</span></div>' +
+      '<div class="pl-g">' +
+        '<div class="pl-gh"><span class="gi">▦</span>表格 · 持仓列表</div>' +
+        '<div class="pl-r"><span class="k">主题</span><span class="b">浅色</span><span class="ar">→</span><span class="a">深色专业</span></div>' +
+        '<div class="pl-r"><span class="k">表头底色</span><span class="sw" style="background:#F7F8FA;border:1px solid #d8dfeb"></span><span class="b">#F7F8FA</span><span class="ar">→</span><span class="sw" style="background:#0F172A"></span><span class="a">#0F172A</span></div>' +
+        '<div class="pl-r"><span class="k">文字颜色</span><span class="sw" style="background:#1F2937"></span><span class="b">#1F2937</span><span class="ar">→</span><span class="sw" style="background:#E6EDFF"></span><span class="a">#E6EDFF</span></div>' +
+      '</div>' +
+      '<div class="pl-g">' +
+        '<div class="pl-gh"><span class="gi">▭</span>按钮 · 确认买入</div>' +
+        '<div class="pl-r"><span class="k">变体</span><span class="b">次按钮</span><span class="ar">→</span><span class="a">主按钮</span></div>' +
+        '<div class="pl-r"><span class="k">配色</span><span class="sw" style="background:#E8EEFB;border:1px solid #cfd9f0"></span><span class="sw" style="background:#2F56C4"></span><span class="ar">→</span><span class="sw" style="background:#3E6BE0"></span><span class="sw" style="background:#FFFFFF;border:1px solid #d8dfeb"></span><span class="a">品牌蓝 / 白字</span></div>' +
+      '</div>' +
+      '<div class="pl-f">' +
+        '<button class="apply">应用到画布</button>' +
+        '<button class="ghost">放弃</button>' +
+        '<button class="lnk2">逐条查看</button>' +
+      '</div>' +
+      '<div class="pl-note">应用后可 Ctrl+Z 一次撤销 · 只改这 2 个对象</div>' +
+    '</div>';
+
+  function panelS3() {
+    return '<aside class="rp">' + panelHead() +
+      '<div class="rp-body">' +
+        '<div class="scope">' +
+          '<div class="sc-h"><span>作用范围</span><button>整页 ▾</button></div>' +
+          '<div class="chips">' +
+            '<span class="chip"><i class="ci">▦</i>表格 · 持仓列表<em>×</em></span>' +
+            '<span class="chip"><i class="ci">▭</i>按钮 · 确认买入<em>×</em></span>' +
+          '</div>' +
+          '<div class="sc-sub">2 个对象 · 5 处改动等待确认</div>' +
+        '</div>' +
+        '<div class="msg-u">把这块换成深色主题，按钮统一成主按钮</div>' +
+        '<div class="msg-a"><div class="ava">✦</div><div class="bubble">看懂啦～准备改 <b>2 个对象、5 处</b>，先给你看变更计划：</div></div>' +
+        PLAN_HTML +
+      '</div>' +
+      inputHTML({}) +
+    '</aside>';
+  }
+
+  function panelS4() {
+    return '<aside class="rp">' + panelHead() +
+      '<div class="rp-body">' +
+        '<div class="scope">' +
+          '<div class="sc-h"><span>作用范围</span><button>整页 ▾</button></div>' +
+          '<div class="chips">' +
+            '<span class="chip"><i class="ci">▦</i>表格 · 持仓列表<em>×</em></span>' +
+            '<span class="chip"><i class="ci">▭</i>按钮 · 确认买入<em>×</em></span>' +
+          '</div>' +
+          '<div class="sc-sub">2 个对象 · 上次改动已应用</div>' +
+        '</div>' +
+        '<div class="msg-u">把这块换成深色主题，按钮统一成主按钮</div>' +
+        '<div class="plan done">' +
+          '<div class="pl-h"><span class="done-t">✓ 已应用 · 5 处改动</span><span class="lnk2">撤销本次</span></div>' +
+          '<div class="pl-sub">表格 · 持仓列表 → 深色专业 ；按钮 · 确认买入 → 主按钮</div>' +
+        '</div>' +
+        '<div class="msg-a"><div class="ava">✦</div><div class="bubble">好咯～都换好啦，还要改哪里继续跟我说就行。</div></div>' +
+      '</div>' +
+      inputHTML({}) +
+    '</aside>';
+  }
+
+  /* ---------- 顶栏 / 工具坞 ---------- */
+  function topbar() {
+    return '' +
+      '<div class="t-arrow">←</div>' +
+      '<div class="t-file"><b>未命名原型</b><i><b>●</b> 已保存 13:08</i></div>' +
+      '<div class="t-right">' +
+        '<span class="t-ic">↶</span><span class="t-ic dim">↷</span>' +
+        '<span class="t-q">?</span>' +
+        '<button class="t-btn ai on">✦ AI</button>' +
+        '<button class="t-btn">▷ 预览</button>' +
+        '<button class="t-btn pri">⤓ 导出 HTML</button>' +
+      '</div>';
+  }
+
+  function dock(regionOn) {
+    return '' +
+      '<div class="dock">' +
+        '<div class="seg2"><b>设计</b><span>原型</span></div>' +
+        '<span class="dv"></span>' +
+        '<span class="ti on">' + ic('cursor', 16) + '</span>' +
+        '<span class="ti">' + ic('frame', 16) + '</span>' +
+        '<span class="ti">' + ic('square', 16) + '</span>' +
+        '<span class="ti">' + ic('circle', 16) + '</span>' +
+        '<span class="ti">' + ic('line', 16) + '</span>' +
+        '<span class="ti">' + ic('text', 16) + '</span>' +
+        '<span class="ti">' + ic('hand', 16) + '</span>' +
+        '<span class="ti new' + (regionOn ? ' on' : '') + '" title="AI 框选（A）">' + ic('region', 17) + '</span>' +
+      '</div>';
+  }
+
+  /* ---------- 一屏完整编辑器 ---------- */
+  function chrome(cfg) {
+    return '' +
+      '<nav class="rail">' +
+        '<div class="rail-logo">A</div>' +
+        '<button class="rb">' + ic('grid', 17) + '</button>' +
+        '<button class="rb on">' + ic('layers', 17) + '</button>' +
+        '<button class="rb">' + ic('comp', 17) + '</button>' +
+        '<button class="rb">' + ic('folder', 17) + '</button>' +
+        '<button class="rb">' + ic('star', 17) + '</button>' +
+        '<div class="rsep"></div><div class="rfoot"></div>' +
+        '<button class="rb">' + ic('gear', 16) + '</button>' +
+        '<div class="ruser">李</div>' +
+      '</nav>' +
+      '<div class="main">' +
+        '<header class="top">' + topbar() + '</header>' +
+        '<div class="body">' +
+          leftPanel({ region: !!cfg.region }) +
+          '<div class="stage">' +
+            frames(cfg) +
+            dock(!!cfg.region) +
+            '<div class="zoom"><span>−</span><b>50%</b><span>＋</span><i>适应</i></div>' +
+            '<div class="tb-hint"' + (cfg.hint === false ? ' style="display:none"' : '') + '>V 选择 · F 画板 · R 矩形 · T 文字 · A AI 框选 · 空格拖拽</div>' +
+          '</div>' +
+          cfg.panel +
+        '</div>' +
+        '<footer class="st"></footer>' +
+      '</div>' +
+      (cfg.toast || '');
+  }
+
+  var SHOTS = {
+    1: {
+      region: false,
+      f1Sel: false,
+      f1TableSel: true,
+      aipill: true,
+      panel: panelS1(),
+      calls: [
+        { n: 1, sel: '.t-btn.ai', dx: -7, dy: 22 },
+        { n: 2, sel: '.aipill', dx: -10, dy: 30 },
+        { n: 3, sel: '.scope', dx: -12, dy: -12 },
+        { n: 4, sel: '.sugg-t', dx: -16, dy: -1 },
+        { n: 5, sel: '.ai-in', dx: -16, dy: -4 }
+      ]
+    },
+    2: {
+      region: true,
+      panel: panelS2(),
+      calls: [
+        { n: 1, sel: '.ti.new', dx: 34, dy: 2 },
+        { n: 2, sel: '.region', dx: 206, dy: -30 },
+        { n: 3, sel: '.scope', dx: -12, dy: -12 },
+        { n: 4, sel: '.ai-in', dx: -16, dy: -4 }
+      ]
+    },
+    3: {
+      region: false,
+      f1Theme: 'dark',
+      f1Pv: true,
+      f3Primary: true,
+      f3Pv: true,
+      panel: panelS3(),
+      calls: [
+        { n: 1, sel: '.fr.f1', dx: -16, dy: 26 },
+        { n: 2, sel: '.pl-g', dx: -22, dy: 2 },
+        { n: 3, sel: '.gate', dx: 4, dy: -24 },
+        { n: 4, sel: '.pl-f', dx: -24, dy: 0 }
+      ]
+    },
+    4: {
+      region: false,
+      f1Theme: 'dark',
+      f3Primary: true,
+      hint: false,
+      panel: panelS4(),
+      toast: '<div class="toast"><span class="tk">✓</span> 已应用 5 处改动 · Ctrl+Z 可撤销 <button>查看</button></div>',
+      calls: [
+        { n: 1, sel: '.toast', dx: -12, dy: -8 },
+        { n: 2, sel: '.plan.done', dx: -12, dy: -12 },
+        { n: 3, sel: '.msg-a', dx: -16, dy: 0 }
+      ]
+    }
+  };
+
+  var STATUS = {
+    1: ['页面 1 · 画板 3 · 选中 持仓列表', '持仓总览 · 390 × 844', '90 个对象 · 网格 24px'],
+    2: ['页面 1 · 画板 3 · 框选 3 个对象', '持仓总览 · 390 × 844', '90 个对象 · 网格 24px'],
+    3: ['页面 1 · 画板 3 · 2 个对象 · 预览中', '持仓总览 · 390 × 844', '90 个对象 · 网格 24px'],
+    4: ['页面 1 · 画板 3 · 已应用 5 处改动', '持仓总览 · 390 × 844', '90 个对象 · 网格 24px']
+  };
+
+  /* ---------- 渲染 + 等比缩放 ---------- */
+  function fit() {
+    var framesEl = document.querySelectorAll('.shot-frame');
+    for (var i = 0; i < framesEl.length; i++) {
+      var fr = framesEl[i];
+      var w = fr.clientWidth;
+      if (!w) continue;
+      var s = w / 1440;
+      fr.style.height = Math.round(900 * s) + 'px';
+      var win = fr.querySelector('.win');
+      if (win) win.style.transform = 'scale(' + s + ')';
+    }
+  }
+
+  /* 标注圆点：按目标元素的实际位置摆（超长文本换行/窗口宽度变了也不会错位）。 */
+  function placeCalls(win, calls) {
+    var wr = win.getBoundingClientRect();
+    var s = wr.width / 1440;
+    if (!s) return;
+    (calls || []).forEach(function (c) {
+      var hit = win.querySelector(c.sel);
+      if (!hit) return;
+      var r = hit.getBoundingClientRect();
+      var dot = document.createElement('div');
+      dot.className = 'call';
+      dot.textContent = c.n;
+      dot.style.left = Math.round((r.left - wr.left) / s + (c.dx || 0)) + 'px';
+      dot.style.top = Math.round((r.top - wr.top) / s + (c.dy || 0)) + 'px';
+      win.appendChild(dot);
+    });
+  }
+
+  function render() {
+    var wins = document.querySelectorAll('.win[data-shot]');
+    for (var i = 0; i < wins.length; i++) {
+      var el = wins[i];
+      var n = el.getAttribute('data-shot');
+      var cfg = SHOTS[n];
+      if (!cfg) continue;
+      el.innerHTML = chrome(cfg);
+      var st = el.querySelector('.st');
+      var t = STATUS[n];
+      st.innerHTML = '<span>' + t[0] + '</span><span>' + t[1] + '</span><span class="sr">' + t[2] + '</span>';
+    }
+    fit();
+    for (var j = 0; j < wins.length; j++) {
+      var w2 = wins[j];
+      placeCalls(w2, SHOTS[w2.getAttribute('data-shot')].calls);
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render);
+  else render();
+  window.addEventListener('resize', fit);
+})();
+</script>
+</body>
+</html>

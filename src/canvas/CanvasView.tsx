@@ -41,6 +41,8 @@ type DragState =
   | { kind: 'pan'; lastX: number; lastY: number }
   | { kind: 'move'; lastWorld: { x: number; y: number }; moved: boolean; targets: SnapLine[]; host: SceneNode | null }
   | { kind: 'marquee'; start: { x: number; y: number }; current: { x: number; y: number } }
+  // 第二十四轮：AI 框选（拖一个虚线框把区域内的对象交给 AI 面板改）
+  | { kind: 'region'; start: { x: number; y: number }; current: { x: number; y: number } }
   | {
       kind: 'resize';
       id: string;
@@ -127,7 +129,9 @@ export function CanvasView({ store }: { store: EditorStore }): JSX.Element {
         if (!renderer || !layer) return;
         const drag = dragRef.current;
         const marquee =
-          drag?.kind === 'marquee' ? normalizeRect(drag.start, drag.current) : null;
+          drag?.kind === 'marquee' || drag?.kind === 'region'
+            ? normalizeRect(drag.start, drag.current)
+            : null;
         const linkDrag =
           drag?.kind === 'link'
             ? { sourceId: drag.sourceId, x: drag.current.x, y: drag.current.y, retargetFrom: null }
@@ -148,6 +152,10 @@ export function CanvasView({ store }: { store: EditorStore }): JSX.Element {
           guides: store.snapGuides,
           // S1：游离层要突破画板裁剪继续画，并带虚线标记。
           looseIds: store.looseRoots().map((n) => n.id),
+          // 第二十五轮 R10：展开滚动区（滚动帧不被裁掉）。
+          unfoldScroll: store.unfoldScroll,
+          // 第二十五轮 R13：幽灵显示隐藏层。
+          ghostHidden: store.ghostHidden,
           // A4：贴边时点亮对应的画板边。
           edgeHint:
             store.dragInfo?.nearEdge && store.dragInfo.frameId
@@ -274,6 +282,12 @@ export function CanvasView({ store }: { store: EditorStore }): JSX.Element {
       return;
     }
     if (e.button !== 0) return;
+
+    // 第二十四轮：AI 框选——拖出虚线框，松手时把区域内对象交给 AI 面板（不改选区）。
+    if (store.tool === 'ai-region') {
+      dragRef.current = { kind: 'region', start: world, current: world };
+      return;
+    }
 
     if (store.tool === 'frame' || store.tool === 'rect' || store.tool === 'ellipse' || store.tool === 'line' || store.tool === 'text') {
       dragRef.current = { kind: 'create', tool: store.tool, start: world, current: world };
@@ -524,7 +538,8 @@ export function CanvasView({ store }: { store: EditorStore }): JSX.Element {
       }
       case 'create':
       case 'link':
-      case 'linkend': {
+      case 'linkend':
+      case 'region': {
         drag.current = world;
         store.touch();
         break;
@@ -573,6 +588,31 @@ export function CanvasView({ store }: { store: EditorStore }): JSX.Element {
         else store.addShape(drag.tool, bounds);
       });
       store.setTool('select');
+    } else if (drag.kind === 'region') {
+      // 第二十四轮：AI 框选松手 → 收集区域内顶层对象 → 设范围并打开 AI 面板。
+      const rect = normalizeRect(drag.start, drag.current);
+      if (rect.w < 6 || rect.h < 6) {
+        store.showHint('拖一个框，圈出要改的区域');
+        return;
+      }
+      const picked: NodeId[] = [];
+      for (const frame of store.pageFrames()) {
+        if (!frame.visible) continue;
+        for (const n of descendantsOf(store.doc, frame.id)) {
+          if (!n.visible || n.locked) continue;
+          if (!rectIntersects(rect, n)) continue;
+          const outer = store.outermostId(n.id);
+          if (outer && !picked.includes(outer)) picked.push(outer);
+        }
+      }
+      if (!picked.length) {
+        store.showHint('框里没有对象，换个位置再框一次');
+        return;
+      }
+      store.setAiRegion(rect, picked);
+      store.setTool('select');
+      store.openAi();
+      store.showHint(`已圈选区域 · ${picked.length} 个对象，在右栏告诉 AI 怎么改`);
     } else if (drag.kind === 'link') {
       const target = store.frameAt(world.x, world.y);
       const source = store.doc.nodes[drag.sourceId];
@@ -601,7 +641,14 @@ export function CanvasView({ store }: { store: EditorStore }): JSX.Element {
       !store.instanceRootOf(single.id);
     const looseCount = store.looseRoots().length;
     return [
+      {
+        label: '✦ 让 AI 改这个',
+        onSelect: () => store.openAi({ scope: { kind: 'selection' } }),
+      },
+      SEP,
       { label: '复制', shortcut: 'Ctrl+C', onSelect: () => store.copySelection() },
+      { label: '复制名称', disabled: !single, onSelect: () => single && store.copyNodeName(single.id) },
+      { label: '复制文字', disabled: !single, onSelect: () => single && store.copyNodeText(single.id) },
       { label: '剪切', shortcut: 'Ctrl+X', onSelect: () => store.cutSelection() },
       { label: '粘贴', shortcut: 'Ctrl+V', disabled: !store.canPaste(), onSelect: () => store.paste() },
       { label: '重复', shortcut: 'Ctrl+D', onSelect: () => store.duplicateSelection() },
@@ -653,6 +700,11 @@ export function CanvasView({ store }: { store: EditorStore }): JSX.Element {
       },
       { label: '粘贴', shortcut: 'Ctrl+V', disabled: !store.canPaste(), onSelect: () => store.paste() },
       SEP,
+      {
+        label: store.activeFrame() ? '✦ 用 AI 改这个画板' : '✦ 用 AI 改这个页面',
+        onSelect: () => store.openAi({ scope: store.activeFrame() ? { kind: 'frame' } : { kind: 'page' } }),
+      },
+      SEP,
       { label: '全选', shortcut: 'Ctrl+A', onSelect: () => store.selectAll() },
       { label: '适应全部', shortcut: 'Ctrl+1', onSelect: () => store.fitTo(store.stageSize.w, store.stageSize.h) },
     ];
@@ -678,6 +730,14 @@ export function CanvasView({ store }: { store: EditorStore }): JSX.Element {
     const hit = store.hitTest(world.x, world.y);
     if (!hit || hit.type === 'frame') return;
     if (hit.type === 'text') {
+      // 第十七轮：文字在容器（浮窗容器 / 动态面板状态 / 组件 / 编组）里时，
+      // 一次双击 = 先进入所在容器 + 直接进入该文字编辑（Esc 后退回容器内选图层）。
+      if (!store.isolationRootId || !store.isInIsolation(hit.id)) {
+        const cont = store.containerOf(hit.id);
+        if (cont && cont.id !== hit.id && cont.type !== 'frame' && store.isolationRootId !== cont.id) {
+          store.enterIsolation(cont.id);
+        }
+      }
       store.setSelection([hit.id]);
       store.setEditingText(hit.id);
       return;
@@ -779,7 +839,9 @@ export function CanvasView({ store }: { store: EditorStore }): JSX.Element {
         if (!rect) return;
         const vp = store.viewport;
         const world = { x: (e.clientX - rect.left) / vp.zoom + vp.x, y: (e.clientY - rect.top) / vp.zoom + vp.y };
-        const frame = store.frameAt(world.x, world.y);
+        // 第十七轮：正在容器里编辑时，落点与裁剪按当前容器（浮窗 / 动态面板状态 / 组件）算。
+        const iso = store.editingContainer();
+        const frame = iso ?? store.frameAt(world.x, world.y);
         if (frame) {
           // 预览位置与真正落点同口径（insertPreset 的夹取规则），所见即所得。
           setDropGhost({
@@ -811,7 +873,7 @@ export function CanvasView({ store }: { store: EditorStore }): JSX.Element {
         const vp = store.viewport;
         const world = { x: (e.clientX - rect.left) / vp.zoom + vp.x, y: (e.clientY - rect.top) / vp.zoom + vp.y };
         // 拖到画板外不插入：组件必须有宿主画板，否则下次切页就找不到它。
-        if (!store.frameAt(world.x, world.y)) {
+        if (!store.editingContainer() && !store.frameAt(world.x, world.y)) {
           store.showHint('拖到画板内才能放置组件');
           return;
         }
@@ -830,6 +892,9 @@ export function CanvasView({ store }: { store: EditorStore }): JSX.Element {
       {error && <div className="as-canvas-error">{error}</div>}
       <HoverBadge store={store} />
       <DragReadout store={store} />
+      {/* 第二十四轮：AI 区域虚线框 + 选中浮条「✦ 让 AI 改它」 */}
+      <AIRegionOverlay store={store} />
+      <AIPill store={store} />
       {/* 第五轮：表格列尺 / 行号 / 列宽拖拽，只在选中表格（或表内图层）时出现 */}
       <TableRuler store={store} />
       {dropGhost && <PresetDropGhost store={store} ghost={dropGhost} />}
@@ -1082,14 +1147,40 @@ function CanvasHud({
 }): JSX.Element {
   useStoreVersion(store);
   const [menu, setMenu] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const { w, h } = getSize();
   const pct = Math.round(store.viewport.zoom * 100);
+
+  // 缩放下拉：点外面 / 按 Esc 都要收起（此前只能再点一次 70% 或选一项）。
+  useEffect(() => {
+    if (!menu) return;
+    const onDown = (e: PointerEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setMenu(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // 捕获阶段先收菜单并拦掉冒泡：Esc 只关下拉，不顺手把画布选区也清掉。
+      e.stopPropagation();
+      setMenu(false);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [menu]);
   const pick = (fn: () => void) => {
     fn();
     setMenu(false);
   };
   return (
-    <div className="as-zoom-hud" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+    <div
+      ref={wrapRef}
+      className="as-zoom-hud"
+      onPointerDown={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+    >
       <button type="button" className="hud-btn" onClick={() => store.zoomAt(1 / 1.2, w / 2, h / 2)} title="缩小">
         −
       </button>
@@ -1142,5 +1233,73 @@ function CanvasHud({
         适应
       </button>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 第二十四轮：AI 框选区域虚线框 + 选中浮条「✦ 让 AI 改它」                  */
+/* ------------------------------------------------------------------ */
+
+/** 框选后的区域提示框：位置随视口缩放（世界坐标 → 屏幕坐标）。 */
+function AIRegionOverlay({ store }: { store: EditorStore }): JSX.Element | null {
+  useStoreVersion(store);
+  const region = store.aiRegion;
+  if (!region) return null;
+  const vp = store.viewport;
+  const left = (region.rect.x - vp.x) * vp.zoom;
+  const top = (region.rect.y - vp.y) * vp.zoom;
+  const w = region.rect.w * vp.zoom;
+  const h = region.rect.h * vp.zoom;
+  return (
+    <div
+      className="as-ai-region"
+      data-ai-region={region.ids.length}
+      style={{ left, top, width: w, height: h }}
+      aria-hidden
+    >
+      <div className="as-ai-region-lbl">
+        <b>✦</b> AI 区域 · {region.ids.length} 个对象
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 选中对象旁的浮条：点一下 = 打开右栏 AI 面板并把作用范围设为当前选区。
+ * 只在设计模式 / 选择工具 / 非文字编辑时出现，避免挡着拖拽与输入。
+ */
+function AIPill({ store }: { store: EditorStore }): JSX.Element | null {
+  useStoreVersion(store);
+  if (store.mode === 'prototype' || store.tool !== 'select') return null;
+  if (store.editingTextId || store.selection.length === 0) return null;
+  const b = nodesBounds(store.moveSet(store.selection));
+  if (!b) return null;
+  const vp = store.viewport;
+  const stage = store.stageSize;
+  if (!stage.w || !stage.h) return null;
+  const sx = (b.x - vp.x) * vp.zoom;
+  const sy = (b.y - vp.y) * vp.zoom;
+  const sw = b.w * vp.zoom;
+  const sh = b.h * vp.zoom;
+  const pillW = 104;
+  let top = sy - 32;
+  if (top < 52) top = Math.min(stage.h - 34, sy + sh + 8);
+  const left = Math.max(6, Math.min(Math.max(6, stage.w - pillW - 6), sx + sw - pillW));
+  return (
+    <button
+      type="button"
+      className="as-ai-pill"
+      data-ai-pill="1"
+      style={{ left, top }}
+      title="让 AI 改它（选中什么就改什么）"
+      onPointerDown={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        store.openAi({ scope: { kind: 'selection' } });
+      }}
+    >
+      <b>✦</b> 让 AI 改它
+    </button>
   );
 }

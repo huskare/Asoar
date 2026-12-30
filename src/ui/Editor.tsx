@@ -7,12 +7,15 @@ import { LayersPanel, type PanelTab } from './LayersPanel';
 import { Rail, type RailKey } from './Shell';
 import { Inspector } from './Inspector';
 import { ExportDialog } from './ExportDialog';
+import { TidyDialog } from './TidyDialog';
 import { PreviewModal } from './PreviewModal';
 import { TextEditor } from './TextEditor';
 import { ToastStack, useToasts } from './common';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { NewDocDialog } from './NewDocDialog';
+import { SettingsDialog } from './SettingsDialog';
 import { useEditorShortcuts } from './shortcuts';
+import { loadSettings } from '../model/settings';
 import { useStoreVersion } from '../model/useStore';
 import { exportHtml, runGate } from '../export/exporter';
 // 预设组件清单仅用于自动化验证读取（面板自己也会 import 同一份常量的子集）。
@@ -39,9 +42,12 @@ export function Editor({
   useStoreVersion(store);
   const [preview, setPreview] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [tidyOpen, setTidyOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [panelTab, setPanelTab] = useState<PanelTab>('layers');
+  const [displayName, setDisplayName] = useState(() => loadSettings().displayName);
   const { toasts, push } = useToasts();
 
   // T2：快捷键提示是画布底部的浮条，首次进入占位 8 秒后淡出（按 ? 或点顶栏「?」唤回）。
@@ -74,6 +80,10 @@ export function Editor({
   const showPreview = useCallback(() => setPreview(true), []);
   const showExport = useCallback(() => setExportOpen(true), []);
   const showShortcuts = useCallback(() => setShortcutsOpen(true), []);
+  const toggleAi = useCallback(() => {
+    if (store.aiPanelOpen) store.setAiPanel(false);
+    else store.openAi();
+  }, [store]);
   const goWorkspace = useCallback(() => {
     store.flushSave();
     onExit();
@@ -95,10 +105,17 @@ export function Editor({
       onOpen: onOpenFile,
       onSave: () => void onSave(),
       onSaveAs: () => void onSaveAs(),
+      onAi: toggleAi,
+      onComponents: () => setPanelTab('components'),
     }),
-    [showPreview, showExport, showShortcuts, showNewDoc, onOpenFile, onSave, onSaveAs],
+    [showPreview, showExport, showShortcuts, showNewDoc, onOpenFile, onSave, onSaveAs, toggleAi],
   );
-  useEditorShortcuts(store, shortcutActions, !preview && !exportOpen && !shortcutsOpen && !newOpen);
+  // 任何弹窗打开时都要让出快捷键：设置 / 整理与体检此前漏掉，按 Delete、P 会改到弹窗背后的文档。
+  useEditorShortcuts(
+    store,
+    shortcutActions,
+    !preview && !exportOpen && !shortcutsOpen && !newOpen && !settingsOpen && !tidyOpen,
+  );
 
   // 自动化验证入口（见 vite-env.d.ts）：暴露 store 与“导出全文”，
   // 让 verify 脚本能在真实窗口里断言多页面/组件同步，而不是依赖像素截图。
@@ -138,6 +155,13 @@ export function Editor({
     };
   }, [store]);
 
+  // 第二十四轮：外部入口（AI 面板里的「去设置里连接模型」）要求打开设置对话框。
+  useEffect(() => {
+    const open = () => setSettingsOpen(true);
+    window.addEventListener('asoar:open-settings', open);
+    return () => window.removeEventListener('asoar:open-settings', open);
+  }, []);
+
   const onRail = useCallback(
     (key: RailKey) => {
       if (key === 'files') {
@@ -145,14 +169,28 @@ export function Editor({
         return;
       }
       if (key === 'layers' || key === 'components' || key === 'data') setPanelTab(key);
+      if (key === 'star') store.showHint('收藏中心属于 P1，敬请期待');
     },
-    [goWorkspace],
+    [goWorkspace, store],
   );
+
+  // 第二十五轮：状态栏「整理与体检」按钮（window 事件解耦，不用把 setState 传进 StatusBar）。
+  useEffect(() => {
+    const open = () => setTidyOpen(true);
+    window.addEventListener('asoar:open-tidy', open);
+    return () => window.removeEventListener('asoar:open-tidy', open);
+  }, []);
 
   return (
     <div className={`ed${store.gridVisible ? '' : ' no-grid'}`}>
       <div className="app">
-        <Rail active={panelTab} onPick={onRail} editorOpen />
+        <Rail
+          active={panelTab}
+          onPick={onRail}
+          editorOpen
+          onSettings={() => setSettingsOpen(true)}
+          userName={displayName}
+        />
         <div className="app-main">
           <TopBar
             store={store}
@@ -162,6 +200,7 @@ export function Editor({
             onShowHint={showHint}
             onSave={() => void onSave()}
             onSaveAs={() => void onSaveAs()}
+            onAi={toggleAi}
           />
           <div className="ed-body">
             <LayersPanel store={store} tab={panelTab} onTab={setPanelTab} />
@@ -174,7 +213,7 @@ export function Editor({
                   原型模式由 CanvasView 自己的 .as-mode-hint 承担，两者不叠加。 */}
               {store.mode !== 'prototype' && (
                 <div className={`tb-float-hint${hintFaded ? ' faded' : ''}`} role="status">
-                  V 选择 · F 画板 · R 矩形 · T 文字 · 空格拖拽
+                  V 选择 · F 画板 · R 矩形 · T 文字 · A AI 框选 · 空格拖拽
                 </div>
               )}
             </div>
@@ -184,24 +223,44 @@ export function Editor({
         </div>
       </div>
 
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} onChange={(s) => setDisplayName(s.displayName)} />}
       {exportOpen && (
         <ExportDialog
           store={store}
           onClose={() => setExportOpen(false)}
           onExported={(info) => {
-            push(
-              info.path
-                ? `已导出 ${Math.round(info.bytes / 1024)} KB · ${info.path}`
-                : `已下载单文件 HTML · ${Math.round(info.bytes / 1024)} KB`,
-              info.path && window.asr
-                ? { label: '打开所在文件夹', onClick: () => void window.asr?.reveal(info.path!) }
-                : undefined,
-            );
+            // 第三十三轮：导出成功 → 把「上次导出位置 + 选项」写进 .as（export.lastHtml），
+            // 有绑定文件时立刻保存 .as（project:save 原子写），AI / CLI 才能读到这条记录。
+            const finish = async (): Promise<void> => {
+              const record = info.path
+                ? store.recordHtmlExport({ path: info.path, options: info.options, bytes: info.bytes })
+                : null;
+              const sizeKb = Math.round(info.bytes / 1024);
+              if (!info.path) {
+                push(`已下载单文件 HTML · ${sizeKb} KB`);
+                return;
+              }
+              let saved = false;
+              if (record && store.filePath) saved = await onSave();
+              const tail = !record
+                ? ''
+                : store.filePath
+                  ? saved
+                    ? ' · 已记录到 .as'
+                    : ' · 记录未能保存到 .as（请手动 Ctrl+S）'
+                  : ' · 保存 .as 后才会写入文件';
+              push(
+                `${info.overwritten ? '已覆盖导出' : '已导出'} ${sizeKb} KB · ${info.path}${tail}`,
+                window.asr ? { label: '打开所在文件夹', onClick: () => void window.asr?.reveal(info.path!) } : undefined,
+              );
+            };
+            void finish();
           }}
         />
       )}
 
       {preview && <PreviewModal store={store} onClose={() => setPreview(false)} />}
+      {tidyOpen && <TidyDialog store={store} onClose={() => setTidyOpen(false)} />}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {newOpen && (
         <NewDocDialog

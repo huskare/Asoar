@@ -1,0 +1,42 @@
+{
+  "doc": "orders.as",
+  "name": "订单原型示例",
+  "size": "584x560",
+  "create": true,
+  "ops": [
+    { "op": "frame.add", "name": "订单列表", "w": 584, "h": 560, "bg": "#F4F6FA" },
+    { "op": "frame.add", "name": "订单详情", "w": 584, "h": 560, "bg": "#FFFFFF" },
+    { "op": "text.set", "frame": "$0", "x": 32, "y": 28, "w": 520, "h": 34, "text": "订单列表", "size": 24, "color": "#141A26" },
+    { "op": "text.set", "frame": "$0", "x": 32, "y": 68, "w": 520, "h": 18, "text": "共 6 笔订单，当前显示第 1 页（每页 5 条）", "size": 12, "color": "#6B7789" },
+    {
+      "op": "dataset.import",
+      "name": "订单数据",
+      "tsv": "订单号\t项目名称\t状态\t金额\nDD-001\t稳健增利债券 A\t进行中\t320000.00\nDD-002\t科创 50ETF\t已完成\t512380.00\nDD-003\t现金管理 7 天\t待确认\t166000.00\nDD-004\t稳健增利债券 B\t进行中\t280000.00\nDD-005\t科创 100ETF\t已完成\t430500.00\nDD-006\t现金管理 14 天\t待确认\t95000.00"
+    },
+    { "op": "preset.insert", "preset": "table", "frame": "$0", "at": [32, 104] },
+    { "op": "table.bind", "table": "$5", "dataset": "$4", "pageSize": 5 },
+    { "op": "node.add", "frame": "$0", "type": "rect", "name": "查看首单详情按钮底", "x": 32, "y": 448, "w": 168, "h": 40, "fill": "#3E6BE0", "radius": 8 },
+    { "op": "node.add", "frame": "$0", "type": "text", "name": "查看首单详情按钮文字", "x": 32, "y": 457, "w": 168, "h": 20, "text": "查看首单详情", "size": 13 },
+    {
+      "op": "node.update",
+      "node": "$8",
+      "patch": {
+        "text": { "content": "查看首单详情", "fontSize": 13, "fontWeight": 600, "lineHeight": 1.35, "letterSpacing": 0, "color": "#FFFFFF", "align": "center" }
+      }
+    },
+    { "op": "link.add", "node": "$7", "action": "navigate", "to": "$1", "transition": "slide" },
+    { "op": "text.set", "frame": "$1", "x": 32, "y": 28, "w": 520, "h": 34, "text": "订单详情", "size": 24, "color": "#141A26" },
+    { "op": "text.set", "frame": "$1", "x": 32, "y": 72, "w": 520, "h": 20, "text": "这里展示所选订单的持仓、付息与费用明细（示例占位）", "size": 13, "color": "#6B7789" },
+    { "op": "node.add", "frame": "$1", "type": "rect", "name": "返回列表按钮底", "x": 32, "y": 448, "w": 168, "h": 40, "fill": "#3E6BE0", "radius": 8 },
+    { "op": "node.add", "frame": "$1", "type": "text", "name": "返回列表按钮文字", "x": 32, "y": 457, "w": 168, "h": 20, "text": "返回列表", "size": 13 },
+    {
+      "op": "node.update",
+      "node": "$14",
+      "patch": {
+        "text": { "content": "返回列表", "fontSize": 13, "fontWeight": 600, "lineHeight": 1.35, "letterSpacing": 0, "color": "#FFFFFF", "align": "center" }
+      }
+    },
+    { "op": "link.add", "node": "$13", "action": "navigate", "to": "$0", "transition": "slide" }
+  ],
+  "gate": true
+}

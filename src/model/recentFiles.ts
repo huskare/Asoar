@@ -49,6 +49,14 @@ export function forgetRecentProject(path: string): RecentProject[] {
   return next;
 }
 
+export function clearRecentProjects(): void {
+  try {
+    localStorage.removeItem(RECENT_FILES_KEY);
+  } catch {
+    // 仅便利功能。
+  }
+}
+
 /** 从路径取文件名（渲染层不能 import node:path）。 */
 export function baseName(filePath: string): string {
   const parts = filePath.split(/[\\/]/);

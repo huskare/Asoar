@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar · 第二十九轮 · AI 改原型的工具链落地（O1–O9）</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;--violet:#5b3fd6;--violetbg:#efeaff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1080px;margin:0 auto;padding:34px 24px 90px}
+
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,170,255,.24),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9db4dd}
+  .hero h1{margin:10px 0 12px;font-size:27px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:780px;font-size:14.5px;color:#cdd9ec}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute)}
+  .kpi.ok b{color:var(--ok)}
+  .kpi.warn b{color:var(--warn)}
+  @media (max-width:860px){.kpis{grid-template-columns:1fr 1fr}}
+
+  h2{font-size:19px;margin:38px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:12.5px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  h3{font-size:15px;margin:26px 0 4px;display:flex;align-items:center;gap:8px}
+  .lead{color:var(--mute);margin:0 0 14px;font-size:13.5px}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  tr:last-child td{border-bottom:none}
+  td.c,th.c{text-align:center}
+  td.w62{width:62px;white-space:nowrap}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;
+    background:#f2f5fb;border:1px solid #e4eaf4;border-radius:5px;padding:1px 5px;color:#2a3a58}
+  pre{margin:10px 0 0;background:#0f172a;color:#d7e3f7;border-radius:12px;padding:14px 16px;overflow:auto;
+    font:12.5px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  pre b{color:#8fd3a8;font-weight:600}
+  pre i{color:#f3c58b;font-style:normal}
+
+  .pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}
+  .p0{background:var(--badbg);color:var(--bad)}
+  .p1{background:var(--brand);color:#fff}
+  .p2{background:var(--grey);color:#4b5563}
+  .ok{background:var(--okbg);color:var(--ok)}
+  .warn{background:var(--warnbg);color:var(--warn)}
+  .vio{background:var(--violetbg);color:var(--violet)}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:860px){.grid2{grid-template-columns:1fr}}
+  .note{background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:12px;padding:12px 16px;font-size:13px}
+  .note.warnbox{border-left-color:var(--warn);background:#fffdf7}
+  .note.badbox{border-left-color:var(--bad);background:#fff8f8}
+  .note > b{display:block;margin-bottom:4px;font-size:13.5px}
+  .note p{margin:0;color:var(--ink2);overflow-wrap:anywhere}
+  .note .stack>*+*{margin-top:8px}
+
+  ul.clean{margin:6px 0 0;padding-left:18px}
+  ul.clean li{margin:4px 0}
+  footer{margin-top:44px;color:var(--mute2);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hero">
+    <div class="eyebrow">Asoar · 第二十九轮 · 方案 D 全做（O1–O9）落地报告</div>
+    <h1>让外部 AI 改原型更快：按语义找、批量改、看差异、出多态图<br/>＋ 顺手把 CLN产品档案V5.as 治干净</h1>
+    <p>上一轮的分析页里勾了 9 项（O1–O9）并选「方案 D 全做」。本轮把 9 项全部落地：<b>3 条新只读命令</b>（<code>find</code> / <code>node</code> / <code>diff</code>）、<code>inspect</code> 去掉 3 处静默截断、<b>默认值不落盘</b>（−22%）、<b>2 个批量 op</b>（<code>node.restyle</code> / <code>node.batchUpdate</code>）、<code>fix --repair / --drop-loose</code>、<code>shot --states</code> 多态对比图、命名约定与规范 §20；并按你要求<b>先治了 V5.as</b>（gate 14/14 全通过）、<b>同步刷新了自动生成的 README.md</b>。</p>
+    <div class="hint">验证：typecheck / build 通过 · verify:readme 15/15 · verify:version 5/5 · r12:cli 15/15 · r12:mcp 10/10 · proto 36/36 · 导出/门禁实跑</div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi ok"><b>9 / 9</b><span>O1–O9 全部落地（方案 D）</span></div>
+    <div class="kpi ok"><b>14 / 14</b><span>CLN产品档案V5.as 的 gate 全 PASS（原 13/14）</span></div>
+    <div class="kpi ok"><b>770 → 601 KB</b><span>V5.as 体积 −21.9%（默认值不落盘 + 治理）</span></div>
+    <div class="kpi"><b>43 op · 16 命令 · 15 MCP</b><span>原 41 op · 13 命令 · 14 工具</span></div>
+  </div>
+
+  <h2><span class="no">0</span>两处更正：先说实话</h2>
+  <p class="lead">做治理时把 V5 逐节点拆开看了，上一轮有两处判断要更正——两个都直接影响了这轮怎么修。</p>
+  <div class="grid2">
+    <div class="note warnbox">
+      <b>更正 1：那 22 个「画板外节点」其实在树里</b>
+      <p>上一轮说「22 个节点 <code>parentId=null</code> 挂在画板外，<code>inspect --frame</code> 永远看不到」。真相：它们确实在帧的 <code>children</code> 数组里（所以导出正常、<code>inspect --frame</code> 其实遍历得到），只是自带的 <code>parentId</code> 悬空、与 <code>children</code> 不一致。<b>看不到的真正原因仍是 40 上限截断</b>（genPick 排在第 68/78 个）。<br/>⇒ 本轮用 <code>fix --repair</code> 把 22 个 <code>parentId</code> 对齐；<code>inspect</code> 的 <code>problems</code> 现在会直接报「parentId 与 children 不一致：N 个」。</p>
+    </div>
+    <div class="note warnbox">
+      <b>更正 2：225 个隐藏节点是合法隐藏态，不能删</b>
+      <p>上一轮把它们当「历史状态残留」想一起清掉。逐个回溯引用链后：<b>224 个</b>是 <code>show/hide/toggle</code> 连线（或控件联动）点名的目标——Toast、弹框内部层、下拉箭头/占位文案这类由控件接管的层，删了运行时找不到元素；<b>只有 1 个</b>（<code>L.pager.total</code>「共 24 条」）是真的没人用的残留，已删。<br/>⇒ 225 → 224，其余原样保留。</p>
+    </div>
+  </div>
+  <p class="lead" style="margin-top:12px">另外发现：真正「不在任何画板子树里」的游离节点是 <b>12 个</b>——四个旧按钮组（<code>按钮 · 查询 / 重置 / 3 / ›</code>）连同 8 个底/字子层，是早期版本换按钮时没连 children 一起清掉的残留（`parentId` 指向 genPick 但 genPick 的 children 里没有它们）。已用 <code>fix --drop-loose</code> 删除。</p>
+
+  <h2><span class="no">1</span>O1–O9 逐项成果</h2>
+  <table class="card">
+    <thead><tr><th style="width:52px">项</th><th>做了什么</th><th style="width:300px">落点 / 命令</th><th style="width:96px">验证</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="pill p0">O1</span></td>
+        <td><b>语义查找 + 节点详情</b>：<code>asoard find</code> 按 <code>--text/--name/--namePrefix/--type/--style/--has/--frame/--visible/--limit</code> 找，<b>命中一律带祖先路径</b>；<code>asoard node &lt;id&gt;</code> 给全貌（解析后样式 / control / table 列定义 / float / panel 状态 / list / linksOut·linksIn / 父链）；MCP 新增 <code>asr_find</code>（<code>action:"find"|"node"</code>）。</td>
+        <td><code>src/cli/core/query.ts</code>（新）· <code>cli/index.ts</code> · <code>mcp/tools.ts</code></td>
+        <td><span class="pill ok">实跑 6 条命中</span></td>
+      </tr>
+      <tr>
+        <td><span class="pill p0">O2</span></td>
+        <td><b>inspect 去截断 + 补盲区</b>：子节点默认全量（<code>--limit</code> 才截断并给 <code>more</code>）；<code>--depth</code> 0–12（<code>--all</code>），到顶给 <code>kids</code>；文案全文；节点带 <code>fill / styleId / fontSize / control / table / float / panel / list / hidden</code> 摘要；顶层给 <code>loose</code> + <b>全量</b> <code>problems</code>（含 parentId 不一致 / 游离 / 悬空子引用）。</td>
+        <td><code>src/cli/core/inspect.ts</code> · CLI + <code>asr_inspect</code> 同步</td>
+        <td><span class="pill ok">78/78 子节点</span></td>
+      </tr>
+      <tr>
+        <td><span class="pill p0">O3</span></td>
+        <td><b>默认值不落盘</b>：<code>rotation 0 / visible true / locked false / opacity 1 / fill null / stroke null / radius 0 / shadow "none"</code> 写盘时省掉、读盘时补回；<code>writeDoc</code> 沿用现有文件缩进（原紧凑就继续紧凑，不再被一次保存改成 pretty）。</td>
+        <td><code>src/model/projectFile.ts</code> · <code>src/cli/core/io.ts</code></td>
+        <td><span class="pill ok">−21.9%</span></td>
+      </tr>
+      <tr>
+        <td><span class="pill p0">O4</span></td>
+        <td><b>批量语义 op</b>：<code>node.restyle {filter, to:{styleId|styleName, fill/stroke/radius/shadow/opacity/text}}</code>、<code>node.batchUpdate {filter, patch}</code>；<code>filter</code> 与 find 同语义（至少一项）；<code>dryRun:true</code> 先回命中数 + 20 条样例且<b>不落盘</b>；整批一条撤销。</td>
+        <td><code>src/cli/core/ops.ts</code> · <code>src/mcp/authoring.ts</code>（op 规范）</td>
+        <td><span class="pill ok">dryRun 实测</span></td>
+      </tr>
+      <tr>
+        <td><span class="pill">O5</span></td>
+        <td><b>语义 diff</b>：<code>asoard diff 旧.as 新.as</code> 按祖先路径列 新增 / 删除 / 改动节点（逐字段 from → to）、连线增删改、数据集行列、样式条目、顶层（pages / startFrame / variables / tokens）。</td>
+        <td><code>src/cli/core/diff.ts</code>（新）· <code>cli/index.ts</code></td>
+        <td><span class="pill ok">复现 治理差异</span></td>
+      </tr>
+      <tr>
+        <td><span class="pill">O6</span></td>
+        <td><b>区块 → 根节点 id 索引</b>：AGENTS.md 新增一张表（3 帧 / 6 浮窗 / 3 面板 / 5 张表 / 筛选与按钮 / 5+4 个提示条 + 打开各弹框的控件），并把本轮治理口径写进去。</td>
+        <td><code>X:\OTC-项目\原型-Asoar\AGENTS.md</code></td>
+        <td><span class="pill ok">已写入</span></td>
+      </tr>
+      <tr>
+        <td><span class="pill">O7</span></td>
+        <td><b>文件治理</b>：<code>fix --repair</code>（parentId 对齐）/ <code>--drop-loose</code>（删游离节点并清连线）/ <code>--dry</code>；V5 治理：删 12 游离 + 1 隐藏残留、22 色归并到令牌、新增 6 个令牌、删 1 个无人引用样式。</td>
+        <td><code>cli/index.ts</code>（fix）· <code>src/model/styles.ts</code>（令牌）· V5.as</td>
+        <td><span class="pill ok">gate 14/14</span></td>
+      </tr>
+      <tr>
+        <td><span class="pill">O8</span></td>
+        <td><b>命名约定进规范</b>：<code>docs/ai-authoring.md</code> 新增 <b>§20</b>（find/node/diff/restyle/fix/shot --states 全套口径）；§0 铁律加 11（<code>&lt;区块前缀&gt;.&lt;用途&gt;</code>）+ 12（改前 find / 改后 diff / 交付前 fix --prune）；§1.1 CLI、§1.4 MCP 表、§2.1（缺省即默认 + parentId 一致）同步；format-as.md 写入规则第 7 条。</td>
+        <td><code>docs/ai-authoring.md</code>（616→694 行）· <code>docs/format-as.md</code></td>
+        <td><span class="pill ok">随 guide 打包</span></td>
+      </tr>
+      <tr>
+        <td><span class="pill p2">O9</span></td>
+        <td><b>多态对比图</b>：<code>asoard shot --states "初始,G.btn.generate,G.btn.groupMgr" --png states.png --cols 3</code>（每态重载、按 <code>+</code> 拆步骤点一下：节点 id / 图层名 / 文案 / CSS 选择器）；块根补 <code>data-nname</code>；<code>export --start &lt;帧id&gt;</code> 指定起始帧；拼图用「小窗口 + canvas」（绕开窗口被系统夹到屏幕尺寸）。</td>
+        <td><code>scripts/shot-page.cjs</code> · <code>src/export/exporter.ts</code> · <code>cli/index.ts</code></td>
+        <td><span class="pill ok">7696×1369 出图</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2><span class="no">2</span>实测：现在 AI 怎么找、怎么看差异</h2>
+  <p class="lead">同样的题（「找出创设备案相关文本」），上一轮要 5 步以上 grep 猜 id；现在一条命令、带祖先路径直接认人。</p>
+<pre>$ <b>asoard find CLN产品档案V5.as --text 创设备案 --type text</b>
+n_4mm11hd9f0  text   「表头 C2」  @ <i>CLN 产品档案-CLN产品信息 / L.table / 表头 C2</i>  “创设备案文件编号”
+n_5cwikf4qbz  text   「字段标签」  @ <i>CLN 产品档案-CLN产品信息 / L.filter.isin / 字段标签</i>  “创设备案文件编号”
+n_ir_008_l    text   「字段标签」  @ <i>CLN 产品档案-产品详情 / D.tabPanel / 产品信息 / 行内输入框 · 创设备案文件编号 / 字段标签</i>
+n_w9yu638jwt  text   「表头 C3」  @ <i>CLN 产品档案-文件生成 / G.fileTable / 表头 C3</i>  “创设备案文件编号”
+n_r4_t_4      text   「字段标签」  @ <i>… / G.dlg.genPick / genYg 筛选 · 创设备案文件编号 / 字段标签</i>
+n_r4_yg_tbl_c0_2 text 「表头 C3」  @ <i>… / G.dlg.genPick / G.genYg.prodTable / 表头 C3</i>
+共 6 条
+
+$ <b>asoard node CLN产品档案V5.as n_gv_genYg</b>    # 浮窗根的一眼全貌
+{ "type":"group", "name":"G.dlg.genPick", "path":"CLN 产品档案-文件生成 / G.dlg.genPick",
+  "float": { "placement":"center", "mask":true, "zIndex":50, "closeButtonId":"n_gv_genYg_close_h", … },
+  "children":["弹窗底","genYg_bar","标题","按钮 · ×", … 43 项], "subtree":218,
+  "linksIn":[ "被 G.btn.generate 的 float.open 引用", "被 按钮 · 取消 的 float.close 引用", … ] }
+
+$ <b>asoard diff .build/round5/…before-governance.as 原型输出/CLN产品档案/CLN产品档案V5.as</b>
+节点：+0 / -13 / ~506 · 连线：+0 / -0 / ~0
+删除节点（13） text 「L.pager.total」 n_5cwjyr5jxm @ … / rect 「查询按钮底」 n_gv_genYg_q_b @ ·游离 / … / 按钮 · 查询
+改动节点（506） rect 「L.top.line」 fill: #E5E7EB → #E3E8F0 ；text 「L.top.title」 16/600/#1F2329/left → 16/600/#303133/left …
+样式（13） changed 次按钮（button）/ 标准输入框（input）…
+
+$ <b>asoard run plan.json</b>   # node.restyle dryRun：先看命中清单再动
+{"op":"node.restyle","filter":{"frame":"n_5a4x2qmfxu","namePrefix":"G.dlg.","type":"group"},"to":{"styleId":"…"},"dryRun":true}
+→ dryRun：将影响 4 个节点（G.dlg.genPick / G.dlg.groupMgr / G.dlg.seal / G.dlg.genProgress），saved: false
+</pre>
+
+  <h3>多态一张图（O9）</h3>
+  <p class="lead">示例：<code>asoard export CLN产品档案V5.as --html gen.html --start n_5a4x2qmfxu</code> → <code>asoard shot gen.html --states "初始,G.btn.generate,G.btn.groupMgr" --png states.png --w 2672 --h 2487 --scale 1 --cols 3</code>：三格分别是初始 / 点「生成文件」（产品选择弹框）/ 点「管理分组」（管理分组弹框），一张 7696×1369 的对比图。</p>
+
+  <h2><span class="no">3</span>V5.as 治理前后对照</h2>
+  <table class="card">
+    <thead><tr><th>项</th><th class="c">改前</th><th class="c">改后</th><th>怎么改的</th></tr></thead>
+    <tbody>
+      <tr><td>节点数</td><td class="c">1,675</td><td class="c">1,662</td><td>删 12 游离节点（旧 4 个按钮组 + 8 子层）＋ 1 个隐藏残留 <code>L.pager.total</code>；对齐 22 个 <code>parentId</code></td></tr>
+      <tr><td>parentId 与 children 不一致</td><td class="c">26</td><td class="c">0</td><td><code>asoard fix --repair</code>（以 children 为准）</td></tr>
+      <tr><td>游离节点（不在任何画板子树）</td><td class="c">12</td><td class="c">0</td><td><code>asoard fix --drop-loose</code>（删前确认无连线/控件/表格引用）</td></tr>
+      <tr><td>游离色值（gate 唯一警告）</td><td class="c">22 色</td><td class="c">0</td><td>3 个平台色 + 3 级中性灰 <b>新增为令牌</b>；其余 17 色归并到已有令牌；删 1 个无人引用样式「热区底」</td></tr>
+      <tr><td>文件体积</td><td class="c">770,467 B</td><td class="c">601,093 B</td><td>O3 默认值不落盘 + 沿用紧凑缩进（原 pretty 版 1.25 MB）</td></tr>
+      <tr><td>隐藏节点</td><td class="c">225</td><td class="c">224</td><td>核实 224 个都是合法隐藏态（show/hide/toggle 目标），<b>未删</b>；只删 1 个残留</td></tr>
+      <tr><td>gate</td><td class="c">13 过 1 警告</td><td class="c"><b>14 过 0 警告</b></td><td>全 PASS；<code>inspect</code> 的 <code>problems</code> 已空</td></tr>
+    </tbody>
+  </table>
+  <p class="lead" style="margin-top:10px">改前备份：<code>.build/round5/CLN产品档案V5.before-governance.as</code>；三帧逐帧导出截图对比在 <code>.build/round5/verify/</code>：像素差异 0.14% / 1.22% / 0.21%（只落在描边与底色的灰阶，无位移）。治理后已重导出 <code>CLN产品档案V5.html</code>（865,680 B，gate 无阻断），说明文档补了「六、第二十九轮·文件治理」。</p>
+
+  <h3>新增的 6 个令牌（原样保留，视觉零差）</h3>
+  <table>
+    <tr><th>令牌</th><th>值</th><th>用在哪</th></tr>
+    <tr><td><code>sideBg</code></td><td><code>#2F393F</code></td><td>三帧深色侧栏底（L/G/D.side.bg）</td></tr>
+    <tr><td><code>tagBg</code> / <code>tagLine</code></td><td><code>#EEF5FF</code> / <code>#BBD6FF</code></td><td>浅色提示标签底 / 描边</td></tr>
+    <tr><td><code>ink2</code> / <code>ink3</code> / <code>ink4</code></td><td><code>#303133</code> / <code>#606266</code> / <code>#909399</code></td><td>中性灰字阶（标题 / 表单标签 / 辅助说明）——上一版若直接归并到偏蓝的 mute 会看色偏，改用中性令牌</td></tr>
+  </table>
+  <p class="lead" style="margin-top:8px">其余归并：<code>#dedede #dcdfe6 #dddddd #e5e7eb #c9d2e2</code> → <code>line</code>；<code>#f7f7f7 #f5f7fa</code> → <code>surface</code>；<code>#fb4c4c</code> → <code>danger</code>；<code>#3e6be0 #2e8bff</code> → <code>brand</code>（文档里 brand 已被覆盖为 <code>#2D87F8</code>）；<code>#ecf2ff</code> → <code>brandSoft</code>；<code>#ffffffff</code> → <code>#FFFFFF</code>。全文件共替换 536 处（含样式槽位）。</p>
+
+  <h2><span class="no">4</span>同步更新了什么 / 需要你留意的</h2>
+  <div class="grid2" style="grid-template-columns:1fr">
+    <div class="note">
+      <b>自动生成的 README.md 已同步</b>
+      <p>模板 <code>README_TEMPLATE_REV</code> 20261224-1 → <b>20261225-1</b>；命令速查 13 → <b>16 条</b>（inspect 新参数 / find / node / diff / fix 新参数 / export --start / shot --states）、参数表补 6 个开关、MCP 工具 14 → <b>15</b>（<code>asr_find</code>）、能力计数自动升到 <b>43 op</b>。已对 <code>X:\OTC-项目\原型-Asoar</code> 执行同步（refresh-readme，AGENTS.md 未动、无 .bak）；verify:readme 15/15，再同步判 unchanged。</p>
+    </div>
+    <div class="note">
+      <b>动态面板 / 浮窗都照顾到了</b>
+      <p><code>find</code> 与路径走的是 children 整棵树：面板每个状态本身是 group（在面板 children 里），<b>不是只查当前状态</b>；<code>--has panel/float/table/control/list</code> 可先找容器；<code>asoard node</code> 会列出 panel 的状态清单与当前态、float 归一后的完整配置。<code>shot --states</code> 就是靠点浮窗根里的按钮打开弹框。</p>
+    </div>
+    <div class="note warnbox">
+      <b>没做的两件事</b>
+      <p>① <b>没打包</b>：本轮只改源码 + 构建到 <code>dist-electron/</code>，装机版 <code>Asoar.exe</code> 还是旧的；要让桌面端也生效需重打 EXE+ZIP（<code>npm run dist:win</code>）。② <code>npm run verify:form</code> 是个老脚本（早于 nonce script 标签改造，正则抓不到运行时，本来就红），本轮未动它。</p>
+    </div>
+    <div class="note">
+      <b>两个小决定</b>
+      <p>① MCP 工具名用了 <code>asr_find</code>（详情走 <code>action:"node"</code>），因为 <code>asr_node</code> 已经是「增改删」工具，不能再占。② 颜色归并后三帧像素差异 0.14%–1.22%，若你觉得某个归并不顺眼（比如输入框描边 <code>#DEDEDE</code> → <code>line #E3E8F0</code>），告诉我映射，我单改回来。</p>
+    </div>
+  </div>
+
+  <h2><span class="no">5</span>给外部 AI 的新操作顺序（写进规范 §0 铁律 12）</h2>
+<pre>1. <b>找</b>   asoard find &lt;file.as&gt; --text/--name/--namePrefix/--type/--style/--has [--frame id]     # 不带 id 猜谜
+2. <b>看</b>   asoard node &lt;file.as&gt; &lt;id&gt;                                                            # 样式/控件/表格/浮窗/面板/连线
+3. <b>改</b>   asoard run plan.json（node.restyle / node.batchUpdate，先 dryRun:true 看命中清单）
+4. <b>验</b>   asoard diff 旧.as 新.as   →   asoard gate &lt;file.as&gt;   →   asoard export … --png   →   asoard shot … --states "…" --cols 3
+5. <b>收尾</b>  asoard fix &lt;file.as&gt; --prune（接手老工程再加 --repair / --drop-loose）</pre>
+
+  <h2><span class="no">6</span>验证清单</h2>
+  <table class="card">
+    <tr><th>验证</th><th class="c">结果</th></tr>
+    <tr><td><code>npm run typecheck</code> / <code>npm run build</code>（renderer · electron · cli）</td><td class="c"><span class="pill ok">通过</span></td></tr>
+    <tr><td><code>npm run verify:readme</code></td><td class="c"><span class="pill ok">15 / 15</span></td></tr>
+    <tr><td><code>npm run verify:version</code></td><td class="c"><span class="pill ok">5 / 5</span></td></tr>
+    <tr><td><code>npm run verify:r12:cli</code> / <code>verify:r12:mcp</code>（工具面 14 → 15 断言已同步）</td><td class="c"><span class="pill ok">15 / 15 · 10 / 10</span></td></tr>
+    <tr><td><code>npm run verify:proto</code>（模型断言）</td><td class="c"><span class="pill ok">36 / 36</span></td></tr>
+    <tr><td><code>asoard gate CLN产品档案V5.as</code></td><td class="c"><span class="pill ok">14 / 14</span></td></tr>
+    <tr><td>治理前后逐帧截图比对（<code>.build/round5/verify/</code>）</td><td class="c"><span class="pill ok">0.14% / 1.22% / 0.21%</span></td></tr>
+    <tr><td><code>find</code> / <code>node</code> / <code>diff</code> / <code>node.restyle dryRun</code> / <code>shot --states</code> 实跑</td><td class="c"><span class="pill ok">全部出结果</span></td></tr>
+  </table>
+
+  <footer>
+    2026-12-25 · Asoar 第二十九轮（未发版，记在 CHANGELOG「未发布」段）· 分析基线：docs/2026-12-25-AI改原型慢-可优化项确认.html
+  </footer>
+
+</div>
+</body>
+</html>

@@ -10,6 +10,7 @@ import type {
   TextStyle,
 } from './types';
 import { pageContentSize } from './geometry';
+import { APP_VERSION } from '../shared/version';
 
 /** 轻量 ID 生成：前缀 + 随机串，便于在 JSON 里肉眼区分节点/帧/连线。 */
 export const uid = (prefix: string): string =>
@@ -487,7 +488,7 @@ export function createDoc(name: string, template: TemplateKind = 'mobile'): Asoa
     nodes: {},
     assets: {},
     prototype: { startFrameId: undefined, links: [] },
-    meta: { createdAt: now, updatedAt: now, appVersion: '0.2.3' },
+    meta: { createdAt: now, updatedAt: now, appVersion: APP_VERSION },
   };
   if (template === 'mobile') buildMobileDoc(doc);
   if (template === 'web') buildWebDoc(doc);

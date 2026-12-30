@@ -51,6 +51,10 @@ export const DEFAULT_STYLE_TOKENS: StyleToken[] = [
   { id: 'brand', name: '品牌色', kind: 'color', value: '#3E6BE0', fallback: '#3E6BE0', usage: '主要按钮、选中态、图表主色' },
   { id: 'brandSoft', name: '品牌浅色', kind: 'color', value: '#E8EEFB', fallback: '#E8EEFB', usage: '标签底、选中行、图标底' },
   { id: 'ink', name: '正文色', kind: 'color', value: '#141A26', fallback: '#141A26', usage: '标题与正文文字' },
+  /* 第二十九轮：中性灰字阶（CLN 产品档案 V5 已在用的三级）；归并散色时用它代替偏蓝的 mute / faint。 */
+  { id: 'ink2', name: '深灰文字', kind: 'color', value: '#303133', fallback: '#303133', usage: '标题、强调正文' },
+  { id: 'ink3', name: '中灰文字', kind: 'color', value: '#606266', fallback: '#606266', usage: '表单标签、正文摘要' },
+  { id: 'ink4', name: '浅灰文字', kind: 'color', value: '#909399', fallback: '#909399', usage: '辅助说明、次要信息' },
   { id: 'mute', name: '次要文字', kind: 'color', value: '#6B7789', fallback: '#6B7789', usage: '辅助说明、表头' },
   { id: 'faint', name: '弱化文字', kind: 'color', value: '#9AA5B8', fallback: '#9AA5B8', usage: '占位符、禁用、刻度' },
   { id: 'line', name: '描边', kind: 'color', value: '#E3E8F0', fallback: '#E3E8F0', usage: '卡片描边、分割线' },
@@ -74,6 +78,11 @@ export const DEFAULT_STYLE_TOKENS: StyleToken[] = [
   { id: 'radiusSoft', name: '小圆角', kind: 'radius', value: 6, fallback: 6, usage: '标签、小按钮、缩略图' },
   { id: 'shadowSm', name: '阴影·轻', kind: 'shadow', value: 'sm', fallback: 'sm', usage: '输入框、小卡片' },
   { id: 'shadowMd', name: '阴影·中', kind: 'shadow', value: 'md', fallback: 'md', usage: '弹窗、悬浮菜单' },
+  /* 第二十九轮：外部原型（CLN 产品档案 V5）里已经稳定的 3 个平台色收编为令牌，
+     而不是把它们改回近似色——视觉一像素不差，也让「游离样式」门禁能真的归零。 */
+  { id: 'sideBg', name: '侧栏底', kind: 'color', value: '#2F393F', fallback: '#2F393F', usage: '深色侧栏背景' },
+  { id: 'tagBg', name: '标签浅蓝底', kind: 'color', value: '#EEF5FF', fallback: '#EEF5FF', usage: '信息类标签底' },
+  { id: 'tagLine', name: '标签描边', kind: 'color', value: '#BBD6FF', fallback: '#BBD6FF', usage: '信息类标签描边' },
 ];
 
 /** 读取令牌当前值：文档里有用户改动就优先，否则用默认值。 */
@@ -111,86 +120,271 @@ export const STYLE_SCOPE_LABEL: Record<StyleScope, string> = {
  *    - 内置种子在“首次被使用”时按当前令牌值生成；
  *    - 用户改过令牌后，已落盘的样式库按“旧值 → 新值”同步改写，和节点上的横扫规则完全一致。
  */
-export interface ComponentStyle {
+/** 颜色字段值：固定色（#RRGGBB / #RRGGBBAA）或全局令牌引用。 */
+export type StyleColorValue = string | { token: string };
+
+/** 样式槽位里的单个字段值：颜色（含渐变）、数字、布尔、阴影档位、null（表示透明/无）。 */
+export type StyleFieldValue =
+  | string
+  | number
+  | boolean
+  | null
+  | { token: string }
+  | { type: 'linear'; from: string; to: string; angle: number };
+
+/** 槽位表：槽位名（box / text / header …）→ 字段名 → 值。只写声明过的槽位。 */
+export type StyleSlots = Record<string, Record<string, StyleFieldValue>>;
+
+/**
+ * 新版样式条目（组件样式表）。
+ *
+ * 与旧版 ComponentStyle 的差别：旧版只有一份扁平 StylePatch（6 个字段）直接涂整棵子树，
+ * 无法描述“表的表头 / 数据行 / 分割线”或“开关的轨道 / 滑块”。新版按「样式分类 category」
+ * 区分属性集合，把外观拆成带名字的「槽位 slots」逐槽位写回对应图层；写进 slots 的字段才生效，
+ * 没写的保持组件原样。`patch` 仅用于读取旧文档，保存时迁移成 slots。
+ */
+export interface StyleDef {
   id: string;
-  /** 展示名，例如 “Primary / 主按钮”。 */
+  /** 展示名：每个分类内默认 样式1、样式2…，可改名。 */
   name: string;
-  /** 分组名，例如 “按钮”“状态”；管理浮层按它分组展示。 */
-  group: string;
-  patch: StylePatch;
+  /** 旧版分组名，保留用于兼容展示（如“按钮”“自定义”）。 */
+  group?: string;
+  /** 样式分类：button / input / select / table / tabs / shape-text … */
+  category: string;
+  /** 结构版本，初版 1。 */
+  version?: number;
+  /** template = 来自平台样式模板（可被平台升级覆盖）；local = 文件内新建，永不覆盖。 */
+  origin?: 'template' | 'local';
+  /** 平台内稳定键（如 otc.btn.1）；本地样式为 null。 */
+  sourceKey?: string | null;
+  /** 下拉里的展示分组标签（如“实心按钮”），只影响展示，不影响可选范围。 */
+  groupTag?: string;
+  /** 描述每个槽位外观的字段表。 */
+  slots: StyleSlots;
+  /** 旧版扁平补丁，仅在读取老文档/老主题包时出现，迁移后不再写入。 */
+  patch?: StylePatch;
+}
+
+/** 兼容别名：既有代码里的 ComponentStyle 就是 StyleDef。 */
+export type ComponentStyle = StyleDef;
+
+/** 旧版 patch → 新版 slots 的纯迁移（读取老文档时调用，保存即写新结构）。 */
+export function migrateLegacyStyle(raw: ComponentStyle | (Partial<StyleDef> & { patch?: StylePatch }), category?: string): StyleDef {
+  if (raw.slots && typeof raw.slots === 'object') {
+    return {
+      ...raw,
+      category: raw.category ?? category ?? 'button',
+      slots: structuredClone(raw.slots),
+    } as StyleDef;
+  }
+  const p: StylePatch = raw.patch ?? {};
+  const cat = raw.category ?? category ?? (raw.group === '表格' ? 'table' : 'button');
+  const slots: StyleSlots = {};
+  if (cat === 'table') {
+    const surface: Record<string, StyleFieldValue> = {};
+    if (typeof p.fill === 'string') surface.fill = p.fill;
+    if (typeof p.radius === 'number') surface.radius = p.radius;
+    if (p.stroke) {
+      surface.strokeColor = p.stroke.color;
+      surface.strokeWidth = p.stroke.width;
+    }
+    if (p.shadow) surface.shadow = p.shadow as string;
+    if (Object.keys(surface).length) slots.surface = surface;
+    const row: Record<string, StyleFieldValue> = {};
+    if (p.textColor) row.color = p.textColor;
+    if (typeof p.fontSize === 'number') row.fontSize = p.fontSize;
+    if (Object.keys(row).length) slots.row = row;
+  } else {
+    const box: Record<string, StyleFieldValue> = {};
+    if (p.fill !== undefined && p.fill !== null) box.fill = typeof p.fill === 'string' ? p.fill : p.fill.from;
+    if (p.stroke) {
+      box.strokeColor = p.stroke.color;
+      box.strokeWidth = p.stroke.width;
+    } else if (p.stroke === null) {
+      box.strokeWidth = 0;
+    }
+    if (typeof p.radius === 'number') box.radius = p.radius;
+    if (p.shadow !== undefined) box.shadow = typeof p.shadow === 'string' ? p.shadow : 'sm';
+    if (Object.keys(box).length) slots.box = box;
+    const text: Record<string, StyleFieldValue> = {};
+    if (p.textColor) text.color = p.textColor;
+    if (typeof p.fontSize === 'number') text.fontSize = p.fontSize;
+    if (Object.keys(text).length) slots.text = text;
+  }
+  return {
+    id: raw.id ?? '',
+    name: raw.name ?? '样式',
+    group: raw.group ?? '自定义',
+    category: cat,
+    version: 1,
+    origin: raw.origin ?? 'local',
+    sourceKey: raw.sourceKey ?? null,
+    groupTag: raw.groupTag,
+    slots,
+  };
 }
 
 /**
- * 内置样式种子的“取值器”：颜色/圆角/阴影全部读令牌，保证和设计稿、导出 HTML 同口径。
- * 之所以是函数而不是常量：令牌可能已被用户改过，内置样式也应该跟着漂移。
+ * 内置样式种子：新文档 / 未落盘样式库的 .as 使用。每个分类各自从「样式1」开始；
+ * 颜色用令牌引用（改品牌色随令牌漂移），模板与导出时解析成具体值。
  */
-function seed(doc: AsoarDoc): ComponentStyle[] {
-  const value = (id: string): string | number => {
-    const token = DEFAULT_STYLE_TOKENS.find((t) => t.id === id);
-    return token ? tokenValue(doc, token) : '';
-  };
-  const brand = String(value('brand'));
-  const danger = String(value('danger'));
-  const ink = String(value('ink'));
-  const surface = String(value('surface'));
-  const radius = Number(value('radiusControl'));
+function seed(doc: AsoarDoc): StyleDef[] {
+  const radius = Number(tokenValue(doc, DEFAULT_STYLE_TOKENS.find((t) => t.id === 'radiusControl')!));
+  const cardRadius = Number(tokenValue(doc, DEFAULT_STYLE_TOKENS.find((t) => t.id === 'radiusCard')!));
   return [
     {
-      id: 'btn-primary',
-      name: 'Primary / 主按钮',
-      group: '按钮',
-      patch: { fill: brand, textColor: '#FFFFFF', radius, shadow: 'md' },
+      id: 'seed-btn-1',
+      name: '样式1',
+      category: 'button',
+      version: 1,
+      origin: 'template',
+      sourceKey: 'seed.btn.1',
+      groupTag: '实心按钮',
+      slots: {
+        box: { fill: { token: 'brand' }, strokeWidth: 0, radius: 12, h: 44 },
+        text: { color: '#FFFFFF', fontSize: 14, fontWeight: 700 },
+        icon: { color: '#FFFFFF' },
+        state: { selectedFill: { token: 'brand' }, selectedColor: '#FFFFFF' },
+      },
     },
     {
-      id: 'btn-secondary',
-      name: 'Secondary / 次按钮',
-      group: '按钮',
-      patch: { fill: '#FFFFFF', stroke: { color: brand, width: 1 }, textColor: brand, radius, shadow: 'none' },
+      id: 'seed-btn-2',
+      name: '样式2',
+      category: 'button',
+      version: 1,
+      origin: 'template',
+      sourceKey: 'seed.btn.2',
+      groupTag: '描边按钮',
+      slots: {
+        box: { fill: '#FFFFFF', strokeColor: { token: 'brand' }, strokeWidth: 1.5, radius: 12, h: 44 },
+        text: { color: { token: 'brand' }, fontSize: 14, fontWeight: 600 },
+        icon: { color: { token: 'brand' } },
+        state: { selectedFill: { token: 'brand' }, selectedColor: '#FFFFFF' },
+      },
     },
     {
-      id: 'btn-ghost',
-      name: 'Ghost / 文字按钮',
-      group: '按钮',
-      patch: { fill: surface, textColor: brand, radius: 6, shadow: 'none' },
+      id: 'seed-btn-3',
+      name: '样式3',
+      category: 'button',
+      version: 1,
+      origin: 'template',
+      sourceKey: 'seed.btn.3',
+      groupTag: '文字与图标按钮',
+      slots: {
+        box: { fill: '#FFFFFF00', strokeWidth: 0, radius, h: 36 },
+        text: { color: '#141A26', fontSize: 14, fontWeight: 500 },
+        icon: { color: '#141A26' },
+        state: { selectedFill: { token: 'brand' }, selectedColor: '#FFFFFF' },
+      },
     },
     {
-      id: 'btn-danger',
-      name: 'Danger / 危险按钮',
-      group: '按钮',
-      patch: { fill: danger, textColor: '#FFFFFF', radius, shadow: 'none' },
+      id: 'seed-btn-4',
+      name: '样式4',
+      category: 'button',
+      version: 1,
+      origin: 'template',
+      sourceKey: 'seed.btn.4',
+      groupTag: '危险按钮',
+      slots: {
+        box: { fill: { token: 'danger' }, strokeWidth: 0, radius, h: 36 },
+        text: { color: '#FFFFFF', fontSize: 14, fontWeight: 600 },
+        icon: { color: '#FFFFFF' },
+        state: { selectedFill: { token: 'danger' }, selectedColor: '#FFFFFF' },
+      },
     },
     {
-      id: 'btn-dark',
-      name: 'Dark / 深色按钮',
-      group: '按钮',
-      patch: { fill: ink, textColor: '#FFFFFF', radius, shadow: 'sm' },
+      id: 'seed-input-1',
+      name: '样式1',
+      category: 'input',
+      version: 1,
+      origin: 'template',
+      sourceKey: 'seed.input.1',
+      slots: {
+        box: { fill: '#FFFFFF', strokeColor: '#DDE4EE', strokeWidth: 1, radius: 8, h: 34 },
+        text: { color: '#333333', fontSize: 13 },
+        placeholder: { color: '#9AA5B8', fontSize: 13 },
+        label: { color: '#303133', fontSize: 13 },
+        required: { color: '#E5484D' },
+        disabled: { fill: '#F5F7FA', color: '#999999' },
+      },
+    },
+    {
+      id: 'seed-table-1',
+      name: '样式1',
+      category: 'table',
+      version: 1,
+      origin: 'template',
+      sourceKey: 'seed.table.1',
+      slots: {
+        surface: { fill: { token: 'tableSurface' }, radius: cardRadius, strokeColor: { token: 'tableBorder' }, strokeWidth: 1, shadow: 'none' },
+        header: { fill: { token: 'tableHeaderBg' }, color: { token: 'tableHeaderText' }, fontSize: 11, fontWeight: 600, letterSpacing: 0.2 },
+        row: { fill: null, altFill: { token: 'tableZebraBg' }, color: { token: 'tableCellText' }, fontSize: 12, fontWeight: 400, zebra: true },
+        divider: { show: true, color: { token: 'tableBorder' }, width: 1, inset: 0 },
+        padding: { x: 16 },
+      },
     },
   ];
 }
 
-/** 当前文档可用的样式库：有落盘就用落盘的，否则用按令牌生成的内置种子。 */
+/** 当前文档可用的样式库：有落盘就用落盘的（顺带把旧 patch 结构迁成 slots），否则用内置种子。 */
 export function resolveComponentStyles(doc: AsoarDoc): ComponentStyle[] {
   const stored = doc.componentStyles;
-  return stored && stored.length ? stored : seed(doc);
+  if (stored && stored.length) return stored.map((s) => migrateLegacyStyle(s));
+  return seed(doc);
+}
+
+/** 解析颜色字段：支持固定 hex 与 { token } 引用。 */
+export function resolveColorValue(doc: AsoarDoc, value: StyleFieldValue | undefined, fallback = ''): string {
+  if (value === undefined || value === null) return fallback;
+  if (typeof value === 'object' && value && 'token' in value) {
+    const t = DEFAULT_STYLE_TOKENS.find((x) => x.id === (value as { token: string }).token);
+    if (!t) return fallback;
+    return String(tokenValue(doc, t));
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (typeof value === 'string') return value;
+  return fallback;
 }
 
 /** 样式的代表色，用于右栏样式行与列表里的小色块。 */
 export function styleSwatch(style: ComponentStyle): string {
-  const fill = style.patch.fill;
-  if (typeof fill === 'string') return fill;
-  if (fill && typeof fill === 'object') return fill.from;
-  return style.patch.stroke?.color ?? style.patch.textColor ?? '#FFFFFF';
+  const s = style.slots ?? {};
+  const pick = (slot: string, key: string): string | null => {
+    const v = s[slot]?.[key];
+    if (typeof v === 'string' && v.startsWith('#')) return v;
+    if (v && typeof v === 'object' && 'token' in v) return `token:${(v as { token: string }).token}`;
+    return null;
+  };
+  const candidates = [
+    pick('box', 'fill'),
+    pick('surface', 'fill'),
+    pick('panel', 'fill'),
+    pick('bar', 'fill'),
+    pick('header', 'fill'),
+    pick('box', 'strokeColor'),
+    pick('text', 'color'),
+  ];
+  for (const c of candidates) {
+    if (c && c.startsWith('#') && !/^#[0-9a-fA-F]{6}00$/.test(c)) return c;
+  }
+  return '#FFFFFF';
 }
 
-/** 样式的一句话描述（悬停 tooltip），省得用户点开才知道它长什么样。 */
+/** 样式的一句话描述（悬停 tooltip）。 */
 export function styleSummary(style: ComponentStyle): string {
   const bits: string[] = [];
-  if (typeof style.patch.fill === 'string') bits.push(`填充 ${style.patch.fill}`);
-  if (style.patch.stroke) bits.push(`描边 ${style.patch.stroke.color}/${style.patch.stroke.width}`);
-  if (style.patch.radius !== undefined) bits.push(`圆角 ${style.patch.radius}`);
-  if (style.patch.shadow) bits.push(`阴影 ${style.patch.shadow}`);
-  if (style.patch.textColor) bits.push(`文字 ${style.patch.textColor}`);
-  return bits.join(' · ');
+  const s = style.slots ?? {};
+  const show = (v: StyleFieldValue | undefined): string => {
+    if (v === undefined || v === null) return '透明';
+    if (typeof v === 'object' && v && 'token' in v) return `令牌 ${(v as { token: string }).token}`;
+    return String(v);
+  };
+  if (s.box?.fill !== undefined) bits.push(`填充 ${show(s.box.fill)}`);
+  if (s.box?.radius !== undefined) bits.push(`圆角 ${show(s.box.radius)}`);
+  if (s.text?.color !== undefined) bits.push(`文字 ${show(s.text.color)}`);
+  if (s.header?.fill !== undefined) bits.push(`表头 ${show(s.header.fill)}`);
+  if (s.surface?.radius !== undefined) bits.push(`圆角 ${show(s.surface.radius)}`);
+  return bits.join(' · ') || style.category;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -247,8 +441,11 @@ function checkComponentStyle(raw: unknown, index: number): string | null {
   const s = raw as Partial<ComponentStyle>;
   if (typeof s.id !== 'string' || !s.id.trim()) return `componentStyles[${index}] 缺少 id`;
   if (typeof s.name !== 'string' || !s.name.trim()) return `componentStyles[${index}] 缺少 name`;
-  if (typeof s.group !== 'string') return `componentStyles[${index}] 缺少 group`;
-  if (!s.patch || typeof s.patch !== 'object') return `componentStyles[${index}] 缺少 patch`;
+  /* 新版用 slots + category；旧版主题包仍可带 group + patch，读取时自动迁移。 */
+  const hasSlots = !!s.slots && typeof s.slots === 'object';
+  const hasPatch = !!s.patch && typeof s.patch === 'object';
+  if (!hasSlots && !hasPatch) return `componentStyles[${index}] 缺少 slots（或旧版 patch）`;
+  if (hasSlots && typeof s.category !== 'string') return `componentStyles[${index}] 缺少 category`;
   return null;
 }
 
@@ -284,12 +481,7 @@ export function parseThemePack(raw: unknown): ThemePackCheck {
         if (bad) errors.push(bad);
         else {
           const c = s as ComponentStyle;
-          componentStyles.push({
-            id: c.id,
-            name: c.name,
-            group: c.group,
-            patch: { ...c.patch },
-          });
+          componentStyles.push(migrateLegacyStyle(c));
         }
       });
     }

@@ -64,11 +64,21 @@ export function parseMatrix(text: string): string[][] {
   return rows.filter((r) => r.some((c) => c !== ''));
 }
 
-/** 金额：含 ¥ ￥ $ 千分位或小数；日期：含 - / . 且形如日期；其余按文本。 */
+/**
+ * 金额：带 ¥ ￥ $ 货币符号，或列名明确是金额/价格类且内容为数字；
+ * 纯数字（数量、年龄、库存等）一律按 number，不能因为长得像小数就被当成金额。
+ * 日期：含 - / . 且形如日期；其余按文本。
+ */
 export function inferFieldType(values: string[], label = ''): DatasetFieldType {
   const sample = values.filter((v) => v != null && v !== '').slice(0, 30);
   if (!sample.length) return 'text';
-  if (sample.every((v) => /^[¥￥$]?-?[\d,]+(\.\d+)?$/.test(v.replace(/\s/g, '')))) return 'money';
+  const trimmed = sample.map((v) => v.trim());
+  const plainNumeric = trimmed.every((v) => /^-?[\d,]+(\.\d+)?$/.test(v));
+  const withCurrency = trimmed.every((v) => /^[¥￥$]\s?-?[\d,]+(\.\d+)?$/.test(v));
+  if (withCurrency) return 'money';
+  if (plainNumeric && /金额|价格|单价|费用|成本|收入|支出|工资|薪资|余额|合计|总价|税额|运费|报价|实付|应付/.test(label)) {
+    return 'money';
+  }
   if (sample.every((v) => /^\d{4}[-/.]\d{1,2}([-/.]\d{1,2})?$/.test(v.trim()))) return 'date';
   if (sample.every((v) => /^-?[\d,]+(\.\d+)?%?$/.test(v.trim()))) return 'number';
   // 表头语义优先：叫“状态/情况/进度”的列就是状态列（除非内容已经是金额/日期/数字）。
@@ -154,9 +164,9 @@ export function datasetFromMatrix(matrix: string[][], opts: BuildDatasetOptions 
   };
 }
 
-/** 500 行软上限：返回被截断的行数，供 UI 明确提示（不静默截断）。 */
-export function rowsOverflow(matrix: string[][]): number {
-  const data = matrix.length;
+/** 500 行软上限：返回被截断的“数据行”数（表头不计入），供 UI 明确提示（不静默截断）。 */
+export function rowsOverflow(matrix: string[][], header = true): number {
+  const data = Math.max(0, matrix.filter((r) => r.length > 0).length - (header ? 1 : 0));
   return Math.max(0, data - DATASET_MAX_ROWS);
 }
 

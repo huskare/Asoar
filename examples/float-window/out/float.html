@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="generator" content="Asoar 0.2.3">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:">
+<title>浮窗演示 · Asoar 原型</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0}
+/* 导出页底色：保持浅色点阵（与编辑器一致），不出现任何深色大色块。 */
+body{background:radial-gradient(circle,#DCE3EE 1px,transparent 1px) 0 0/26px 26px,#F1F4F9;color:#141A26;
+  font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+.asr-stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto}
+/* 外壳 = 围绕画板的浅灰描边环（8px），不是深色设备边框；关闭外壳时完全消失。 */
+.asr-shell{position:relative;transform-origin:center center;border-radius:calc(var(--r,0px) + 8px);background:#E7ECF4;
+  padding:8px;box-shadow:0 20px 56px rgba(20,30,60,.16)}
+.asr-shell[data-shell="0"]{padding:0;background:transparent;box-shadow:none;border-radius:var(--r,0px)}
+
+.asr-frames{position:relative;overflow:hidden;border-radius:var(--r,0px);background:#fff}
+.asr-frame{position:absolute;left:0;top:0;display:none;overflow:hidden;background:#fff}
+.asr-frame.on{display:block}
+/* 第九轮 S4：帧级溢出滚动。方向来自画板属性，滚动条默认不占位，
+   保持与设计稿一致的观感；固定层由运行时按 scrollTop 反向平移。 */
+.asr-frame[data-scroll="x"]{overflow-x:auto;overflow-y:hidden}
+.asr-frame[data-scroll="y"]{overflow-y:auto;overflow-x:hidden}
+.asr-frame[data-scroll="both"]{overflow:auto}
+.asr-frame[data-scroll="x"],.asr-frame[data-scroll="y"],.asr-frame[data-scroll="both"]{scrollbar-width:none;-ms-overflow-style:none}
+.asr-frame[data-scroll="x"]::-webkit-scrollbar,.asr-frame[data-scroll="y"]::-webkit-scrollbar,.asr-frame[data-scroll="both"]::-webkit-scrollbar{width:0;height:0}
+/* 智能动画期间由 JS 给子层写 transition，这里只保证合成层稳定。 */
+.asr-frame[data-tr="smart"] .asr-n{will-change:transform,opacity}
+/* 固定层：sticky 在绝对定位的扁平结构里不成立，改用 translate 反向补偿。 */
+.asr-n[data-pin]{z-index:3}
+/* 第十四轮：列表数据集容器（模板 + 运行时克隆的行）。 */
+.asr-list{position:absolute;overflow:visible}
+.asr-lrow{position:absolute;left:0;will-change:transform}
+[data-link-id]{cursor:pointer}
+.asr-frame[data-link-id]{cursor:pointer}
+body.show-hot [data-link-id]{outline:2px solid #0E9F8A;outline-offset:2px;border-radius:6px;
+  animation:asrPulse 1.8s ease-in-out infinite}
+@keyframes asrPulse{0%,100%{outline-color:rgba(14,159,138,.95)}50%{outline-color:rgba(14,159,138,.35)}}
+/* 第四轮：6 种转场共用一组 keyframes，靠 CSS 变量区分方向/幅度/透明度，
+   不再为每种“类型×方向”各写一条 @keyframes（旧版 4 个类 → 这里 2 个）。 */
+.asr-frame.t-in{animation:asrIn var(--dur,260ms) var(--ease,cubic-bezier(.2,.8,.2,1)) both}
+.asr-frame.t-out{animation:asrOut var(--dur,260ms) var(--ease,cubic-bezier(.2,.8,.2,1)) both}
+@keyframes asrIn{
+  from{opacity:var(--o0,0);transform:translate3d(var(--tx,0px),var(--ty,0px),0) scale(var(--s0,1))}
+  to{opacity:1;transform:none}
+}
+@keyframes asrOut{
+  from{opacity:1;transform:none}
+  to{opacity:1;transform:translate3d(var(--ox,0px),var(--oy,0px),0)}
+}
+.asr-badge{position:fixed;right:14px;bottom:14px;padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.86);
+  border:1px solid #E3E8F0;color:#8B95A7;font-size:10px;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;letter-spacing:.2px}
+.asr-empty{padding:40px;color:#4B5568;font-size:14px;background:#fff;border-radius:14px;border:1px solid #E3E8F0}
+/* 第五轮 P2：弹窗覆盖层。画板被克隆进 .asr-overlay-box，按视口等比缩放，
+   与主画布各自独立缩放，避免主画布 zoom 变化把弹窗一起缩小。 */
+.asr-overlay{position:fixed;inset:0;display:flex;z-index:60;pointer-events:auto}
+.asr-overlay.dim{background:rgba(12,18,30,.44)}
+.asr-overlay.pos-center{align-items:center;justify-content:center}
+.asr-overlay.pos-bottom{align-items:flex-end;justify-content:center;padding-bottom:24px}
+.asr-overlay.pos-fullscreen{align-items:center;justify-content:center}
+.asr-overlay-box{transform-origin:center center;box-shadow:0 24px 64px rgba(10,16,28,.28);border-radius:16px;overflow:hidden}
+.asr-overlay.pos-fullscreen .asr-overlay-box{box-shadow:none;border-radius:0}
+.asr-overlay-box .asr-frame{position:relative;display:block}
+.asr-overlay-in{animation:asrOvIn .24s cubic-bezier(.2,.8,.2,1) both}
+@keyframes asrOvIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+</style><style>
+/* 第六轮 T4：状态四态切换器（只在有 stateOf 的文档里出现） */
+.asr-states{position:fixed;right:14px;top:14px;z-index:80;display:flex;gap:4px;padding:4px;
+  background:rgba(255,255,255,.94);border:1px solid #E3E8F0;border-radius:99px;box-shadow:0 6px 18px rgba(20,30,60,.10)}
+.asr-states button{appearance:none;border:0;background:transparent;color:#4B5568;font:11px/1 'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;
+  padding:5px 9px;border-radius:99px;cursor:pointer}
+.asr-states button.on{background:#3E6BE0;color:#fff}
+/* 第六轮 T6：演示者模式 */
+.pr-launch{position:fixed;right:14px;bottom:44px;z-index:90;appearance:none;border:1px solid #D8E0EE;background:#fff;
+  color:#2F56C4;font:11px/1 'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;padding:7px 12px;border-radius:99px;cursor:pointer;box-shadow:0 6px 18px rgba(20,30,60,.12)}
+body.present{background:#0B0F17}
+body.present .asr-stage{background:#0B0F17;z-index:60;padding:0}
+body.present .asr-badge{display:none}
+.pr-hud{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:230;display:flex;align-items:center;gap:6px;
+  padding:6px 8px;border-radius:99px;background:rgba(12,18,30,.86);color:#E6ECF5;font:11px/1 'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;
+  box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.pr-hud b{font-weight:600;letter-spacing:.4px;padding:0 4px}
+.pr-hud .pr-b{appearance:none;border:1px solid rgba(255,255,255,.16);background:transparent;color:inherit;
+  font:11px/1 'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;padding:5px 8px;border-radius:8px;cursor:pointer}
+.pr-hud .pr-b.on{background:#3E6BE0;border-color:#3E6BE0}
+.pr-list{position:fixed;left:0;top:0;bottom:0;width:220px;z-index:225;background:rgba(10,16,28,.95);color:#DCE4F0;
+  padding:14px 10px;overflow:auto;transform:translateX(-100%);transition:transform .22s ease}
+.pr-list.on{transform:none}
+.pr-list-h{font:11px/1 'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;color:#8A96A8;padding:0 6px 10px;letter-spacing:.4px}
+.pr-item{display:block;width:100%;text-align:left;appearance:none;border:0;background:transparent;color:#DCE4F0;
+  font:12px/1 'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;padding:9px 8px;border-radius:8px;cursor:pointer}
+.pr-item:hover{background:rgba(255,255,255,.08)}
+.pr-spot{position:fixed;inset:0;z-index:210;display:none;pointer-events:none;background:rgba(4,8,14,.62);
+  -webkit-mask-image:radial-gradient(circle 130px at var(--sx,50%) var(--sy,50%),transparent 0 128px,#000 130px);
+  mask-image:radial-gradient(circle 130px at var(--sx,50%) var(--sy,50%),transparent 0 128px,#000 130px)}
+.pr-spot.on{display:block}
+.pr-pen{position:fixed;inset:0;z-index:212;display:none;cursor:crosshair;touch-action:none}
+.pr-pen.on{display:block}
+.pr-black{position:fixed;inset:0;z-index:214;display:none;background:#000}
+.pr-black.on{display:block}
+
+/* 表格 = 真实 <table>：锁定列用 position:sticky 跟随最近滚动容器（整页或可横滚画板）。 */
+.asr-tbl{position:absolute}
+.asr-grid{border-collapse:separate;border-spacing:0;table-layout:fixed}
+.asr-grid th,.asr-grid td{box-sizing:border-box;padding:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  vertical-align:middle;text-align:left;font-weight:400;line-height:1.35}
+.asr-grid th{font-weight:600}
+.asr-grid .asr-st{display:inline-flex;align-items:center;gap:6px;max-width:100%}
+.asr-grid .asr-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 6px}
+.asr-grid .asr-acts{display:inline-flex;align-items:center;white-space:nowrap}
+.asr-grid .asr-tact{cursor:pointer;text-decoration:none;user-select:none}
+.asr-grid .asr-tact:hover{text-decoration:underline}
+.asr-grid .asr-tact-off{cursor:default}
+.asr-grid .asr-tact-off:hover{text-decoration:none}
+.asr-grid .asr-lk{position:sticky;z-index:3}
+.asr-grid th.asr-lk{z-index:4}
+.asr-grid .asr-lk-l{box-shadow:inset -1px 0 0 #E9EEF5}
+.asr-grid .asr-lk-r{box-shadow:inset 1px 0 0 #E9EEF5}
+.asr-tbl[data-sl="1"] .asr-lk-l{box-shadow:12px 0 14px -10px rgba(20,26,38,.24),inset -1px 0 0 #E3E8F0}
+.asr-tbl[data-sr="1"] .asr-lk-r{box-shadow:-12px 0 14px -10px rgba(20,26,38,.24),inset 1px 0 0 #E3E8F0}
+.asr-float{overflow:hidden;box-shadow:0 24px 64px rgba(10,16,28,.28)}
+.asr-fmask{pointer-events:auto}
+.asr-float.anim-scale{animation:asrFloatScale var(--fdur,240ms) cubic-bezier(.16,1,.3,1) both}
+.asr-float.anim-fade{animation:asrFloatFade var(--fdur,240ms) ease-out both}
+.asr-float.anim-slide-up{animation:asrFloatUp var(--fdur,240ms) cubic-bezier(.16,1,.3,1) both}
+.asr-float.anim-slide-right{animation:asrFloatRight var(--fdur,240ms) cubic-bezier(.16,1,.3,1) both}
+@keyframes asrFloatScale{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes asrFloatFade{from{opacity:0}to{opacity:1}}
+@keyframes asrFloatUp{from{opacity:0;transform:translateY(36px)}to{opacity:1;transform:none}}
+@keyframes asrFloatRight{from{opacity:0;transform:translateX(36px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.asr-float{animation:none!important}}
+</style>
+</head>
+<body class="show-hot">
+<div class="asr-stage"><div class="asr-shell" data-shell="0" style="--r:0px">
+        <div class="asr-frames" id="asr-frames" style="width:1440px;height:900px"><div class="asr-frame on" data-id="n_2ip2k5jt4e" data-w="1440" data-h="900" data-r="0" data-scroll="none" data-reset="1" style="width:1440px;height:900px;background:#F4F6FA;border-radius:0px"><div class="asr-n asr-t" data-nid="n_2ip28p4zy0" data-nname="文本" style="position:absolute;left:40px;top:40px;width:500px;height:36px;opacity:1;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:24px;font-weight:400;font-style:normal;line-height:1.4;letter-spacing:0px;color:#141A26;text-align:left;white-space:pre-wrap;word-break:break-word;margin:0px;padding:0px">订单总览 · 浮窗演示</div><div class="asr-fmask" data-fmask="n_2ip4q4cdxp" style="position:absolute;inset:0;z-index:999;background:#141A26;opacity:0.45;display:none"></div><div class="asr-float" data-fid="n_2ip4q4cdxp" data-fspec="{&quot;defaultOpen&quot;:false,&quot;placement&quot;:&quot;center&quot;,&quot;offset&quot;:{&quot;x&quot;:0,&quot;y&quot;:0},&quot;mask&quot;:true,&quot;maskColor&quot;:&quot;#141A26&quot;,&quot;maskOpacity&quot;:0.45,&quot;closeOnMask&quot;:true,&quot;closeOnEsc&quot;:true,&quot;zIndex&quot;:1000,&quot;topmost&quot;:false,&quot;animation&quot;:&quot;scale&quot;,&quot;duration&quot;:240,&quot;lockScroll&quot;:true,&quot;exclusiveGroup&quot;:&quot;&quot;,&quot;closeButtonId&quot;:&quot;n_2ip40jy43x&quot;}" data-open="0" data-fw="600" data-fh="400" data-left="760" data-top="200" style="position:absolute;left:760px;top:200px;width:600px;height:400px;border-radius:0px;z-index:1000;display:none;--fdur:240ms"><div class="asr-n" data-nid="n_2ip4ln52ij" data-nname="浮窗底" style="position:absolute;left:0px;top:0px;width:600px;height:400px;opacity:1;background:#FFFFFF;border-radius:14px;box-shadow:0 24px 60px rgba(20,30,60,.25)"></div><div class="asr-n" data-nid="n_2ip4zh6g9e" data-nname="标题栏底" style="position:absolute;left:0px;top:0px;width:600px;height:56px;opacity:1;background:#F4F6FA;border-radius:14px"></div><div class="asr-n asr-t" data-nid="n_2ip48s7thu" data-nname="浮窗标题" style="position:absolute;left:20px;top:18px;width:300px;height:22px;opacity:1;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:15px;font-weight:700;font-style:normal;line-height:1.35;letter-spacing:0px;color:#141A26;text-align:left;white-space:pre-wrap;word-break:break-word;margin:0px;padding:0px">订单明细</div><div class="asr-n" data-link-id="l_mxrc2ktjok78" data-nid="n_2ip40jy43x" data-nname="关闭按钮底" style="position:absolute;left:550px;top:12px;width:36px;height:36px;opacity:1;background:#EAF0FF;border-radius:9px"></div><div class="asr-n asr-t" data-nid="n_2ip4adzrrn" data-nname="关闭按钮" style="position:absolute;left:550px;top:18px;width:36px;height:24px;opacity:1;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:18px;font-weight:400;font-style:normal;line-height:1.35;letter-spacing:0px;color:#6B7688;text-align:center;white-space:pre-wrap;word-break:break-word;margin:0px;padding:0px">×</div><svg class="asr-n" data-nid="n_2ip46vfsl1" data-nname="标题分割线" style="position:absolute;left:0px;top:55px;width:600px;height:1px;opacity:1;overflow:visible" width="600" height="1" viewBox="0 0 600 1" fill="none"><polyline points="0,0 600,0" stroke="#E3E8F0" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><div class="asr-n" data-nid="n_2ip4ktrwr3" data-nname="内容区底" style="position:absolute;left:20px;top:76px;width:560px;height:288px;opacity:1;background:#F4F6FA;border-radius:10px"></div><div class="asr-n asr-t" data-nid="n_2ip4yj7x43" data-nname="内容区提示" style="position:absolute;left:36px;top:196px;width:528px;height:20px;opacity:1;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:11px;font-weight:400;font-style:normal;line-height:1.35;letter-spacing:0px;color:#9AA5B8;text-align:center;white-space:pre-wrap;word-break:break-word;margin:0px;padding:0px">把表格 / 控件放到这里（相对浮窗左上角定位）</div><div class="asr-tbl" data-tbl="n_2ip4oqvdru" data-nid="n_2ip4oqvdru" style="position:absolute;left:20px;top:76px;width:490px;height:312px;background:#FFFFFF;border-radius:10px;outline:1px solid #E3E8F0;outline-offset:-1px"><table class="asr-grid" style="width:490px;height:312px;border-collapse:separate;border-spacing:0;table-layout:fixed"><colgroup><col style="width:90px"><col style="width:180px"><col style="width:90px"><col style="width:130px"></colgroup><thead><tr style="height:42px"><th class="asr-tc" data-nid="n_2ip7wpn6yp" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:11px;font-weight:600;letter-spacing:0.2px;color:#6B7688;background:#F4F6FA;border-bottom:1px solid #E3E8F0;border-top-left-radius:10px">订单号</th><th class="asr-tc" data-nid="n_2ip7skvzcq" style="width:180px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:11px;font-weight:600;letter-spacing:0.2px;color:#6B7688;background:#F4F6FA;border-bottom:1px solid #E3E8F0">项目</th><th class="asr-tc" data-nid="n_2ip7lcowrc" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:11px;font-weight:600;letter-spacing:0.2px;color:#6B7688;background:#F4F6FA;border-bottom:1px solid #E3E8F0">状态</th><th class="asr-tc" data-nid="n_2ip7mdam9x" style="width:130px;padding:0 16px;text-align:right;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:11px;font-weight:600;letter-spacing:0.2px;color:#6B7688;background:#F4F6FA;border-bottom:1px solid #E3E8F0;border-top-right-radius:10px">金额</th></tr></thead><tbody><tr style="height:54px"><td class="asr-tc" data-nid="n_2ip7vj24qa" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">DD001</td><td class="asr-tc" data-nid="n_2ip7ul0nx4" style="width:180px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">稳健增利债券 A</td><td class="asr-tc" data-nid="n_2ip77bg5p8" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#12A05C;background:#FFFFFF;border-bottom:1px solid #E3E8F0"><span class="asr-st"><i class="asr-dot"></i>已完成</span></td><td class="asr-tc" data-nid="n_2ip7o6wdo3" style="width:130px;padding:0 16px;text-align:right;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">320,000.00</td></tr><tr style="height:54px"><td class="asr-tc" data-nid="n_2ip74ov0rw" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">DD002</td><td class="asr-tc" data-nid="n_2ip72qsxcj" style="width:180px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">科创 50ETF</td><td class="asr-tc" data-nid="n_2ip7fsts4f" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#3E6BE0;background:#FFFFFF;border-bottom:1px solid #E3E8F0"><span class="asr-st"><i class="asr-dot"></i>进行中</span></td><td class="asr-tc" data-nid="n_2ip7vfdnbd" style="width:130px;padding:0 16px;text-align:right;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">512,380.00</td></tr><tr style="height:54px"><td class="asr-tc" data-nid="n_2ip7mn9k92" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">DD003</td><td class="asr-tc" data-nid="n_2ip74g2f6t" style="width:180px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">现金管理 7 天</td><td class="asr-tc" data-nid="n_2ip7hvvrqd" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#D97706;background:#FFFFFF;border-bottom:1px solid #E3E8F0"><span class="asr-st"><i class="asr-dot"></i>待确认</span></td><td class="asr-tc" data-nid="n_2ip7c9baq2" style="width:130px;padding:0 16px;text-align:right;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">166,000.00</td></tr><tr style="height:54px"><td class="asr-tc" data-nid="n_2ip7okqicl" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">DD004</td><td class="asr-tc" data-nid="n_2ip7hkggs9" style="width:180px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">货币基金</td><td class="asr-tc" data-nid="n_2ip700vpg9" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#12A05C;background:#FFFFFF;border-bottom:1px solid #E3E8F0"><span class="asr-st"><i class="asr-dot"></i>已完成</span></td><td class="asr-tc" data-nid="n_2ip7e76bf2" style="width:130px;padding:0 16px;text-align:right;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">89,000.00</td></tr><tr style="height:54px"><td class="asr-tc" data-nid="n_2ip7fdda2y" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom-left-radius:10px">DD005</td><td class="asr-tc" data-nid="n_2ip7roirsy" style="width:180px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF">量化对冲 1 号</td><td class="asr-tc" data-nid="n_2ip7596c8f" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#3E6BE0;background:#FFFFFF"><span class="asr-st"><i class="asr-dot"></i>进行中</span></td><td class="asr-tc" data-nid="n_2ip79pupx3" style="width:130px;padding:0 16px;text-align:right;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom-right-radius:10px">245,600.00</td></tr></tbody></table></div></div><div class="asr-n" data-link-id="l_mxrc2ip90x2z" data-nid="n_2ip88obvte" data-nname="按钮底" style="position:absolute;left:40px;top:780px;width:320px;height:44px;opacity:1;background:#3E6BE0;border-radius:12px;box-shadow:0 8px 24px rgba(20,30,60,.14)"></div><div class="asr-n asr-t" data-link-id="l_mxrc2ip90x2z" data-nid="n_2ip8q2tfth" data-nname="按钮文字" style="position:absolute;left:40px;top:793px;width:320px;height:18px;opacity:1;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:14px;font-weight:700;font-style:normal;line-height:1.35;letter-spacing:0px;color:#FFFFFF;text-align:center;white-space:pre-wrap;word-break:break-word;margin:0px;padding:0px">打开明细浮窗</div><div class="asr-tbl" data-tbl="n_2ip82g5nkt" data-nid="n_2ip82g5nkt" style="position:absolute;left:40px;top:120px;width:560px;height:312px;background:#FFFFFF;border-radius:10px;outline:1px solid #E3E8F0;outline-offset:-1px"><table class="asr-grid" style="width:560px;height:312px;border-collapse:separate;border-spacing:0;table-layout:fixed"><colgroup><col style="width:90px"><col style="width:180px"><col style="width:90px"><col style="width:130px"><col style="width:70px"></colgroup><thead><tr style="height:42px"><th class="asr-tc" data-nid="n_2ip9hdax0o" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:11px;font-weight:600;letter-spacing:0.2px;color:#6B7688;background:#F4F6FA;border-bottom:1px solid #E3E8F0;border-top-left-radius:10px">订单号</th><th class="asr-tc" data-nid="n_2ip9ly3qyn" style="width:180px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:11px;font-weight:600;letter-spacing:0.2px;color:#6B7688;background:#F4F6FA;border-bottom:1px solid #E3E8F0">项目</th><th class="asr-tc" data-nid="n_2ip9nkzn1j" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:11px;font-weight:600;letter-spacing:0.2px;color:#6B7688;background:#F4F6FA;border-bottom:1px solid #E3E8F0">状态</th><th class="asr-tc" data-nid="n_2ip9ftweap" style="width:130px;padding:0 16px;text-align:right;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:11px;font-weight:600;letter-spacing:0.2px;color:#6B7688;background:#F4F6FA;border-bottom:1px solid #E3E8F0">金额</th><th class="asr-tc asr-lk asr-lk-r" data-nid="n_2ip9qk4kok" style="width:70px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:11px;font-weight:600;letter-spacing:0.2px;color:#6B7688;background:#F4F6FA;border-bottom:1px solid #E3E8F0;border-top-right-radius:10px;right:0px">操作</th></tr></thead><tbody><tr style="height:54px"><td class="asr-tc" data-nid="n_2ip9r6lp9f" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">DD001</td><td class="asr-tc" data-nid="n_2ip92xv0f8" style="width:180px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">稳健增利债券 A</td><td class="asr-tc" data-nid="n_2ip9hvnysp" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#12A05C;background:#FFFFFF;border-bottom:1px solid #E3E8F0"><span class="asr-st"><i class="asr-dot"></i>已完成</span></td><td class="asr-tc" data-nid="n_2ip9l88ay9" style="width:130px;padding:0 16px;text-align:right;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">320,000.00</td><td class="asr-tc asr-lk asr-lk-r" data-nid="n_2ip9d48cxj" style="width:70px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0;right:0px"><span class="asr-acts" style="gap:14px"><span class="asr-tact" data-link-id="l_mxrc2ip9vrh7" style="color:#3E6BE0">查看</span></span></td></tr><tr style="height:54px"><td class="asr-tc" data-nid="n_2ip9xdjpd6" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">DD002</td><td class="asr-tc" data-nid="n_2ip9geks0m" style="width:180px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">科创 50ETF</td><td class="asr-tc" data-nid="n_2ip99b69wl" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#3E6BE0;background:#FFFFFF;border-bottom:1px solid #E3E8F0"><span class="asr-st"><i class="asr-dot"></i>进行中</span></td><td class="asr-tc" data-nid="n_2ip9lkm4c4" style="width:130px;padding:0 16px;text-align:right;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">512,380.00</td><td class="asr-tc asr-lk asr-lk-r" data-nid="n_2ip9wizxxf" style="width:70px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0;right:0px"><span class="asr-acts" style="gap:14px"><span class="asr-tact" data-link-id="l_mxrc2ip9vrh7" style="color:#3E6BE0">查看</span></span></td></tr><tr style="height:54px"><td class="asr-tc" data-nid="n_2ip9d8wgix" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">DD003</td><td class="asr-tc" data-nid="n_2ip9ur017n" style="width:180px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">现金管理 7 天</td><td class="asr-tc" data-nid="n_2ip96q4l9a" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#D97706;background:#FFFFFF;border-bottom:1px solid #E3E8F0"><span class="asr-st"><i class="asr-dot"></i>待确认</span></td><td class="asr-tc" data-nid="n_2ip99ytvuo" style="width:130px;padding:0 16px;text-align:right;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">166,000.00</td><td class="asr-tc asr-lk asr-lk-r" data-nid="n_2ip9hj71uq" style="width:70px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0;right:0px"><span class="asr-acts" style="gap:14px"><span class="asr-tact" data-link-id="l_mxrc2ip9vrh7" style="color:#3E6BE0">查看</span></span></td></tr><tr style="height:54px"><td class="asr-tc" data-nid="n_2ip9zqvm0p" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">DD004</td><td class="asr-tc" data-nid="n_2ip9ivolps" style="width:180px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">货币基金</td><td class="asr-tc" data-nid="n_2ip9lapepa" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#12A05C;background:#FFFFFF;border-bottom:1px solid #E3E8F0"><span class="asr-st"><i class="asr-dot"></i>已完成</span></td><td class="asr-tc" data-nid="n_2ip9kny2y8" style="width:130px;padding:0 16px;text-align:right;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0">89,000.00</td><td class="asr-tc asr-lk asr-lk-r" data-nid="n_2ip9k59h1n" style="width:70px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom:1px solid #E3E8F0;right:0px"><span class="asr-acts" style="gap:14px"><span class="asr-tact" data-link-id="l_mxrc2ip9vrh7" style="color:#3E6BE0">查看</span></span></td></tr><tr style="height:54px"><td class="asr-tc" data-nid="n_2ip9fgq39n" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom-left-radius:10px">DD005</td><td class="asr-tc" data-nid="n_2ip9824lnr" style="width:180px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF">量化对冲 1 号</td><td class="asr-tc" data-nid="n_2ip9hfqat3" style="width:90px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#3E6BE0;background:#FFFFFF"><span class="asr-st"><i class="asr-dot"></i>进行中</span></td><td class="asr-tc" data-nid="n_2ip9jql48v" style="width:130px;padding:0 16px;text-align:right;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF">245,600.00</td><td class="asr-tc asr-lk asr-lk-r" data-nid="n_2ip92aqubz" style="width:70px;padding:0 16px;text-align:left;font-family:'Segoe UI','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:12px;font-weight:400;letter-spacing:0px;color:#141A26;background:#FFFFFF;border-bottom-right-radius:10px;right:0px"><span class="asr-acts" style="gap:14px"><span class="asr-tact" data-link-id="l_mxrc2ip9vrh7" style="color:#3E6BE0">查看</span></span></td></tr></tbody></table></div></div></div>
+      </div></div>
+
+<!-- 第十四轮：内联运行时必须带壳 CSP 里那枚 nonce，否则在打包版（继承父层 CSP）会被拦下，预览卡在首帧骨架上。 -->
+<script nonce="asoar-rt" type="application/json" id="asr-data">{"start":"n_2ip2k5jt4e","vars":{},"links":{"l_mxrc2ip90x2z":{"action":"float.open","target":"","url":"","scrollTo":"top","float":{"nodeId":"n_2ip4q4cdxp"},"trigger":"click","triggerMs":80,"transition":"fade","direction":"left","easing":"ease-out","ease":"cubic-bezier(.33,1,.68,1)","duration":220,"f":"n_2ip2k5jt4e"},"l_mxrc2ip9vrh7":{"action":"float.open","target":"","url":"","scrollTo":"top","float":{"nodeId":"n_2ip4q4cdxp"},"trigger":"click","triggerMs":80,"transition":"fade","direction":"left","easing":"ease-out","ease":"cubic-bezier(.33,1,.68,1)","duration":220,"f":"n_2ip2k5jt4e"},"l_mxrc2ktjok78":{"action":"float.close","target":"","url":"","scrollTo":"top","float":{"nodeId":"n_2ip4q4cdxp"},"trigger":"click","triggerMs":80,"transition":"fade","direction":"left","easing":"ease-out","ease":"cubic-bezier(.33,1,.68,1)","duration":220,"f":"n_2ip2k5jt4e"}},"pn":{"n_2ip2k5jt4e":"订单总览"}}</script>
+<script nonce="asoar-rt">
+(function(){
+  var dataEl = document.getElementById('asr-data');
+  var data = {};
+  try { data = JSON.parse((dataEl && dataEl.textContent) || '{}'); } catch (e) {}
+  var frames = Array.prototype.slice.call(document.querySelectorAll('.asr-frame'));
+  var wrap = document.getElementById('asr-frames');
+  var shell = document.querySelector('.asr-shell');
+  var stage = document.querySelector('.asr-stage');
+  var cur = -1;
+  var stack = [];
+  /* 第十五轮：网页页面模式。整页滚动交给浏览器，不做缩放也不做外壳。 */
+  var pageMode = !!(stage && stage.getAttribute('data-mode') === 'page');
+  /* B1：预览壳通过 postMessage 控制缩放；'fit' 为自适应，数字为固定比例。 */
+  var zoom = 'fit';
+  /* 第五轮 P2：原型变量（内存里改，不回写文档）与弹窗栈。 */
+  var baseVars = {};
+  try { baseVars = data.vars || {}; } catch (e0) { baseVars = {}; }
+  /* 第九轮 A2：变量集（模式）。切换即整组换值，未覆盖的键回落到 baseVars。 */
+  var vmodes = data.vmodes || null;
+  var vmode = data.vmode || '';
+  function modeVars(id) {
+    var out = {}, k;
+    for (k in baseVars) out[k] = baseVars[k];
+    var m = vmodes && vmodes[id];
+    if (m && m.values) for (k in m.values) out[k] = m.values[k];
+    return out;
+  }
+  var vars = vmodes ? modeVars(vmode) : baseVars;
+  /* A3：栈里既能放帧也能放弹窗（返回优先关窗，语义与常见的“上一个容器”一致）。 */
+  var overlays = [];
+  /* 弹窗是克隆出来的画板，会和原画板出现相同的 data-nid / data-ctl / data-pid / data-id。
+     查询必须优先落在最上层弹窗里，否则弹窗内的交互会改到背后已经隐藏的原画板。 */
+  function activeFrameEl(){
+    var top = overlays.length ? overlays[overlays.length - 1] : null;
+    var mf = top && top.box ? top.box.querySelector('.asr-frame') : null;
+    return mf || frames[cur];
+  }
+  function queryEl(sel){
+    var top = overlays.length ? overlays[overlays.length - 1] : null;
+    if (top && top.box) {
+      var hit = top.box.querySelector(sel);
+      if (hit) return hit;
+    }
+    return document.querySelector(sel);
+  }
+  /* 每帧的“延时触发”定时器，切帧时必须清掉，否则离开的帧还在偷偷跳转。 */
+  var frameTimers = [];function asrTblInit(){
+  var tbls=document.querySelectorAll('.asr-tbl');
+  for(var i=0;i<tbls.length;i++){
+    (function(el){
+      if(el.getAttribute('data-tbl-bound')==='1') return;
+      if(!el.querySelector('.asr-lk-l')&&!el.querySelector('.asr-lk-r')) return;
+      el.setAttribute('data-tbl-bound','1');
+      var upd=function(){
+        var sc=el.parentElement,found=null;
+        while(sc&&sc!==document.body&&sc!==document.documentElement){
+          var cs=window.getComputedStyle?window.getComputedStyle(sc):null;
+          if(cs&&/(auto|scroll)/.test(cs.overflowX)&&sc.scrollWidth>sc.clientWidth+1){found=sc;break;}
+          sc=sc.parentElement;
+        }
+        var left,max;
+        if(found){left=found.scrollLeft;max=found.scrollWidth-found.clientWidth;}
+        else{
+          left=window.pageXOffset||document.documentElement.scrollLeft||0;
+          max=document.documentElement.scrollWidth-(window.innerWidth||document.documentElement.clientWidth||0);
+        }
+        el.setAttribute('data-sl',left>1?'1':'0');
+        el.setAttribute('data-sr',left<max-1?'1':'0');
+      };
+      window.addEventListener('scroll',upd,true);
+      window.addEventListener('resize',upd);
+      upd();
+    })(tbls[i]);
+  }
+}
+window.__asrTblInit=asrTblInit;
+  var floatStack = [];
+  function floatSpecOf(el) {
+    var s = {};
+    try { s = JSON.parse(el.getAttribute('data-fspec') || '{}'); } catch (e) {}
+    return s;
+  }
+  function floatMaskOf(el) {
+    return el.parentNode ? el.parentNode.querySelector('.asr-fmask[data-fmask="' + el.getAttribute('data-fid') + '"]') : null;
+  }
+  function placeFloat(el, spec) {
+    var host = el.parentNode;
+    var fw = Number(host && host.getAttribute('data-w')) || (host ? host.clientWidth : 0) || 390;
+    var fh = Number(host && host.getAttribute('data-h')) || (host ? host.clientHeight : 0) || 844;
+    var w = Number(el.getAttribute('data-fw')) || 0;
+    var h = Number(el.getAttribute('data-fh')) || 0;
+    var ox = Number(spec.offset && spec.offset.x) || 0;
+    var oy = Number(spec.offset && spec.offset.y) || 0;
+    var x = (fw - w) / 2, y = (fh - h) / 2;
+    if (spec.placement === 'bottom') { x = (fw - w) / 2; y = fh - h - 24; }
+    else if (spec.placement === 'top') { x = (fw - w) / 2; y = 24; }
+    else if (spec.placement === 'left') { x = 24; y = (fh - h) / 2; }
+    else if (spec.placement === 'right') { x = fw - w - 24; y = (fh - h) / 2; }
+    else if (spec.placement === 'custom') {
+      x = Number(el.getAttribute('data-left')) || 0;
+      y = Number(el.getAttribute('data-top')) || 0;
+    }
+    el.style.left = Math.round(x + ox) + 'px';
+    el.style.top = Math.round(y + oy) + 'px';
+  }
+  function openFloat(cfg) {
+    if (!cfg || !cfg.nodeId) return;
+    var el = document.querySelector('.asr-float[data-fid="' + cfg.nodeId + '"]');
+    if (!el) return;
+    var spec = floatSpecOf(el);
+    if (spec.exclusiveGroup) {
+      for (var i = floatStack.length - 1; i >= 0; i--) {
+        if (floatStack[i] !== el && floatSpecOf(floatStack[i]).exclusiveGroup === spec.exclusiveGroup) closeFloat(floatStack[i]);
+      }
+    }
+    var at = floatStack.indexOf(el);
+    if (at >= 0) floatStack.splice(at, 1);
+    placeFloat(el, spec);
+    var mask = floatMaskOf(el);
+    if (mask) mask.style.display = spec.mask === false ? 'none' : 'block';
+    el.style.display = 'block';
+    el.setAttribute('data-open', '1');
+    el.className = 'asr-float anim-' + (spec.animation || 'scale');
+    void el.offsetWidth;
+    floatStack.push(el);
+    if (spec.lockScroll !== false && wrap) wrap.style.overflow = 'hidden';
+  }
+  function closeFloat(el) {
+    if (!el) return;
+    var at = floatStack.indexOf(el);
+    if (at >= 0) floatStack.splice(at, 1);
+    el.style.display = 'none';
+    el.setAttribute('data-open', '0');
+    var mask = floatMaskOf(el);
+    if (mask) mask.style.display = 'none';
+    if (!floatStack.length && wrap) wrap.style.overflow = '';
+  }
+  function closeTopFloat() {
+    if (!floatStack.length) return false;
+    closeFloat(floatStack[floatStack.length - 1]);
+    return true;
+  }
+  function toggleFloat(cfg) {
+    if (!cfg || !cfg.nodeId) return;
+    var el = document.querySelector('.asr-float[data-fid="' + cfg.nodeId + '"]');
+    if (!el) return;
+    if (el.getAttribute('data-open') === '1') closeFloat(el); else openFloat(cfg);
+  }
+  function initFloats() {
+    var els = document.querySelectorAll('.asr-float');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i], spec = floatSpecOf(el);
+      placeFloat(el, spec);
+      var mask = floatMaskOf(el);
+      if (mask) {
+        (function (m, e) {
+          m.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            if (e.getAttribute('data-open') === '1') closeFloat(e);
+          }, false);
+        })(mask, el);
+      }
+      if (spec.defaultOpen) openFloat({ nodeId: el.getAttribute('data-fid') });
+    }
+  }
+var pr={on:false,spot:false,pen:false,black:false,t0:0};
+  var prHud=null,prSpot=null,prBlack=null,prPen=null,prCtx=null,prList=null,prTimer=null,prDown=false;
+  function prEl(cls,html){var d=document.createElement('div');d.className=cls;if(html)d.innerHTML=html;document.body.appendChild(d);return d;}
+  function prSize(){if(prPen){prPen.width=window.innerWidth;prPen.height=window.innerHeight;}}
+  function prClear(){if(prCtx)prCtx.clearRect(0,0,prPen.width,prPen.height);}
+  function prHudPaint(){
+    if(!prHud)return;
+    var sec=Math.floor((Date.now()-pr.t0)/1000);
+    function pad(n){return ('0'+n).slice(-2);}
+    prHud.querySelector('[data-pr-page]').textContent=pad(cur+1)+' / '+pad(frames.length);
+    prHud.querySelector('[data-pr-time]').textContent=pad(Math.floor(sec/60))+':'+pad(sec%60);
+    prHud.querySelector('[data-pr-spot]').classList.toggle('on',pr.spot);
+    prHud.querySelector('[data-pr-pen]').classList.toggle('on',pr.pen);
+  }
+  function prSpotToggle(){pr.spot=!pr.spot;prSpot.classList.toggle('on',pr.spot);prHudPaint();}
+  function prPenToggle(){pr.pen=!pr.pen;prPen.classList.toggle('on',pr.pen);prHudPaint();}
+  function prBlackToggle(){pr.black=!pr.black;prBlack.classList.toggle('on',pr.black);}
+  function prEnter(){
+    if(pr.on)return;
+    pr.on=true;pr.t0=Date.now();
+    document.body.classList.add('present');
+    prSpot=prEl('pr-spot');
+    prBlack=prEl('pr-black');
+    prPen=document.createElement('canvas');prPen.className='pr-pen';document.body.appendChild(prPen);
+    prCtx=prPen.getContext('2d');prSize();
+    prCtx.strokeStyle='#FF5A4E';prCtx.lineWidth=3;prCtx.lineCap='round';prCtx.lineJoin='round';
+    prDown=false;
+    prPen.addEventListener('pointerdown',function(e){prDown=true;prCtx.beginPath();prCtx.moveTo(e.clientX,e.clientY);prPen.setPointerCapture&&prPen.setPointerCapture(e.pointerId);});
+    prPen.addEventListener('pointermove',function(e){if(!prDown)return;prCtx.lineTo(e.clientX,e.clientY);prCtx.stroke();});
+    prPen.addEventListener('pointerup',function(){prDown=false;});
+    prPen.addEventListener('pointercancel',function(){prDown=false;});
+    prList=prEl('pr-list','<div class="pr-list-h">帧列表</div>');
+    var pn=data.pn||{};
+    for(var i=0;i<frames.length;i++){
+      (function(idx){
+        var fid=frames[idx].getAttribute('data-id');
+        var row=document.createElement('button');
+        row.type='button';row.className='pr-item';
+        row.textContent=('0'+(idx+1)).slice(-2)+' · '+(pn[fid]||'画板');
+        row.onclick=function(){show(idx,{transition:'fade',duration:180},true);prHudPaint();};
+        prList.appendChild(row);
+      })(i);
+    }
+    prHud=prEl('pr-hud','<button type="button" class="pr-b" data-pr-menu>☰</button><b data-pr-page>01 / 01</b><span data-pr-time>00:00</span><button type="button" class="pr-b" data-pr-spot>S</button><button type="button" class="pr-b" data-pr-pen>P</button><button type="button" class="pr-b" data-pr-blk>B</button><button type="button" class="pr-b" data-pr-exit>退出</button>');
+    prHud.querySelector('[data-pr-menu]').onclick=function(){prList.classList.toggle('on');};
+    prHud.querySelector('[data-pr-spot]').onclick=prSpotToggle;
+    prHud.querySelector('[data-pr-pen]').onclick=prPenToggle;
+    prHud.querySelector('[data-pr-blk]').onclick=prBlackToggle;
+    prHud.querySelector('[data-pr-exit]').onclick=function(){prExit();};
+    prTimer=setInterval(prHudPaint,500);
+    prHudPaint();scaleToFit();
+  }
+  function prExit(){
+    if(!pr.on)return;
+    pr.on=false;clearInterval(prTimer);
+    document.body.classList.remove('present');
+    [prSpot,prBlack,prPen,prHud,prList].forEach(function(n){if(n&&n.parentNode)n.parentNode.removeChild(n);});
+    prSpot=prBlack=prPen=prHud=prList=null;prCtx=null;
+    scaleToFit();
+  }
+  function prFull(){
+    if(document.fullscreenElement){document.exitFullscreen&&document.exitFullscreen();}
+    else{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();}
+  }
+  window.addEventListener('mousemove',function(e){
+    if(pr.spot&&prSpot){prSpot.style.setProperty('--sx',e.clientX+'px');prSpot.style.setProperty('--sy',e.clientY+'px');}
+  },false);
+  window.addEventListener('keydown',function(e){
+    if(!pr.on)return;
+    var k=e.key;
+    if(k==='f'||k==='F'){prFull();e.preventDefault();e.stopImmediatePropagation();}
+    else if(k==='s'||k==='S'){prSpotToggle();e.stopImmediatePropagation();}
+    else if(k==='p'||k==='P'){prPenToggle();e.stopImmediatePropagation();}
+    else if(k==='b'||k==='B'){prBlackToggle();e.stopImmediatePropagation();}
+    else if(k==='Escape'){if(document.fullscreenElement){document.exitFullscreen&&document.exitFullscreen();}else{prExit();}e.stopImmediatePropagation();}
+  },true);
+  var prBtn=prEl('pr-launch','▶ 演示');
+  prBtn.onclick=prEnter;
+  if(/[?&]present=1/.test(location.search))prEnter();
+
+  function indexOfId(id) {
+    for (var i = 0; i < frames.length; i++) if (frames[i].getAttribute('data-id') === id) return i;
+    return -1;
+  }
+
+  function scaleToFit() {
+    if (!shell || !wrap || cur < 0) return;
+    /* 页面模式：1:1 铺满，不缩放也不动容器尺寸（缩放会把“真网页”变回“原型缩略图”）。 */
+    if (pageMode) {
+      shell.style.transform = 'none';
+      wrap.style.width = '';
+      wrap.style.height = '';
+      return;
+    }
+    var f = frames[cur];
+    var w = Number(f.getAttribute('data-w')) || 390;
+    var h = Number(f.getAttribute('data-h')) || 844;
+    wrap.style.width = w + 'px';
+    wrap.style.height = h + 'px';
+    shell.style.setProperty('--r', (f.getAttribute('data-r') || '0') + 'px');
+    // 外壳每边 8px（合计 16），舞台四周各留 24px 安全边距（合计 48）。
+    var pad = shell.getAttribute('data-shell') === '1' ? 16 : 0;
+    var safe = 48;
+    var vw = (window.innerWidth || 1200) - safe;
+    var vh = (window.innerHeight || 800) - safe;
+    var fit = Math.min(vw / (w + pad), vh / (h + pad), 1);
+    var k = zoom === 'fit' ? fit : Number(zoom);
+    shell.style.transform = 'scale(' + (k > 0 ? k : 0.2) + ')';
+    stage.style.alignItems = k > fit ? 'flex-start' : 'center';
+  }
+
+  /* 页面模式：min-width/min-height 用“扣掉滚动条后的可用视口”精确设置。
+     只用 100vh 的话，横向滚动条一出现就会多出十几像素纵向滚动（浏览器行为）。 */
+  function sizePages() {
+    if (!pageMode) return;
+    var w = document.documentElement.clientWidth || window.innerWidth || 0;
+    var h = document.documentElement.clientHeight || window.innerHeight || 0;
+    if (!w || !h) return;
+    for (var i = 0; i < frames.length; i++) {
+      var fr = frames[i];
+      if (!fr.hasAttribute('data-page')) continue;
+      fr.style.minWidth = w + 'px';
+      fr.style.minHeight = h + 'px';
+    }
+  }
+
+  function notify() {
+    if (cur < 0) return;
+    try {
+      parent.postMessage({
+        asr: 'nav',
+        frameId: frames[cur].getAttribute('data-id'),
+        index: cur,
+        total: frames.length
+      }, '*');
+    } catch (e) {}
+  }
+
+  /* 方向 → 入场位移。left 表示“从右向左”，元素从画板右侧外进入。 */
+  function offsetOf(t, dir, big) {
+    if (dir === 'up') return { tx: '0px', ty: (big ? '100%' : '24px') };
+    if (dir === 'down') return { tx: '0px', ty: (big ? '-100%' : '-24px') };
+    if (dir === 'right') return { tx: (big ? '-100%' : '-24px'), ty: '0px' };
+    return { tx: (big ? '100%' : '24px'), ty: '0px' };
+  }
+
+  function applyIn(frame, link) {
+    var type = link.transition || 'none';
+    if (type === 'none') return false;
+    var dur = link.duration || 260;
+    var dir = link.direction || 'left';
+    var off = { tx: '0px', ty: '0px' };
+    var o0 = '0';
+    var s0 = '1';
+    /* 第九轮：智能动画与出场动画不走入场 keyframes，由 show() 里的专用流程处理。 */
+    if (type === 'smart' || type === 'move-out' || type === 'slide-out') return false;
+    if (type === 'slide') { off = offsetOf(link, dir, true); o0 = '1'; }
+    else if (type === 'push') { off = offsetOf(link, dir, true); o0 = '1'; }
+    else if (type === 'move') { off = offsetOf(link, dir, false); o0 = '0'; }
+    else if (type === 'dissolve') { o0 = '0'; s0 = '1.02'; }
+    frame.style.setProperty('--tx', off.tx);
+    frame.style.setProperty('--ty', off.ty);
+    frame.style.setProperty('--o0', o0);
+    frame.style.setProperty('--s0', s0);
+    frame.style.setProperty('--dur', dur + 'ms');
+    frame.style.setProperty('--ease', link.ease || easingOf(link.easing));
+    frame.classList.add('t-in');
+    frame.setAttribute('data-tr', type);
+    return true;
+  }
+
+  function easingOf(id) {
+    if (id === 'linear') return 'linear';
+    if (id === 'ease-in') return 'cubic-bezier(.32,.08,.24,1)';
+    if (id === 'ease-in-out') return 'cubic-bezier(.4,0,.2,1)';
+    if (id === 'spring') return 'cubic-bezier(.34,1.56,.64,1)';
+    if (id === 'soft') return 'cubic-bezier(.22,.61,.36,1)';
+    return 'cubic-bezier(.2,.8,.2,1)';
+  }
+
+  /* 第九轮 S1：智能动画的快照与播放。
+     切帧前把旧帧每个图层的矩形按“图层名”记下来，新帧同名的层先摆回旧位置再归位，
+     于是同一张卡片能在两帧之间“长”过去，而不是整帧淡一下。 */
+  function snapNodes(frame) {
+    var map = {}, els = frame.querySelectorAll('[data-nname]');
+    for (var i = 0; i < els.length; i++) {
+      var k = els[i].getAttribute('data-nname');
+      if (!k || map[k]) continue;
+      var r = els[i].getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      map[k] = { l: r.left, t: r.top, w: r.width, h: r.height };
+    }
+    return map;
+  }
+
+  function playSmart(snap, next, link) {
+    if (!snap) return;
+    var dur = link.duration || 260;
+    var ease = link.ease || 'ease-out';
+    var movers = [];
+    var els = next.querySelectorAll('[data-nname]');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      var k = el.getAttribute('data-nname');
+      var o = snap[k];
+      if (!o) {
+        el.style.opacity = '0';
+        movers.push({ el: el, fade: true });
+        continue;
+      }
+      var r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      var dx = o.l - r.left, dy = o.t - r.top;
+      var sx = o.w / r.width, sy = o.h / r.height;
+      if (Math.abs(dx) < 0.8 && Math.abs(dy) < 0.8 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) continue;
+      el.style.transformOrigin = 'top left';
+      el.style.transition = 'none';
+      el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')';
+      movers.push({ el: el });
+    }
+    if (!movers.length) return;
+    void next.offsetWidth;
+    for (var j = 0; j < movers.length; j++) {
+      var m = movers[j];
+      m.el.style.transition = 'transform ' + dur + 'ms ' + ease + ', opacity ' + dur + 'ms ' + ease;
+      m.el.style.transform = '';
+      m.el.style.opacity = '1';
+    }
+    setTimeout(function () {
+      for (var n = 0; n < movers.length; n++) {
+        movers[n].el.style.transition = '';
+        movers[n].el.style.transformOrigin = '';
+        movers[n].el.style.transform = '';
+      }
+    }, dur + 60);
+  }
+
+  /* 第九轮 S2：旧帧出场。方向和入场相反（入场从右侧来，出场就往左侧走）。 */
+  function leaveFrame(prev, link) {
+    if (!prev) return;
+    var type = link.transition;
+    var big = type === 'slide-out';
+    var off = offsetOf(link, link.direction || 'left', big);
+    var ox = negate(off.tx), oy = negate(off.ty);
+    prev.style.setProperty('--ox', ox);
+    prev.style.setProperty('--oy', oy);
+    prev.style.setProperty('--dur', (link.duration || 260) + 'ms');
+    prev.style.setProperty('--ease', link.ease || easingOf(link.easing));
+    prev.classList.add('on', 't-out');
+    var dur = link.duration || 260;
+    setTimeout(function () { prev.classList.remove('on', 't-out'); }, dur + 60);
+  }
+
+  function negate(v) {
+    if (!v) return '0px';
+    if (v.charAt(0) === '-') return v.slice(1);
+    return '-' + v;
+  }
+
+  function clearTimers() {
+    for (var i = 0; i < frameTimers.length; i++) clearTimeout(frameTimers[i]);
+    frameTimers.length = 0;
+  }
+
+  function show(idx, link, push) {
+    if (idx < 0 || idx >= frames.length || idx === cur) return;
+    var prev = cur >= 0 ? frames[cur] : null;
+    var next = frames[idx];
+    var dur = (link && link.duration) || 260;
+    var type = (link && link.transition) || 'none';
+    clearTimers();
+    /* 切帧时把弹窗一起收掉：弹窗是覆盖在当前帧上的，换帧后不该还挂在那里。 */
+    while (overlays.length) closeModal();
+    for (var i = 0; i < frames.length; i++) {
+      var f = frames[i];
+      f.classList.remove('t-in', 't-out');
+      f.removeAttribute('data-tr');
+    }
+    /* 智能动画要在旧帧还显示着的时候量尺寸。 */
+    var snap = type === 'smart' && prev && prev !== next ? snapNodes(prev) : null;
+    var leaving = type === 'move-out' || type === 'slide-out';
+    if (prev && prev !== next && !leaving) prev.classList.remove('on');
+    var animated = link ? applyIn(next, link) : false;
+    if (type === 'smart') {
+      next.classList.add('on');
+      playSmart(snap, next, link);
+    } else if (leaving) {
+      next.classList.add('on');
+      leaveFrame(prev, link);
+    } else if (!animated) {
+      next.classList.add('on');
+    } else {
+      void next.offsetWidth; /* 强制回流，保证动画每次都能重放 */
+      next.classList.add('on');
+      /* 推移：旧帧朝反方向让位，动画结束再收掉，避免两帧同时可见。 */
+      if (link && link.transition === 'push' && prev && prev !== next) {
+        var off = offsetOf(link, link.direction || 'left', true);
+        prev.style.setProperty('--ox', off.tx.charAt(0) === '-' ? off.tx.slice(1) : '-' + off.tx);
+        prev.style.setProperty('--oy', off.ty.charAt(0) === '-' ? off.ty.slice(1) : '-' + off.ty);
+        prev.style.setProperty('--dur', dur + 'ms');
+        prev.style.setProperty('--ease', link.ease || easingOf(link.easing));
+        prev.classList.add('on', 't-out');
+        (function(p){
+          setTimeout(function(){ if (frames[cur] !== p) { p.classList.remove('on', 't-out'); } }, dur + 60);
+        })(prev);
+      }
+    }
+    if (push && prev) stack.push({ t: 'f', id: prev.getAttribute('data-id') });
+    cur = idx;
+    /* 第九轮 A4：回到顶部还是保留上次位置，由帧上的 data-reset 决定。
+       页面模式的滚动容器是窗口，不是帧自己。 */
+    if (pageMode) {
+      if (next.getAttribute('data-reset') !== '0') {
+        try { window.scrollTo(0, 0); } catch (e1) {}
+      }
+    } else if (next.getAttribute('data-reset') !== '0') {
+      next.scrollTop = 0;
+      next.scrollLeft = 0;
+    }
+    scaleToFit();
+    sizePages();
+    notify();
+    armDelayLinks();
+    armLoadLinks();if(pr.on)prClear();
+  }
+
+  function back() {
+    var item = stack.pop();
+    if (!item) return;
+    /* 第九轮 A3：栈顶是弹窗就先关窗，弹窗关完才退帧。 */
+    if (item.t === 'm') { closeModal(); return; }
+    var i = indexOfId(item.id);
+    if (i >= 0) show(i, { transition: 'fade', duration: 220, easing: 'ease-out' }, false);
+  }
+
+  /* 第九轮修正：goTo 必须把连线自己带上，否则用户配的转场/缓动/时长全被这里的 fade 顶掉。 */
+  function goTo(id, link) {
+    var i = indexOfId(id);
+    if (i < 0) return;
+    show(i, link || { transition: 'fade', duration: 220, easing: 'ease-out' }, true);
+  }
+
+  /* ---------------- 交互触发 ---------------- */
+
+  function linksOf(el) {
+    var raw = el.getAttribute('data-link-id') || '';
+    if (!raw) return [];
+    var ids = raw.split(' ');
+    var out = [];
+    for (var i = 0; i < ids.length; i++) {
+      var l = data.links && data.links[ids[i]];
+      if (l) out.push(l);
+    }
+    return out;
+  }
+
+  /* ---------------- P2：变量与条件 ---------------- */
+
+  function compare(a, op, b) {
+    a = a === undefined || a === null ? '' : String(a);
+    b = b === undefined || b === null ? '' : String(b);
+    if (op === 'empty') return a === '';
+    if (op === 'has') return a.indexOf(b) >= 0;
+    if (op === 'gt') return Number(a) > Number(b);
+    if (op === 'lt') return Number(a) < Number(b);
+    if (op === 'neq') return a !== b;
+    return a === b;
+  }
+
+  function condOk(link) {
+    if (!link.when) return true;
+    return compare(vars[link.when.varName], link.when.op, link.when.value);
+  }
+
+  /* 第九轮 A1：条件表达式树（与 / 或 / 非），叶子仍是“变量 比较 值”。 */
+  function exprOk(e) {
+    if (!e) return true;
+    if (e.kind === 'cmp') return compare(vars[e.varName], e.op, e.value);
+    if (e.kind === 'not') return !exprOk(e.item);
+    var items = e.items || [];
+    if (e.kind === 'or') {
+      for (var i = 0; i < items.length; i++) if (exprOk(items[i])) return true;
+      return false;
+    }
+    for (var j = 0; j < items.length; j++) if (!exprOk(items[j])) return false;
+    return true;
+  }
+
+  /* 分支上挂的是“完整动作”，这里把它当成一条没有触发的连线再走一遍 fire。
+     原样带上全部动作字段（显隐 / 设置文本 / 图片 / 变换 / 列表 / 面板状态 / 提交…），
+     只把 targetFrameId 归一成 fire 认识的 target，避免分支里的动作参数被丢掉。 */
+  function execBranch(b, depth) {
+    if (!b || !b.action || depth > 4) return;
+    var e = {};
+    for (var k in b) e[k] = b[k];
+    e.target = b.targetFrameId || '';
+    e._depth = depth;
+    fire(e);
+  }
+
+  function applySetVar(cfg) {
+    if (!cfg || !cfg.name) return;
+    var old = vars[cfg.name];
+    if (cfg.op === 'toggle') {
+      vars[cfg.name] = String(old) === 'true' ? 'false' : 'true';
+    } else if (cfg.op === 'inc') {
+      vars[cfg.name] = String((Number(old) || 0) + 1);
+    } else {
+      vars[cfg.name] = cfg.value;
+    }
+    try { parent.postMessage({ asr: 'vars', vars: vars }, '*'); } catch (e) {}
+  }
+
+  /* ---------------- P2：弹窗 ---------------- */
+
+  function fitOverlay(box, frame) {
+    var w = Number(frame.getAttribute('data-w')) || 390;
+    var h = Number(frame.getAttribute('data-h')) || 844;
+    box.style.width = w + 'px';
+    box.style.height = h + 'px';
+    var vw = (window.innerWidth || 1200) - 48;
+    var vh = (window.innerHeight || 800) - 48;
+    var k = Math.min(vw / w, vh / h, 1);
+    box.style.transform = 'scale(' + (k > 0.1 ? k : 0.1) + ')';
+  }
+
+  function openModal(cfg) {
+    if (!cfg || !cfg.frameId) return;
+    for (var i = 0; i < overlays.length; i++) if (overlays[i].frameId === cfg.frameId) return;
+    var src = document.querySelector('.asr-frame[data-id="' + cfg.frameId + '"]');
+    if (!src) return;
+    var layer = document.createElement('div');
+    layer.className = 'asr-overlay pos-' + (cfg.position || 'center') + (cfg.dim === false ? '' : ' dim');
+    var box = document.createElement('div');
+    box.className = 'asr-overlay-box asr-overlay-in';
+    var clone = src.cloneNode(true);
+    clone.classList.add('on');
+    clone.removeAttribute('style');
+    clone.setAttribute('style', 'width:' + (src.getAttribute('data-w') || 390) + 'px;height:' + (src.getAttribute('data-h') || 844) + 'px;background:#fff;border-radius:' + (src.getAttribute('data-r') || 0) + 'px');
+    /* 克隆体会复制原画板里控件的 name（单选/复选组按 name 分组）。不改名的话，
+       弹窗和原画板里的同名单选框会被浏览器当成同一组而互相取消勾选。 */
+    var modalSeq = (window.__asrModalSeq = (window.__asrModalSeq || 0) + 1);
+    var named = clone.querySelectorAll('[name]');
+    for (var q = 0; q < named.length; q++) {
+      named[q].setAttribute('name', 'asr-m' + modalSeq + '-' + named[q].getAttribute('name'));
+    }
+    box.appendChild(clone);
+    layer.appendChild(box);
+    document.body.appendChild(layer);
+    fitOverlay(box, src);
+    var timers = [];
+    /* 克隆出来的节点没有监听器：重新绑一遍，弹窗里的按钮才点得动；
+       弹窗里的“延时”交互也按同一套逻辑挂到自己的定时器列表上。 */
+    bindTree(clone);
+    armDelays(clone, timers);
+    var entry = { frameId: cfg.frameId, layer: layer, box: box, timers: timers, closeOnDim: cfg.closeOnDim !== false };
+    overlays.push(entry);
+    /* A3：弹窗也是“容器”，返回时优先关它。 */
+    stack.push({ t: 'm' });
+    if (cfg.dim !== false && entry.closeOnDim) {
+      layer.addEventListener('click', function (e) { if (e.target === layer) closeModal(); }, false);
+    }
+  }
+
+  function closeModal() {
+    var top = overlays.pop();
+    if (!top) return;
+    /* 同步摘掉栈里的弹窗标记，否则下次“返回”会以为自己还在弹窗里。 */
+    for (var s = stack.length - 1; s >= 0; s--) {
+      if (stack[s].t === 'm') { stack.splice(s, 1); break; }
+    }
+    if (top.layer && top.layer.parentNode) top.layer.parentNode.removeChild(top.layer);
+    if (top.timers) for (var i = 0; i < top.timers.length; i++) clearTimeout(top.timers[i]);
+  }
+
+  /* 第九轮 A3：弹窗之间直接替换（关掉全部再开目标），中间不出现“先空一下”。 */
+  function replaceModal(cfg) {
+    while (overlays.length) closeModal();
+    openModal(cfg);
+  }
+
+  /* ---------------- P2：帧内滚动 ---------------- */
+
+  function scrollIn(cfg) {
+    var f = activeFrameEl();
+    if (!f) return;
+    var offset = cfg && Number(cfg.offset) ? Number(cfg.offset) : 0;
+    if (cfg && cfg.to === 'node' && cfg.nodeId) {
+      var el = f.querySelector('[data-nid="' + cfg.nodeId + '"]');
+      if (!el) return;
+      /* 第九轮 B4：手动算落点，才能把“吸顶导航高度”这类偏移算进去；
+         scrollIntoView 没有偏移参数，只能靠 center 糊过去。 */
+      var top = el.offsetTop - offset;
+      if (offset === 0 && el.scrollIntoView) {
+        try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; } catch (e) {}
+      }
+      try { f.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); } catch (e2) { f.scrollTop = Math.max(0, top); }
+      return;
+    }
+    var to = cfg && cfg.to === 'bottom' ? f.scrollHeight : 0;
+    try { f.scrollTo({ top: to, behavior: 'smooth' }); } catch (e) { f.scrollTop = to; }
+  }
+
+  /* 第九轮 S4：滚动固定。绝对定位 + sticky 不成立，改成按 scrollTop 反向平移：
+     贴顶层始终留在视口顶部，贴左层始终留在左边。 */
+  function bindPins() {
+    /* 页面模式：滚动发生在窗口上，贴顶 / 贴左同样按滚动量反向补偿。 */
+    if (pageMode) {
+      window.addEventListener('scroll', function () {
+        var cf = frames[cur];
+        if (!cf) return;
+        var t = window.scrollY || document.documentElement.scrollTop || 0;
+        var l = window.scrollX || document.documentElement.scrollLeft || 0;
+        var ns = cf.querySelectorAll('[data-pin]');
+        for (var k2 = 0; k2 < ns.length; k2++) {
+          var e2 = ns[k2];
+          var p2 = e2.getAttribute('data-pin');
+          if (p2 === 'top') e2.style.translate = '0px ' + t + 'px';
+          else if (p2 === 'left') e2.style.translate = l + 'px 0px';
+        }
+      }, false);
+      return;
+    }
+    for (var i = 0; i < frames.length; i++) {
+      (function (f) {
+        f.addEventListener('scroll', function () {
+          var top = f.scrollTop, left = f.scrollLeft;
+          var nodes = f.querySelectorAll('[data-pin]');
+          for (var j = 0; j < nodes.length; j++) {
+            var el = nodes[j];
+            var p = el.getAttribute('data-pin');
+            if (p === 'top') el.style.translate = '0px ' + top + 'px';
+            else if (p === 'left') el.style.translate = left + 'px 0px';
+          }
+        }, false);
+      })(frames[i]);
+    }
+  }
+
+  /* ---------------- P2：变体显隐 ---------------- */
+
+  function applyVariant(cfg, revert) {
+    if (!cfg || !cfg.states) return;
+    var want = revert ? cfg.restoreId : cfg.stateId;
+    for (var i = 0; i < cfg.states.length; i++) {
+      var st = cfg.states[i];
+      var show = st.id === want;
+      for (var j = 0; j < st.ids.length; j++) {
+        var el = queryEl('[data-nid="' + st.ids[j] + '"]');
+        if (el && el.style) el.style.display = show ? '' : 'none';
+      }
+    }
+  }
+
+  /** 当前可见的状态 id（悬停复原用）。 */
+  function visibleState(cfg) {
+    if (!cfg || !cfg.states) return '';
+    for (var i = 0; i < cfg.states.length; i++) {
+      var st = cfg.states[i];
+      var rootEl = queryEl('[data-nid="' + st.id + '"]');
+      if (rootEl && rootEl.style && rootEl.style.display !== 'none') return st.id;
+    }
+    return cfg.stateId || '';
+  }
+
+  function fire(link) {
+    if (!link) return;
+    if (link.action === 'cond') {
+      /* 第九轮 A1：有 cond 树时两分支各执行一个动作（可再嵌套条件）。 */
+      if (link.cond) {
+        var pass = exprOk(link.cond.when);
+        var branch = pass ? link.cond.then : link.cond.else;
+        execBranch(branch, (link._depth || 0) + 1);
+        return;
+      }
+      var ok = condOk(link);
+      var dest = ok ? link.target : (link.when && link.when.otherwise);
+      if (dest) goTo(dest, link);
+      return;
+    }
+    if (link.action === 'setvar') { applySetVar(link.setvar); return; }
+    if (link.action === 'setvarmode') {
+      /* 第九轮 A2：整组换值，并通知预览壳（右栏能看到当前模式）。 */
+      if (vmodes && vmodes[link.varMode]) {
+        vmode = link.varMode;
+        vars = modeVars(vmode);
+        try { parent.postMessage({ asr: 'vmode', id: vmode, vars: vars }, '*'); } catch (e) {}
+      }
+      return;
+    }
+    if (link.action === 'openmodal') { openModal(link.modal); return; }
+    if (link.action === 'switchmodal') { replaceModal(link.modal); return; }
+    if (link.action === 'closemodal') { closeModal(); return; }
+    if (link.action === 'variant') { applyVariant(link.variant, false); return; }
+    if (link.action === 'scrollin') { scrollIn(link.scrollin); return; }
+    if (link.action === 'back') { back(); return; }if(link.action==='float.open'){openFloat(link.float);return;}if(link.action==='float.close'){if(link.float&&link.float.nodeId){var fe=document.querySelector('.asr-float[data-fid="'+link.float.nodeId+'"]');closeFloat(fe);}else closeTopFloat();return;}if(link.action==='float.toggle'){toggleFloat(link.float);return;}
+    /* 第十四轮：图层类动作（显隐 / 文本 / 图像 / 变换）与列表数据集。 */
+    if (link.action === 'show' || link.action === 'hide' || link.action === 'toggle') { applyShowHide(link); return; }
+    if (link.action === 'settext') { applySetText(link); return; }
+    if (link.action === 'setimage') { applySetImage(link); return; }
+    if (link.action === 'transform') { applyTransform(link); return; }
+    if (link.action === 'list') { applyListAction(link); return; }
+    if (link.action === 'none') return;
+    if (link.action === 'url') {
+      if (link.url) { try { window.open(link.url, '_blank', 'noopener'); } catch (e) {} }
+      return;
+    }
+    if (link.action === 'scroll') {
+      var f = activeFrameEl();
+      if (!f) return;
+      if (pageMode) {
+        /* 页面模式滚整页：到底 = 文档高度，而不是帧容器的 scrollHeight。 */
+        var end = link.scrollTo === 'bottom' ? (document.documentElement.scrollHeight || 0) : 0;
+        try { window.scrollTo({ top: end, behavior: 'smooth' }); } catch (e3) { window.scrollTo(0, end); }
+        return;
+      }
+      var top = link.scrollTo === 'bottom' ? f.scrollHeight : 0;
+      try { f.scrollTo({ top: top, behavior: 'smooth' }); } catch (e) { f.scrollTop = top; }
+      return;
+    }
+    goTo(link.target, link);
+  }
+
+  /* ---------------- 第十四轮：动作队列 ---------------- */
+
+  /* 一条触发 = 主动作 + then 里的后续动作，按顺序执行。
+     跳帧后仍继续跑剩下的步骤（“先改文案再跳”/“先跳再改新帧图层”都能写）。 */
+  function runLink(link) {
+    if (!link) return;
+    fire(link);
+    var steps = link.steps;
+    if (!steps) return;
+    for (var i = 0; i < steps.length; i++) fire(steps[i]);
+  }
+
+  /* ---------------- 第十四轮：命中解析 ----------------
+   * 不再依赖 DOM 冒泡：画板里的图层大多是“平级摆放”的，
+   * 文案盖在卡片底框上时，冒泡根本到不了底框（它们的父层都是帧）。
+   * 现在是“屏幕点上自顶向下找第一个有单击连线的层”，于是：
+   * - 没有交互的层默认透明（命中穿透）；
+   * - 挂 block=1 的层挡住下层（故意遮挡）；
+   * - 组/底框可以用 cover 矩形兜底（整卡热区）；
+   * - 帧容器自己垫底（整画板热区）。
+   */
+
+  var LINKS = data.links || {};
+  var LISTS = data.lists || {};
+  var ASSETS = data.assets || {};
+  var clickTimer = null;
+  var loadGuard = 0;
+
+  /* 第十四轮：载入时——每次进入该帧立即触发一次（带递归保护，防止 load→跳转→load 死循环）。 */
+  function armLoadLinks() {
+    if (cur < 0 || loadGuard > 6) return;
+    var fid = frames[cur].getAttribute('data-id');
+    var list = [];
+    for (var id in LINKS) {
+      var l = LINKS[id];
+      if (l && l.trigger === 'load' && (!l.f || l.f === fid)) list.push(l);
+    }
+    if (!list.length) return;
+    loadGuard++;
+    setTimeout(function () {
+      for (var i = 0; i < list.length; i++) runLink(list[i]);
+      loadGuard = Math.max(0, loadGuard - 1);
+    }, 30);
+  }
+
+  /* 第十四轮：键盘触发（全画板监听，热区只需在当前帧里存在）。 */
+  function fireKey(e) {
+    if (cur < 0) return false;
+    var fid = frames[cur].getAttribute('data-id');
+    var want = String(e.key || '');
+    var fired = false;
+    for (var id in LINKS) {
+      var l = LINKS[id];
+      if (!l || l.trigger !== 'keydown') continue;
+      if (l.f && l.f !== fid) continue;
+      var key = String(l.key || '');
+      if (!key) continue;
+      if (key.toLowerCase() !== want.toLowerCase()) continue;
+      if (e.preventDefault) e.preventDefault();
+      runLink(l);
+      fired = true;
+    }
+    return fired;
+  }
+
+  function isFormEl(el) {
+    var t = (el.tagName || '').toLowerCase();
+    return t === 'input' || t === 'select' || t === 'textarea' || t === 'button';
+  }
+
+  /* 当前该处理点击的帧容器：有弹窗时以最上层弹窗为准。 */
+  function activeFrameEl() {
+    if (overlays.length) {
+      var top = overlays[overlays.length - 1];
+      var f0 = top && top.box ? top.box.querySelector('.asr-frame') : null;
+      if (f0) return f0;
+    }
+    return cur >= 0 ? frames[cur] : null;
+  }
+
+  /* 屏幕坐标 → 帧内容坐标（外壳缩放与帧内滚动都算进去）。 */
+  function framePoint(x, y, f) {
+    var r = f.getBoundingClientRect();
+    var w = Number(f.getAttribute('data-w')) || r.width || 1;
+    var k = r.width / w || 1;
+    return { x: (x - r.left) / k + f.scrollLeft, y: (y - r.top) / k + f.scrollTop };
+  }
+
+  function hitAt(x, y) {
+    var f = activeFrameEl();
+    if (!f) return null;
+    var fId = f.getAttribute('data-id') || '';
+    var els = [];
+    try { els = document.elementsFromPoint(x, y) || []; } catch (e) { els = []; }
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (!el || el.nodeType !== 1) continue;
+      if (!f.contains(el) && el !== f) continue;
+      if (isFormEl(el)) return null;          /* 原生控件：不触发跳转，也不继续穿透 */
+      var ls = linksOf(el);
+      if (!ls.length) continue;               /* 没有交互的层默认透明 → 命中穿透 */
+      var hits = [], block = false;
+      for (var j = 0; j < ls.length; j++) {
+        var l = ls[j];
+        if ((l.trigger || 'click') === 'click') hits.push(l);
+        else if (l.block) block = true;
+      }
+      if (hits.length) return { el: el, links: hits };
+      if (block) return null;                 /* 「不再穿透」的遮罩：挡住下层 */
+    }
+    /* 整卡热区：DOM 层级够不着的部分（组的空白处、超出底框的子层）按几何补一次。 */
+    var pt = framePoint(x, y, f);
+    var best = null, bestArea = 0;
+    for (var id in LINKS) {
+      var lk = LINKS[id];
+      if (!lk || !lk.cover || (lk.trigger || 'click') !== 'click') continue;
+      if (lk.f && lk.f !== fId) continue;
+      var b = lk.cover;
+      if (pt.x < b[0] || pt.y < b[1] || pt.x > b[0] + b[2] || pt.y > b[1] + b[3]) continue;
+      var area = b[2] * b[3];
+      if (!best || area < bestArea) { best = lk; bestArea = area; }
+    }
+    if (best) return { el: null, links: [best] };
+    return null;
+  }
+
+  /* 元素自身的单击连线（从点击目标往上找第一个有连线的祖先）。
+     只在几何命中失败时兜底：程序化 el.click() 没有坐标，触屏/键盘激活也可能不带坐标。 */
+  function chainLinks(el) {
+    var node = el;
+    while (node && node.nodeType === 1) {
+      var ls = linksOf(node);
+      var hits = [];
+      for (var i = 0; i < ls.length; i++) if ((ls[i].trigger || 'click') === 'click') hits.push(ls[i]);
+      if (hits.length) return hits;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  document.addEventListener('click', function (e) {
+    var px = e.clientX || 0, py = e.clientY || 0;
+    if (!px && !py && e.target && e.target.getBoundingClientRect) {
+      var tr = e.target.getBoundingClientRect();
+      px = tr.left + tr.width / 2;
+      py = tr.top + tr.height / 2;
+    }
+    var res = hitAt(px, py);
+    var hits = res ? res.links : null;
+    var hitEl = res ? res.el : e.target;
+    if (!hits) {
+      var tg = e.target;
+      if (tg && !isFormEl(tg) && !(tg.closest && tg.closest('.asr-ctl'))) hits = chainLinks(tg);
+      if (!hits || !hits.length) return;
+    }
+    var hasDbl = false;
+    if (hitEl) {
+      var all = linksOf(hitEl);
+      for (var i = 0; i < all.length; i++) if (all[i].trigger === 'dblclick') hasDbl = true;
+    }
+    var k;
+    if (hasDbl) {
+      /* 单击与双击共存：单击等 220ms，确认没有第二下再跑，避免“跳早了”。 */
+      if (clickTimer) clearTimeout(clickTimer);
+      clickTimer = setTimeout(function () {
+        clickTimer = null;
+        for (var n = 0; n < hits.length; n++) runLink(hits[n]);
+      }, 220);
+      return;
+    }
+    for (k = 0; k < hits.length; k++) runLink(hits[k]);
+  }, false);
+
+  /* ---------------- 第十四轮：图层类动作 ---------------- */
+
+  function nodeEl(nid) {
+    if (!nid) return null;
+    return queryEl('[data-nid="' + nid + '"]');
+  }
+
+  /* {{变量}} 在运行时的插值（设置文本用，与 TPL 同一口径）。 */
+  function paintVars(s) {
+    return String(s == null ? '' : s).replace(/\{\{\s*([^{}\s][^{}]*?)\s*\}\}/g, function (all, k) {
+      return vars[k] === undefined ? all : String(vars[k]);
+    });
+  }
+
+  function applyShowHide(link) {
+    var sc = link.showhide || {};
+    var el = nodeEl(sc.nodeId);
+    if (!el) return;
+    var show = link.action === 'toggle' ? el.getAttribute('data-hid') === '1' : link.action === 'show';
+    var dur = sc.duration || 220;
+    var eff = sc.effect || 'none';
+    el.setAttribute('data-hid', show ? '0' : '1');
+    if (eff === 'none' || !dur) {
+      el.style.display = show ? '' : 'none';
+      el.style.opacity = '';
+      el.style.transform = '';
+      return;
+    }
+    var old = el.style.transition;
+    el.style.transition = 'opacity ' + dur + 'ms ease, transform ' + dur + 'ms ease';
+    if (show) {
+      el.style.display = '';
+      if (eff === 'fade') {
+        el.style.opacity = '0';
+        void el.offsetWidth;
+        el.style.opacity = '';
+      } else {
+        el.style.transform = 'translateY(12px)';
+        el.style.opacity = '0';
+        void el.offsetWidth;
+        el.style.opacity = '';
+        el.style.transform = '';
+      }
+      setTimeout(function () { el.style.transition = old || ''; }, dur + 40);
+    } else {
+      el.style.opacity = '0';
+      if (eff === 'slide') el.style.transform = 'translateY(-12px)';
+      setTimeout(function () {
+        el.style.display = 'none';
+        el.style.opacity = '';
+        el.style.transform = '';
+        el.style.transition = old || '';
+      }, dur + 20);
+    }
+  }
+
+  function applySetText(link) {
+    var c = link.settext || {};
+    var el = nodeEl(c.nodeId);
+    if (!el) return;
+    el.textContent = paintVars(c.text || '');
+    /* 手动改过文案后，变量重绘不应该再把它刷回去。 */
+    if (el.removeAttribute) el.removeAttribute('data-tpl');
+  }
+
+  function applySetImage(link) {
+    var c = link.setimage || {};
+    var el = nodeEl(c.nodeId);
+    if (!el) return;
+    var src = '';
+    if (c.source === 'url') src = c.url || '';
+    else if (c.source === 'asset') src = ASSETS[c.assetId] || '';
+    else {
+      var from = nodeEl(c.fromNodeId);
+      if (from) src = from.getAttribute('src') || '';
+    }
+    if (src) el.setAttribute('src', src);
+  }
+
+  function applyTransform(link) {
+    var tf = link.transform || {};
+    var el = nodeEl(tf.nodeId);
+    if (!el) return;
+    var mx = Number(el.getAttribute('data-mx') || 0) + (tf.dx || 0);
+    var my = Number(el.getAttribute('data-my') || 0) + (tf.dy || 0);
+    var rot = typeof tf.rotate === 'number' ? tf.rotate : Number(el.getAttribute('data-rot') || 0);
+    el.setAttribute('data-mx', String(mx));
+    el.setAttribute('data-my', String(my));
+    el.setAttribute('data-rot', String(rot));
+    if (tf.animate && tf.duration) {
+      el.style.transition = 'transform ' + tf.duration + 'ms ease, opacity ' + tf.duration + 'ms ease, width ' + tf.duration + 'ms ease, height ' + tf.duration + 'ms ease';
+      setTimeout(function () { el.style.transition = ''; }, tf.duration + 40);
+    }
+    var tr = 'translate(' + mx + 'px,' + my + 'px)';
+    if (rot) tr += ' rotate(' + rot + 'deg)';
+    el.style.transform = tr;
+    if (tf.w > 0) el.style.width = tf.w + 'px';
+    if (tf.h > 0) el.style.height = tf.h + 'px';
+    if (typeof tf.opacity === 'number') el.style.opacity = String(Math.max(0, Math.min(100, tf.opacity)) / 100);
+    if (tf.z === 'front' && el.parentNode) el.parentNode.appendChild(el);
+    else if (tf.z === 'back' && el.parentNode) el.parentNode.insertBefore(el, el.parentNode.firstChild);
+  }
+
+  /* ---------------- 第十四轮：列表数据集 ---------------- */
+
+  function listPick(nid) {
+    var cfg = LISTS[nid];
+    if (!cfg) return [];
+    var rows = cfg.rows || [];
+    var keys = cfg.keys || [];
+    var rows2 = rows.slice(0);
+    if (cfg.sortKey) {
+      var si = keys.indexOf(cfg.sortKey);
+      if (si >= 0) {
+        rows2.sort(function (a, b) {
+          var av = a[si] == null ? '' : String(a[si]);
+          var bv = b[si] == null ? '' : String(b[si]);
+          var na = Number(av), nb = Number(bv);
+          var numeric = av !== '' && bv !== '' && !isNaN(na) && !isNaN(nb);
+          var cmp = numeric ? na - nb : av.localeCompare(bv, 'zh');
+          return cfg.sortDir === 'desc' ? -cmp : cmp;
+        });
+      }
+    }
+    if (cfg.filterKey) {
+      var fi = keys.indexOf(cfg.filterKey);
+      if (fi >= 0) {
+        var v = cfg.filterValue == null ? '' : String(cfg.filterValue);
+        var op = cfg.filterOp || 'eq';
+        rows2 = rows2.filter(function (r) {
+          var cell = r[fi] == null ? '' : String(r[fi]);
+          if (op === 'neq') return cell !== v;
+          if (op === 'has') return cell.indexOf(v) >= 0;
+          if (op === 'gt') return Number(cell) > Number(v);
+          if (op === 'lt') return Number(cell) < Number(v);
+          return cell === v;
+        });
+      }
+    }
+    if (cfg.pageSize > 0) {
+      var page = cfg.page || 0;
+      rows2 = rows2.slice(page * cfg.pageSize, page * cfg.pageSize + cfg.pageSize);
+    }
+    return rows2;
+  }
+
+  function fillRowText(root, row, keys) {
+    var els = root.querySelectorAll('[data-rtpl]');
+    for (var i = 0; i < els.length; i++) {
+      var t = els[i].getAttribute('data-rtpl') || '';
+      els[i].textContent = t.replace(/\{\{\s*([^{}\s][^{}]*?)\s*\}\}/g, function (all, k) {
+        var idx = keys.indexOf(k);
+        return idx >= 0 ? (row[idx] == null ? '' : String(row[idx])) : all;
+      });
+    }
+  }
+
+  /* 重画一个列表：克隆模板 → 按行填值 → 按顺序垂直排。 */
+  function renderList(nid) {
+    var box = queryEl('[data-list="' + nid + '"]');
+    var cfg = LISTS[nid];
+    if (!box || !cfg) return;
+    var body = box.querySelector('[data-lrows="1"]');
+    var tpl = box.querySelector('template[data-ltpl="1"]');
+    if (!body || !tpl) return;
+    var rows = listPick(nid);
+    var rowH = Number(box.getAttribute('data-row-h')) || 1;
+    var gap = Number(box.getAttribute('data-gap')) || 0;
+    var width = box.offsetWidth || Number(box.getAttribute('data-w')) || 0;
+    var html = '';
+    for (var i = 0; i < rows.length; i++) {
+      var holder = document.createElement('div');
+      holder.className = 'asr-lrow';
+      holder.style.cssText = 'position:absolute;left:0;top:' + i * (rowH + gap) + 'px;width:' + width + 'px;height:' + rowH + 'px';
+      holder.appendChild(tpl.content.cloneNode(true));
+      fillRowText(holder, rows[i], cfg.keys || []);
+      html += holder.outerHTML;
+    }
+    body.innerHTML = html;
+    box.style.height = Math.max(rowH, rows.length * (rowH + gap)) + 'px';
+  }
+
+  function applyListAction(link) {
+    var la = link.list || {};
+    var cfg = LISTS[la.listId];
+    if (!cfg) return;
+    if (la.op === 'sort') { cfg.sortKey = la.key || ''; cfg.sortDir = la.dir || 'asc'; cfg.page = 0; }
+    else if (la.op === 'unsort') { cfg.sortKey = ''; }
+    else if (la.op === 'filter') { cfg.filterKey = la.key || ''; cfg.filterOp = la.cmp || 'eq'; cfg.filterValue = la.value || ''; cfg.page = 0; }
+    else if (la.op === 'unfilter') { cfg.filterKey = ''; cfg.page = 0; }
+    else if (la.op === 'page') { cfg.page = Math.max(0, la.index || 0); }
+    else if (la.op === 'pagesize') { cfg.pageSize = Math.max(0, la.size || 0); cfg.page = 0; }
+    renderList(la.listId);
+  }
+
+  function bindEl(el, links) {
+    for (var k = 0; k < links.length; k++) {
+      (function(link){
+        var trg = link.trigger || 'click';
+        if (trg === 'click') {
+          /* 第十四轮：单击不再绑在元素上，统一走全局命中解析（resolveAt）。
+             元素级冒泡处理不了“文案盖在底框上”（兄弟层遮挡），也做不了穿透与整卡热区。 */
+        } else if (trg === 'dblclick') {
+          el.addEventListener('dblclick', function(e){
+            if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
+            if (e.preventDefault) e.preventDefault();
+            runLink(link);
+          }, false);
+        } else if (trg === 'hover') {
+          var ht = null;
+          el.addEventListener('mouseenter', function(){
+            ht = setTimeout(function(){ ht = null; runLink(link); }, link.triggerMs || 150);
+          }, false);
+          el.addEventListener('mouseleave', function(){ if (ht) { clearTimeout(ht); ht = null; } }, false);
+        } else if (trg === 'longpress') {
+          var lt = null;
+          var cancel = function(){ if (lt) { clearTimeout(lt); lt = null; } };
+          el.addEventListener('pointerdown', function(){
+            cancel();
+            lt = setTimeout(function(){ lt = null; runLink(link); }, link.triggerMs || 300);
+          }, false);
+          el.addEventListener('pointerup', cancel, false);
+          el.addEventListener('pointerleave', cancel, false);
+          el.addEventListener('pointercancel', cancel, false);
+        } else if (trg === 'drag') {
+          /* 拖拽：按下后位移超过 6px 触发一次，一次手势只触发一次，
+             避免拖动过程中每帧都跳。 */
+          var dragging = false, fired = false, gx = 0, gy = 0;
+          el.addEventListener('pointerdown', function(e){
+            dragging = true; fired = false; gx = e.clientX; gy = e.clientY;
+          }, false);
+          el.addEventListener('pointermove', function(e){
+            if (!dragging || fired) return;
+            if (Math.abs(e.clientX - gx) + Math.abs(e.clientY - gy) > 6) { fired = true; runLink(link); }
+          }, false);
+          el.addEventListener('pointerup', function(){ dragging = false; }, false);
+          el.addEventListener('pointercancel', function(){ dragging = false; }, false);
+        } else if (trg === 'down') {
+          el.addEventListener('pointerdown', function(){ runLink(link); }, false);
+        } else if (trg === 'up') {
+          el.addEventListener('pointerup', function(){ runLink(link); }, false);
+        } else if (trg === 'leave') {
+          el.addEventListener('mouseleave', function(){ runLink(link); }, false);
+        } else if (trg === 'hovering') {
+          /* 悬停时：进入立即触发；如果动作是变体切换，移出时回到进入前的状态。 */
+          var prevState = null;
+          el.addEventListener('mouseenter', function(){
+            if (link.action === 'variant' && link.variant) prevState = visibleState(link.variant);
+            runLink(link);
+          }, false);
+          el.addEventListener('mouseleave', function(){
+            if (link.action === 'variant' && link.variant && prevState) {
+              link.variant.restoreId = prevState;
+              applyVariant(link.variant, true);
+              prevState = null;
+            }
+          }, false);
+        }
+        /* delay 由 armDelayLinks 在切帧后统一挂，避免“页面一打开就全触发”。 */
+      })(links[k]);
+    }
+  }
+
+  var bound = [];
+  var allLinkEls = Array.prototype.slice.call(document.querySelectorAll('[data-link-id]'));
+  for (var b = 0; b < allLinkEls.length; b++) {
+    var ls = linksOf(allLinkEls[b]);
+    if (ls.length) { bindEl(allLinkEls[b], ls); bound.push({ el: allLinkEls[b], links: ls }); }
+  }
+
+  /* 弹窗里的克隆节点没有监听器，开窗时按同一套规则补绑。 */
+  function bindTree(root) {
+    var els = Array.prototype.slice.call(root.querySelectorAll('[data-link-id]'));
+    if (root.getAttribute && root.getAttribute('data-link-id')) els.unshift(root);
+    for (var i = 0; i < els.length; i++) {
+      var ls = linksOf(els[i]);
+      if (ls.length) bindEl(els[i], ls);
+    }
+  }
+
+  /* 延时触发：只对给定范围内的热区计时，切帧/关窗时清空。 */
+  function armDelays(root, timers) {
+    if (!root) return;
+    var els = Array.prototype.slice.call(root.querySelectorAll('[data-link-id]'));
+    /* 第十四轮：连线可以直接挂在帧容器上，帧自己的延时也要计时。 */
+    if (root.getAttribute && root.getAttribute('data-link-id')) els.unshift(root);
+    for (var i = 0; i < els.length; i++) {
+      var ls = linksOf(els[i]);
+      for (var j = 0; j < ls.length; j++) {
+        if (ls[j].trigger !== 'delay') continue;
+        (function(l){ timers.push(setTimeout(function(){ runLink(l); }, l.triggerMs || 800)); })(ls[j]);
+      }
+    }
+  }
+
+  function armDelayLinks() {
+    clearTimers();
+    if (cur < 0) return;
+    armDelays(frames[cur], frameTimers);
+  }
+
+  function replay() {
+    stack.length = 0;
+    var startIdx = indexOfId(data.start);
+    if (startIdx < 0) startIdx = 0;
+    if (cur === startIdx) {
+      /* 已经在起点：重放一次入场动画，让“重新播放”有反馈。 */
+      var f = frames[cur];
+      f.classList.remove('t-in');
+      void f.offsetWidth;
+      f.classList.add('t-in');
+      return;
+    }
+    cur = -1;
+    show(startIdx, { transition: 'fade', duration: 220, easing: 'ease-out' }, false);
+  }
+
+  window.addEventListener('keydown', function(e) {if(e.key==='Escape'&&closeTopFloat()){e.preventDefault();return;}
+    if (fireKey(e)) return;
+    /* 焦点在输入框 / 文本域 / 下拉框里时，方向键、Tab、数字、R 等是文本编辑操作，
+       不能拿来切帧、切状态或重放；只有 Esc 允许关闭弹窗。 */
+    var tg = e.target || {};
+    var typing = tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable;
+    if (typing) {
+      if (e.key === 'Escape' && overlays.length) closeModal();
+      return;
+    }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { show(cur + 1, { transition: 'fade', duration: 220 }, true); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { show(cur - 1, { transition: 'fade', duration: 220 }, true); e.preventDefault(); }
+    else if (e.key === 'Escape') { if (overlays.length) closeModal(); else back(); }
+    else if (e.key === 'Tab') { show(cur + 1, { transition: 'fade', duration: 220 }, true); e.preventDefault(); }
+    else if (e.key === 'r' || e.key === 'R') { replay(); }
+    else if (e.key === 'l' || e.key === 'L') {
+      var on = document.body.classList.toggle('show-hot');
+      try { parent.postMessage({ asr: 'hotspots-state', value: on }, '*'); } catch (err) {}
+    }
+  });
+
+  window.addEventListener('message', function(e) {
+    var m = e.data || {};if(m.asr==='present'){if(m.value===false)prExit();else prEnter();}
+    if (m.asr === 'goto' && typeof m.index === 'number') show(m.index, { transition: 'fade', duration: 220 }, true);
+    else if (m.asr === 'back') back();
+    else if (m.asr === 'replay') replay();
+    else if (m.asr === 'hotspots') document.body.classList.toggle('show-hot', !!m.value);
+    else if (m.asr === 'shell' && shell) {
+      shell.setAttribute('data-shell', m.value ? '1' : '0');
+      scaleToFit();
+    }
+    else if (m.asr === 'zoom') {
+      zoom = m.value;
+      scaleToFit();
+    }
+  });
+
+  window.addEventListener('resize', function () { scaleToFit(); sizePages(); });
+
+  var startIdx = indexOfId(data.start);
+  if (startIdx < 0) startIdx = 0;
+  bindPins();
+  if (frames.length) {
+    frames[startIdx].classList.add('on');
+    cur = startIdx;
+    scaleToFit();
+    notify();
+    armDelayLinks();if(window.__asrTblInit)window.__asrTblInit();initFloats();
+  }
+
+  /* S3：首帧绘制完成后再告诉父层「可以撤骨架了」。
+     脚本在 body 末尾执行，此时首帧已经带 on 类上屏；双 rAF 足以保证浏览器完成一次绘制。
+     不再等 window.load：导出物里的内联图片较多时，load 会晚数秒甚至迟迟不触发。 */
+  var readySent = false;
+  function announceReady() {
+    if (readySent) return;
+    readySent = true;
+    try { parent.postMessage({ asr: 'ready', total: frames.length }, '*'); } catch (e) {}
+  }
+  requestAnimationFrame(function () {
+    requestAnimationFrame(announceReady);
+  });
+  /* 第十四轮：窗口被遮挡 / 被后台时浏览器会暂停 rAF，只等双 rAF 会让预览一直停在骨架上。
+     补一个定时器，谁先到算谁（两边都只发一次），保证「骨架一定会被撤」。 */
+  setTimeout(announceReady, 300);
+})();
+</script>
+</body>
+</html>

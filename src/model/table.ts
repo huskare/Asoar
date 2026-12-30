@@ -28,6 +28,7 @@ import {
   TABLE_ROW_H,
 } from './tableConstants';
 import { DEFAULT_TABLE_THEME, resolveTableTheme, tableThemeById, type TableTheme } from './tableThemes';
+import { autoFitWidthsFor, checkboxCellStyle, checkboxOptionsOf, columnFormat, statusCellStyle } from './tableFormat';
 
 export {
   CLEAR,
@@ -126,9 +127,26 @@ export function buildTableModel(doc: AsoarDoc, root: SceneNode, cols: number, ro
 
 /** 按结构写回几何；返回是否真的改动了（用于“像素级不变”的断言）。 */
 export function layoutTable(doc: AsoarDoc, root: SceneNode, model: TableModel): void {
-  const theme = tableThemeById(model.themeId);
+  // 绑定「表格样式」后由样式表解析出的有效主题接管（styleTheme 为已解析的字面量快照）；
+  // 未绑定时继续用 table.themeId 对应的 8 套内置表格主题。
+  const theme = model.styleTheme ?? tableThemeById(model.themeId);
   const padX = theme.padding.x;
   const headerH = TABLE_HEADER_H;
+  // 自适应宽度：复用「表头 + 全部数据」的同一套智能列宽口径，每次 layout 都按最新内容重算。
+  if (root.sizing?.autoW && model.cols.length) {
+    const matrix = model.cells.map((row) => row.map((id) => doc.nodes[id]?.text?.content ?? ''));
+    const widths = autoFitWidthsFor(doc, model, model.cols, matrix);
+    widths.forEach((w, i) => {
+      if (model.cols[i]) model.cols[i].w = w;
+    });
+  }
+  // 自适应高度：行高至少容纳当前字号的行高 + 上下留白；不缩回主题既定行高，避免切换抖动。
+  if (root.sizing?.autoH) {
+    const headSize = model.headerFontSize ?? theme.header.size;
+    const bodySize = model.fontSize ?? theme.row.size;
+    const need = Math.ceil(Math.max(headSize, bodySize) * 1.35 + 24);
+    if (need > model.rowh) model.rowh = need;
+  }
   const y0 = model.header ? headerH : 0;
   const rows = tableRowCount(model);
   const W = tableWidth(model);
@@ -181,6 +199,8 @@ export function layoutTable(doc: AsoarDoc, root: SceneNode, model: TableModel): 
   });
 
   // 文字：x 由列偏移 + 内边距；y 在行内垂直居中；对齐取列设置（数字列强制右对齐）。
+  const headSize = model.headerFontSize ?? theme.header.size;
+  const bodySize = model.fontSize ?? theme.row.size;
   model.cells.forEach((row, r) => {
     const isHeader = model.header && r === 0;
     const bodyIndex = model.header ? r - 1 : r;
@@ -202,12 +222,32 @@ export function layoutTable(doc: AsoarDoc, root: SceneNode, model: TableModel): 
       if (n.text) {
         n.text.align = col.numeric ? 'right' : col.align;
         if (isHeader) {
-          n.text.fontSize = theme.header.size;
+          n.text.fontSize = headSize;
           n.text.fontWeight = theme.header.weight;
           n.text.letterSpacing = theme.header.letterSpacing;
+          n.text.color = theme.header.color;
         } else {
-          n.text.fontSize = theme.row.size;
-          n.text.fontWeight = model.headerCol && c === 0 ? 600 : theme.row.weight;
+          const fmt = columnFormat(col);
+          n.text.fontSize = bodySize;
+          n.text.letterSpacing = 0;
+          if (fmt === 'status') {
+            // 状态标签：按规则着色/加粗；没命中规则时回落到列样式与主题正文色。
+            const st = statusCellStyle(col, n.text.content ?? '', theme.row.color);
+            n.text.color = st.color;
+            n.text.fontWeight = st.bold || col.bold ? 600 : theme.row.weight;
+          } else if (fmt === 'action') {
+            n.text.color = col.color || theme.row.color;
+            n.text.fontWeight = col.bold ? 600 : theme.row.weight;
+          } else if (fmt === 'checkbox') {
+            // 多选框列：showLabel 时文字颜色 / 字重跟勾选态走；不显示文字时仍保留列色口径。
+            const opt = checkboxOptionsOf(col);
+            const cb = checkboxCellStyle(col, n.text.content ?? '', theme.row.color);
+            n.text.color = opt.showLabel ? cb.labelColor : col.color || theme.row.color;
+            n.text.fontWeight = col.bold ? 600 : opt.showLabel && cb.checked ? 600 : theme.row.weight;
+          } else {
+            n.text.color = col.color || theme.row.color;
+            n.text.fontWeight = col.bold ? 600 : model.headerCol && c === 0 ? 600 : theme.row.weight;
+          }
         }
       }
       n.visible = isHeader ? model.header : true;
@@ -295,6 +335,15 @@ export function normalizeChildOrder(root: SceneNode, model: TableModel): void {
  *  注意：zebra / rowh 不在这里改——它们既是主题默认值、也是用户可手动覆盖的选项，
  *  由 store.setTableTheme() 先按主题取值、再由 setTableOption() 覆盖，避免互相洗掉。 */
 export function applyTableTheme(doc: AsoarDoc, root: SceneNode, model: TableModel, themeId: string): TableTheme {
+  // 已绑定表格样式：layoutTable 会继续读 styleTheme，这里不再用内置主题覆盖节点外观与 themeId，
+  // 仅按现有样式主题重排（增删行列、粘贴数据后调用也天然继承样式）。
+  if (model.styleTheme) {
+    const theme = model.styleTheme;
+    applyTableThemeToNodes(doc, model, theme);
+    layoutTable(doc, root, model);
+    normalizeChildOrder(root, model);
+    return theme;
+  }
   // 系统主题在这里解析成令牌当前值：调用方拿到的仍是「已落地的普通属性」，
   // 画布 / 预览 / 导出都不需要理解令牌引用（旧文档零迁移）。
   const theme = resolveTableTheme(doc, tableThemeById(themeId || DEFAULT_TABLE_THEME));

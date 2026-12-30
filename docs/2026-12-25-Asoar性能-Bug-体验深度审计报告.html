@@ -1,0 +1,1826 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Asoar 0.4.0 深度代码审计报告：性能基准实测、确认 Bug、体验走查、工程与安全加固、31 项问题档案与修复路线图">
+<title>Asoar 性能 · Bug · 体验深度审计报告（2026-12-25）</title>
+<style>:root {
+  --bg: #f4f6fb;
+  --card: #ffffff;
+  --ink: #142033;
+  --muted: #58657a;
+  --soft: #8a96a8;
+  --line: #e3e8f2;
+  --blue: #2f5fe8;
+  --blue-soft: #eef3ff;
+  --violet: #7c3aed;
+  --violet-soft: #f3eeff;
+  --rose: #e11d48;
+  --rose-soft: #fff0f3;
+  --teal: #0d9488;
+  --teal-soft: #e9faf7;
+  --amber: #b45309;
+  --amber-soft: #fff6e6;
+  --p0: #dc2626;
+  --p0-bg: #fee2e2;
+  --p1: #ea580c;
+  --p1-bg: #ffedd5;
+  --p2: #2563eb;
+  --p2-bg: #dbeafe;
+  --p3: #64748b;
+  --p3-bg: #e9edf4;
+  --green: #15803d;
+  --green-bg: #dcfce7;
+  --radius: 16px;
+  --shadow: 0 4px 22px rgba(15, 23, 42, 0.055), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --mono: "Cascadia Code", "JetBrains Mono", Consolas, "SFMono-Regular", monospace;
+  --sans: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body {
+  margin: 0;
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.65;
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--blue); text-decoration: none; }
+button, input, select { font-family: inherit; font-size: inherit; }
+button { cursor: pointer; }
+code, pre { font-family: var(--mono); }
+.progress-bar { position: fixed; top: 0; left: 0; height: 3px; background: linear-gradient(90deg, #38bdf8, #4f46e5, #ec4899); z-index: 200; width: 0; transition: width .1s linear; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 26px; }
+
+/* Hero */
+.hero {
+  position: relative;
+  background: radial-gradient(1100px 500px at 85% -10%, rgba(99,102,241,.36), transparent 60%),
+              radial-gradient(800px 420px at 5% 20%, rgba(14,165,233,.22), transparent 55%),
+              linear-gradient(145deg, #0b1324 0%, #12203b 55%, #172554 100%);
+  color: #f8fafc;
+  padding: 42px 0 38px;
+  overflow: hidden;
+}
+.hero::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.hero-inner { position: relative; z-index: 1; }
+.hero-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 24px; }
+.brand-pill {
+  display: inline-flex; align-items: center; gap: 9px;
+  padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; letter-spacing: .06em;
+  background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.16); color: #dbeafe;
+}
+.brand-dot { width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 12px #34d399; }
+.hero-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.hero-tag { font-size: 12.5px; padding: 5px 11px; border-radius: 8px; background: rgba(15,23,42,.42); border: 1px solid rgba(255,255,255,.13); color: #cbd5e1; }
+.hero h1 { font-size: clamp(28px, 3.6vw, 44px); line-height: 1.22; margin: 0 0 14px; letter-spacing: -0.02em; font-weight: 800; }
+.hero-lead { max-width: 980px; color: #cbd5e1; font-size: 16.5px; margin: 0 0 28px; line-height: 1.78; }
+.hero-lead strong { color: #ffffff; }
+.kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 14px; }
+.kpi {
+  background: rgba(255,255,255,.065); border: 1px solid rgba(255,255,255,.13);
+  border-radius: 14px; padding: 16px 16px 14px; backdrop-filter: blur(6px);
+}
+.kpi .num { font-size: 30px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
+.kpi .lbl { font-size: 12.5px; color: #cbd5e1; margin-top: 6px; line-height: 1.45; }
+.kpi.red .num { color: #fca5a5; } .kpi.orange .num { color: #fdba74; } .kpi.green .num { color: #6ee7b7; }
+.kpi.amber .num { color: #fcd34d; } .kpi.blue .num { color: #93c5fd; } .kpi.violet .num { color: #c4b5fd; }
+.hero-meta { margin-top: 22px; font-size: 12.5px; color: #94a3b8; display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.hero-meta b { color: #cbd5e1; font-weight: 600; }
+
+/* Sticky Nav */
+.topnav {
+  position: sticky; top: 0; z-index: 90;
+  background: rgba(255,255,255,.92); backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line); box-shadow: 0 2px 12px rgba(15,23,42,.04);
+}
+.topnav-in { display: flex; align-items: center; gap: 6px; padding-top: 10px; padding-bottom: 10px; flex-wrap: wrap; }
+.nav-link {
+  padding: 7px 12px; border-radius: 9px; color: #3d4b63; font-size: 13.5px; font-weight: 600; white-space: nowrap;
+  transition: background .15s, color .15s;
+}
+.nav-link:hover { background: #eef2f8; color: var(--blue); }
+.nav-link.active { background: var(--blue-soft); color: var(--blue); }
+.nav-spacer { flex: 1; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--line); background: #fff; color: var(--ink);
+  padding: 7px 13px; border-radius: 9px; font-size: 13px; font-weight: 600;
+  transition: all .15s; white-space: nowrap;
+}
+.btn:hover { border-color: #b8c7e8; background: #f8faff; }
+.btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+.btn.primary:hover { background: #1f4fd1; }
+.btn.dark { background: #172554; color: #fff; border-color: #172554; }
+.btn.sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+.btn.ghost { background: transparent; }
+
+/* Sections */
+section.block { padding: 48px 0 12px; }
+.sec-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
+.sec-kicker { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--blue); margin-bottom: 4px; }
+.sec-head h2 { margin: 0; font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; }
+.sec-desc { color: var(--muted); font-size: 14.5px; margin: 8px 0 0; max-width: 860px; }
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 24px;
+}
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 20px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 16px; }
+.mt-16 { margin-top: 16px; } .mt-20 { margin-top: 20px; } .mt-24 { margin-top: 24px; }
+
+/* Callouts & badges */
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 7px; font-size: 12px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+.prio-P0 { background: var(--p0-bg); color: var(--p0); }
+.prio-P1 { background: var(--p1-bg); color: var(--p1); }
+.prio-P2 { background: var(--p2-bg); color: var(--p2); }
+.prio-P3 { background: var(--p3-bg); color: var(--p3); }
+.cat-Bug { background: var(--rose-soft); color: var(--rose); }
+.cat-性能 { background: var(--violet-soft); color: var(--violet); }
+.cat-体验 { background: var(--teal-soft); color: var(--teal); }
+.cat-工程与安全 { background: var(--amber-soft); color: var(--amber); }
+.conf-pill { background: #f1f5f9; color: #475569; font-weight: 600; }
+.conf-pill.real { background: #ecfdf5; color: #047857; }
+.status-PASS { background: var(--green-bg); color: var(--green); }
+.status-FAIL { background: var(--p0-bg); color: var(--p0); }
+.status-ENV-FAIL { background: var(--amber-soft); color: var(--amber); }
+
+.callout { border-radius: 12px; padding: 14px 18px; font-size: 14px; border-left: 4px solid var(--blue); background: #f5f8ff; }
+.callout.warn { border-left-color: #f59e0b; background: #fffbeb; }
+.callout.ok { border-left-color: #10b981; background: #f0fdf4; }
+.callout.danger { border-left-color: #ef4444; background: #fef2f2; }
+.callout b { font-weight: 700; }
+
+/* Summary cards */
+.verdict { border-top: 4px solid var(--blue); }
+.verdict.v-green { border-top-color: #10b981; }
+.verdict.v-rose { border-top-color: #e11d48; }
+.verdict h3 { margin: 0 0 10px; font-size: 17.5px; }
+.verdict p { margin: 0; color: #3b475c; font-size: 14.2px; }
+.good-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.good-chip { font-size: 12.5px; padding: 5px 11px; border-radius: 8px; background: #f0fdf4; color: #166534; border: 1px solid #dcfce7; font-weight: 600; }
+
+.legend-row { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.legend-item { display: inline-flex; align-items: center; gap: 7px; }
+.dot { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+
+/* Stacked bars */
+.stack-row { display: grid; grid-template-columns: 96px 1fr 120px; align-items: center; gap: 12px; margin: 14px 0; font-size: 13.5px; }
+.stack-bar { height: 26px; border-radius: 8px; overflow: hidden; display: flex; background: #f1f5f9; }
+.stack-seg { height: 100%; transition: width .3s; position: relative; }
+.stack-seg span { color: #fff; font-size: 11px; font-weight: 700; line-height: 26px; padding-left: 7px; }
+
+/* Charts */
+.chart-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.tooltip {
+  position: fixed; z-index: 300; pointer-events: none; background: #0f172a; color: #f8fafc;
+  padding: 10px 13px; border-radius: 10px; font-size: 12.5px; line-height: 1.55; max-width: 330px;
+  box-shadow: 0 10px 28px rgba(0,0,0,.28); display: none;
+}
+.qb { cursor: pointer; }
+.qb circle { transition: r .15s, stroke-width .15s; }
+.qb:hover circle { stroke: #0f172a; stroke-width: 2.5px; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--line); }
+table.clean { width: 100%; border-collapse: collapse; background: #fff; font-size: 13.5px; }
+table.clean th { text-align: left; padding: 11px 14px; background: #f8fafd; color: #475569; font-weight: 700; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.clean td { padding: 11px 14px; border-bottom: 1px solid #eef2f7; vertical-align: top; }
+table.clean tr:last-child td { border-bottom: none; }
+table.clean tbody tr:hover { background: #f8fbff; }
+.mono-cell { font-family: var(--mono); font-size: 12.5px; }
+
+/* Pre blocks */
+pre.code {
+  margin: 10px 0 0; padding: 14px 16px; border-radius: 11px; background: #0f172a; color: #e2e8f0;
+  font-size: 12.6px; line-height: 1.68; overflow-x: auto; white-space: pre; tab-size: 2;
+}
+pre.code.term { background: #111c31; border: 1px solid #24334f; color: #bae6fd; white-space: pre-wrap; word-break: break-word; overflow-x: hidden; }
+pre.code.fixcode { background: #10261e; border: 1px solid #1e4d3d; color: #d1fae5; }
+
+/* Spotlights */
+.spotlight { margin-bottom: 22px; border-radius: var(--radius); background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; }
+.sp-head { padding: 20px 24px 14px; border-bottom: 1px solid #eef2f7; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sp-head h3 { margin: 8px 0 4px; font-size: 20px; line-height: 1.4; }
+.sp-body { padding: 18px 24px 22px; }
+.sp-cols { display: grid; grid-template-columns: 1fr 1.1fr; gap: 22px; margin-top: 10px; }
+.sp-sub { font-weight: 700; font-size: 13.5px; color: #334155; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+.sp-body p { margin: 0 0 10px; color: #3b475c; font-size: 14.2px; }
+.file-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.file-chip { font-family: var(--mono); font-size: 11.5px; background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; padding: 2px 8px; border-radius: 6px; }
+
+/* Mini finding cards */
+.mini-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+.mini-card {
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 17px 18px;
+  cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; display: flex; flex-direction: column; gap: 9px;
+}
+.mini-card:hover { transform: translateY(-2px); border-color: #b6c7f2; box-shadow: 0 10px 26px rgba(47,95,232,.09); }
+.mini-card h4 { margin: 0; font-size: 15.2px; line-height: 1.45; }
+.mini-card p { margin: 0; font-size: 13px; color: var(--muted); flex: 1; }
+.badge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* Screenshot gallery */
+.shot-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow); display: flex; flex-direction: column; }
+.shot-frame { background: #0f172a; position: relative; overflow: hidden; aspect-ratio: 16 / 10.5; cursor: zoom-in; display: flex; align-items: center; justify-content: center; }
+.shot-frame img { width: 100%; height: 100%; object-fit: contain; display: block; transition: transform .25s; }
+.shot-frame:hover img { transform: scale(1.015); }
+.shot-fallback { display: none; color: #cbd5e1; text-align: center; padding: 24px; font-size: 13px; }
+.shot-fallback svg { width: 84px; height: 60px; margin-bottom: 8px; opacity: .8; }
+.shot-info { padding: 16px 18px 18px; }
+.shot-info h4 { margin: 0 0 6px; font-size: 15.5px; }
+.shot-info p { margin: 0 0 8px; font-size: 13.2px; color: #475569; }
+
+/* Explorer */
+.filter-box { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; box-shadow: var(--shadow); position: sticky; top: 62px; z-index: 60; }
+.filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.filter-row:first-child { margin-top: 0; }
+.f-label { font-size: 13px; font-weight: 700; color: #475569; width: 62px; flex-shrink: 0; }
+.chip-btn { border: 1px solid var(--line); background: #f8fafc; color: #3b475c; padding: 5px 12px; border-radius: 999px; font-size: 12.8px; font-weight: 600; transition: all .12s; }
+.chip-btn:hover { border-color: #b6c7f2; }
+.chip-btn.active { background: #1e293b; border-color: #1e293b; color: #fff; }
+.search-input {
+  flex: 1; min-width: 220px; padding: 9px 14px 9px 36px; border-radius: 10px; border: 1.5px solid #d8e0ef;
+  font-size: 14px; background: #f8fafd url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M11 11l3 3'/%3E%3C/svg%3E") no-repeat 12px center;
+}
+.search-input:focus { outline: none; border-color: var(--blue); background-color: #fff; box-shadow: 0 0 0 3px rgba(47,95,232,.12); }
+select.sel { padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 13px; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #3b475c; cursor: pointer; user-select: none; }
+
+.tracker-bar-wrap { background: #eef2f8; height: 8px; border-radius: 99px; overflow: hidden; flex: 1; }
+.tracker-bar-fill { height: 100%; background: linear-gradient(90deg, #10b981, #22c55e); width: 0; transition: width .3s; }
+
+.finding-card {
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px; margin-top: 12px;
+  box-shadow: 0 2px 8px rgba(15,23,42,.03); cursor: pointer; transition: border-color .15s, box-shadow .15s; position: relative;
+}
+.finding-card:hover { border-color: #b6c7f2; box-shadow: 0 8px 24px rgba(47,95,232,.08); }
+.finding-card.tracked { border-color: #86efac; background: linear-gradient(90deg, #f6fef9, #ffffff 35%); }
+.fc-title { font-size: 16.5px; font-weight: 700; margin: 9px 0 6px; line-height: 1.48; }
+.fc-summary { color: #475569; font-size: 13.8px; margin: 0 0 10px; }
+.fc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed #e8edf5; }
+
+/* Drawer & Lightbox */
+.backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.46); backdrop-filter: blur(2px); z-index: 150; opacity: 0; transition: opacity .2s; }
+.backdrop.show { opacity: 1; }
+.drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; width: min(820px, 95vw); background: #fff; z-index: 160;
+  box-shadow: -16px 0 48px rgba(15,23,42,.2); display: flex; flex-direction: column;
+  transform: translateX(100%); transition: transform .24s cubic-bezier(.2,.8,.2,1);
+}
+.drawer.open { transform: translateX(0); }
+.drawer-head { padding: 18px 24px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #f8fafd; }
+.drawer-body { padding: 22px 26px 36px; overflow-y: auto; flex: 1; }
+.drawer-body h2 { font-size: 22px; line-height: 1.4; margin: 12px 0 10px; }
+.d-sec { margin-top: 20px; }
+.d-sec h4 { margin: 0 0 8px; font-size: 14px; color: #1e293b; display: flex; align-items: center; gap: 8px; }
+.d-sec p { margin: 0; font-size: 14.3px; color: #334155; }
+.d-sec ul { margin: 6px 0 0; padding-left: 20px; font-size: 14px; color: #334155; }
+.d-sec li { margin-bottom: 6px; }
+
+.lb { position: fixed; inset: 0; z-index: 180; background: rgba(5,10,22,.9); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 26px; }
+.lb img { max-width: 96vw; max-height: 86vh; border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,.5); background: #0f172a; }
+.lb-bar { margin-top: 14px; display: flex; gap: 12px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(80px);
+  background: #0f172a; color: #fff; padding: 11px 20px; border-radius: 11px; font-size: 13.5px; font-weight: 600;
+  z-index: 250; opacity: 0; transition: all .25s; box-shadow: 0 12px 30px rgba(0,0,0,.25); pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.road-card { position: relative; overflow: hidden; }
+.road-tag { display: inline-block; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; margin-bottom: 10px; }
+.road-card h3 { margin: 0 0 10px; font-size: 19px; }
+.road-ids { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0 14px; }
+.road-id { font-family: var(--mono); font-size: 11.5px; padding: 2px 7px; border-radius: 5px; background: #f1f5f9; color: #1e40af; cursor: pointer; border: 1px solid #e2e8f0; }
+.road-id:hover { background: #dbeafe; }
+
+footer.site-foot { margin-top: 56px; background: #0f172a; color: #94a3b8; padding: 28px 0; font-size: 13px; }
+footer.site-foot b { color: #e2e8f0; }
+
+.print-only { display: none; }
+
+@media (max-width: 1080px) {
+  .kpi-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .grid-2, .sp-cols { grid-template-columns: 1fr; }
+  .filter-box { position: static; }
+}
+@media (max-width: 640px) {
+  .kpi-grid, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  .wrap { padding: 0 14px; }
+  .topnav-in { gap: 2px; }
+  .nav-link { padding: 5px 8px; font-size: 12px; }
+}
+@media print {
+  body { background: #fff; font-size: 12px; }
+  .hero { background: #fff !important; color: #000 !important; padding: 0 0 16px; border-bottom: 2px solid #000; }
+  .hero h1, .hero-lead strong, .kpi .num { color: #000 !important; }
+  .hero-lead, .hero-meta, .hero-meta b, .kpi .lbl { color: #333 !important; }
+  .kpi { border: 1px solid #ccc; background: #fff !important; }
+  .topnav, .filter-box, .fc-foot button, .no-print, .drawer, .backdrop, .lb, .toast, .progress-bar { display: none !important; }
+  .card, .spotlight, .finding-card { box-shadow: none; break-inside: avoid; }
+  pre.code { background: #f5f5f5 !important; color: #111 !important; white-space: pre-wrap; border: 1px solid #ddd; }
+  .screen-cards { display: none !important; }
+  .print-only { display: block !important; }
+  section.block { padding: 18px 0 6px; }
+}
+</style>
+</head>
+<body>
+<div class="progress-bar" id="progress"></div>
+
+<header class="hero">
+  <div class="wrap hero-inner">
+    <div class="hero-top">
+      <span class="brand-pill"><span class="brand-dot"></span>ASOAR · 深度工程审计报告</span>
+      <div class="hero-tags">
+        <span class="hero-tag">审计日期：2026-12-25</span>
+        <span class="hero-tag">代码版本：0.4.0（开发态工作区）</span>
+        <span class="hero-tag">交付方式：只读审计 + 实测验证</span>
+      </div>
+    </div>
+    <h1>Asoar 性能 · Bug · 体验深度审计报告</h1>
+    <p class="hero-lead">
+      基于 <strong>91 个 TS/TSX 源文件、约 4.19 万非空行</strong> 的全量走查，结合真实 Electron / Chromium 运行环境复现、Node 微基准与 19 行官方测试矩阵核验，共确认
+      <strong>31 项可落地问题</strong>。核心业务源码本次<strong>零修改</strong>；每项发现均附精确文件行号、实测证据、根因与可直接参考的修复方向，以及“已排除误报”清单供交叉核对。
+    </p>
+    <div class="kpi-grid">
+      <div class="kpi blue"><div class="num" id="kpi-total">31</div><div class="lbl">确认发现总数（全部经代码或实测核验）</div></div>
+      <div class="kpi red"><div class="num" id="kpi-p01">10</div><div class="lbl">P0 + P1 优先处理项（1 项 P0 阻断性数据破坏）</div></div>
+      <div class="kpi orange"><div class="num">15 / 16</div><div class="lbl">官方功能验证脚本通过；唯一红项 verify:form 属测试失真</div></div>
+      <div class="kpi amber"><div class="num">218.7ms</div><div class="lbl">6,000 文本节点平移单帧 DOM 同步（≈4.6 FPS）</div></div>
+      <div class="kpi violet"><div class="num">1.86MB</div><div class="lbl">当前主 JS 单包未压缩体积（另有 7.15MB WASM）</div></div>
+      <div class="kpi green"><div class="num" style="font-size:23px;padding-top:5px">全绿</div><div class="lbl">typecheck 通过；CLI 15/15、MCP 10/10 实测通过</div></div>
+    </div>
+    <div class="hero-meta">
+      <span>分类分布：<b id="kpi-cat">Bug 11 · 性能 6 · 体验 8 · 工程与安全 6</b></span>
+      <span>实测环境：<b>Windows / Intel Core Ultra 7 255H / Electron Chromium（show:false）</b></span>
+      <span>仓库：<b>X:\Python\APK\projects\Asoar</b></span>
+    </div>
+  </div>
+</header>
+
+<nav class="topnav" aria-label="报告章节导航">
+  <div class="wrap topnav-in">
+    <a class="nav-link" href="#summary">执行摘要</a>
+    <a class="nav-link" href="#perf">性能实证</a>
+    <a class="nav-link" href="#bugs">Bug 深潜</a>
+    <a class="nav-link" href="#ux">体验与截图</a>
+    <a class="nav-link" href="#eng">工程与测试</a>
+    <a class="nav-link" href="#findings">31 项问题库</a>
+    <a class="nav-link" href="#roadmap">修复路线图</a>
+    <a class="nav-link" href="#method">边界与误报</a>
+    <span class="nav-spacer"></span>
+    <button type="button" class="btn sm" id="btn-jump-search" title="快捷键 /">搜索（/）</button>
+    <button type="button" class="btn sm dark" id="btn-print">打印 / 存 PDF</button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <!-- 1. Executive Summary -->
+  <section class="block" id="summary">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">01 · Executive Summary</div>
+        <h2>执行摘要：骨架方向扎实，卡在“规模化放大”与“最后一公里”</h2>
+        <p class="sec-desc">Asoar 并不是从零起步的原型玩具：预览与导出共用运行时、历史已有字段级补丁、AI 批量事务支持回滚、自动保存失败有显式告警、打包壳具备 CSP nonce 隔离。当前痛点集中在三个具体层面。</p>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card verdict v-green">
+        <h3>① 值得保留的底层设计</h3>
+        <p>预览与导出共用运行时保证“所见即所得”；CSP 打包壳实测 311ms ready 无拦截；历史 diff 的 <code>after</code> 已是字段级补丁；TextEditor 卸载兜底提交、Session.transact 内部防嵌套 run、多选右键先选中、数据集不可变替换均已验证正确。</p>
+        <div class="good-list">
+          <span class="good-chip">✓ CSP nonce + 沙箱隔离</span>
+          <span class="good-chip">✓ 草稿写失败有顶栏告警</span>
+          <span class="good-chip">✓ 历史字段级 after 补丁</span>
+          <span class="good-chip">✓ CLI/MCP 15/15 · 10/10</span>
+          <span class="good-chip">✓ 导出算法随规模线性增长</span>
+        </div>
+      </div>
+      <div class="card verdict v-rose">
+        <h3>② 性能不是“慢一点”，而是曲线斜率太陡</h3>
+        <p>大文档下三条路径同时做 O(N) 全量工作：平移时 ContentLayer 把<strong>视口外所有节点</strong>都挂进 DOM 并重写 cssText；根组件 Editor 订阅单一 version 导致任意 notify 刷新整棵无 memo 的 React 树；历史 begin/diff 对未改动文档做 structuredClone 与 JSON.stringify。</p>
+        <p style="margin-top:8px"><b>结果：</b>3,000 文本节点平移 DOM 同步已达 80.15ms（预算 16.7ms 的 4.8 倍），叠加 React 协调与 CanvasKit 绘制后交互明显掉帧。</p>
+      </div>
+      <div class="card verdict">
+        <h3>③ 多处“最后一公里”边界断层</h3>
+        <p>功能闭环的最后一环没接上：<b>旋转</b>进了面板和 JSON 却不进渲染；<b>IME 组合态</b>被 Enter/Esc 直接结束编辑；<b>keydown 热区</b>先于输入态判断执行；<b>预览切机型</b>被当成改文档导致跳帧弄脏；AI <b>node.update</b> 无白名单直接 Object.assign；CLI 门禁在落盘之后才跑。</p>
+        <p style="margin-top:8px"><b>好消息：</b>这类断层大多只需几十行守卫或白名单即可修复，属于高性价比速赢。</p>
+      </div>
+    </div>
+
+    <div class="grid-2 mt-24">
+      <div class="card">
+        <h3 style="margin:0 0 6px;font-size:18px">问题优先级分布</h3>
+        <p style="margin:0;font-size:13px;color:#64748b">按对数据安全、核心交互与性能的影响程度划分</p>
+        <div id="prio-donut" style="margin-top:10px"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 6px;font-size:18px">四大类别 × 优先级交叉构成</h3>
+        <p style="margin:0;font-size:13px;color:#64748b">P0 数据/结构完整性破坏在“Bug”类最优先解决；性能与体验各有明确高优项</p>
+        <div id="cat-stack" style="margin-top:22px"></div>
+      </div>
+    </div>
+
+    <div class="card mt-20">
+      <div class="sec-head" style="margin-bottom:8px">
+        <div>
+          <h3 style="margin:0;font-size:19px">修复优先级四象限（业务/体验收益 × 修复投入）</h3>
+          <p class="sec-desc">圆圈颜色代表类别，数字代表在“31 项问题库”中的序号（01=BUG-01，31=SEC-02）。点击任意气泡直接打开完整档案。</p>
+        </div>
+      </div>
+      <div id="quad-wrap"></div>
+      <div class="legend-row" id="quad-legend"></div>
+    </div>
+
+    <div class="card mt-20">
+      <div class="sec-head" style="margin-bottom:12px">
+        <div>
+          <h3 style="margin:0;font-size:19px">十大高性价比速赢（Quick Wins）</h3>
+          <p class="sec-desc">以下 10 项多为 S–M 工作量，合计约 5–8 人日即可显著改善数据安全、中文输入与预览稳定性。</p>
+        </div>
+        <button type="button" class="btn sm primary" id="btn-only-qw">在问题库中查看全部速赢项 →</button>
+      </div>
+      <div class="table-wrap">
+        <table class="clean">
+          <thead><tr><th>编号</th><th>优先级</th><th>问题</th><th>工作量</th><th>速赢理由</th><th>详情</th></tr></thead>
+          <tbody id="qw-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Performance -->
+  <section class="block" id="perf">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">02 · Performance Benchmarks</div>
+        <h2>性能实证：用毫秒数定位真正的放大点</h2>
+        <p class="sec-desc">所有性能数字来自本机真实执行：DOM 同步在 Electron Chromium 中直接挂载 ContentLayer 并改变 viewport；历史提交用合成夹具测 20 次均值；草稿保存为不含磁盘 IPC 的纯 CPU 下界；包体取产物实际文件 gzip -9 压缩值。</p>
+      </div>
+    </div>
+
+    <div class="callout warn" style="margin-bottom:20px">
+      <b>测试环境诚实声明：</b>Canvas/DOM 测试窗口为后台隐藏窗口（<code>show:false</code>，设置 backgroundThrottling:false），未包含真实前台显示器的 GPU 合成与屏幕绘制时间，因此表中毫秒数是<b>主线程 CPU/DOM 部分的实测下界</b>。绝对值随 CPU 型号浮动，但随节点数从 1,000→3,000→6,000 增长时的<b>斜率（1.0×→2.9×→7.9× 的布局耗时增长）</b>具有明确指导意义。
+    </div>
+
+    <div class="card">
+      <div class="badge-row" style="justify-content:space-between">
+        <h3 style="margin:0;font-size:19px">① 平移/缩放 DOM 同步耗时（PERF-01）</h3>
+        <span class="pill prio-P1">P1 性能首要攻坚</span>
+      </div>
+      <p style="margin:8px 0 12px;color:#475569;font-size:14px">ContentLayer.sync 每次遍历所有可见画板和 frameContent 节点，对所有文本整块重写 <code>el.style.cssText</code>，且 DOM 树挂载全部节点不做屏幕裁剪。CSS <code>world.style.transform</code> 虽然只是一行赋值，但它之外的全量重刷吃掉了全部帧预算。</p>
+      <div id="chart-pan"></div>
+      <div class="grid-3 mt-16">
+        <div class="callout danger"><b>3,000 节点：</b>80.15ms / 帧，超 60FPS 预算 4.8 倍，上限约 12.5 FPS，尚未计入 React 和 CanvasKit 绘制。</div>
+        <div class="callout danger"><b>6,000 节点：</b>218.74ms / 帧（≈4.6 FPS），DOM 挂载 6,000 个文本 div，包含大量屏幕外不可见节点。</div>
+        <div class="callout ok"><b>改造方向：</b>视口平移走纯 transform 快路径 + 视口包围盒裁剪（overscan 1–2 屏）+ 节点 DOM 池化。</div>
+      </div>
+    </div>
+
+    <div class="grid-2 mt-20">
+      <div class="card">
+        <h3 style="margin:0;font-size:18px">② 单节点移动的历史提交开销（PERF-03）</h3>
+        <p style="margin:8px 0;color:#475569;font-size:13.6px">在含 300 连线、40 组控件的文档里只移动 1 个节点并 commit：661→6,161 节点耗时 3.43→15.91ms，随总节点数近似线性增长。根因是 begin/diff 对所有节点 clone、深拷贝 prototype/styles 使引用相等短路失效并做 JSON.stringify。改为脏 ID 集合 diff 后，该曲线可压平至常数级。</p>
+        <div id="chart-commit"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0;font-size:18px">③ 共享草稿桶单次保存耗时（PERF-04）</h3>
+        <p style="margin:8px 0;color:#475569;font-size:13.6px">所有草稿共用 localStorage 一个键 asor.docs.v1。每次保存都要 JSON.parse 整桶、JSON.stringify 写回、并对桶内所有文档跑 framesOf 重算摘要。这是纯 CPU 下界（不含 Electron 落盘 IPC）；更要命的是多份草稿共享约 5MiB 配额，两份大草稿就能让全部草稿同时存不进去。</p>
+        <div id="chart-draft"></div>
+      </div>
+    </div>
+
+    <div class="grid-2 mt-20">
+      <div class="card">
+        <h3 style="margin:0;font-size:18px">④ 导出 HTML 与门禁扩展性（正向基线）</h3>
+        <p style="margin:8px 0;color:#475569;font-size:13.6px">节点数扩大 17.9 倍，导出耗时只扩大 12.2 倍（6.3→77.2ms），HTML 从 0.22MB 线性涨到 2.99MB。<b>结论：导出器本身不是性能黑洞</b>，真正该改的是 PreviewModal 在 hover 等无关状态变化时也重算它（PERF-05），以及用 docRev 与状态恢复避免 srcDoc 整页重载。</p>
+        <div id="chart-export"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0;font-size:18px">⑤ 产物体积与分包实验（PERF-06 / ENG-04）</h3>
+        <p style="margin:8px 0;color:#475569;font-size:13.6px">当前回退构建为未压缩单 JS（1,858KB raw / 428.6KB gzip）。临时分包压缩构建证明单块可压到 341.6KB 且整体 gzip 降到约 337.9KB，但直接按目录 manualChunks 暴露了 <code>src/model/aiPlan.ts:15</code> 反向 import exporter 导致的 model↔exporter 循环 chunk。</p>
+        <div id="chart-bundle"></div>
+        <div style="font-size:12.5px;font-weight:700;color:#475569;margin:12px 0 6px">分包压缩实验的 JS Chunk 构成（合计 1,090.5KB raw）：</div>
+        <div id="split-chunks"></div>
+      </div>
+    </div>
+
+    <!-- Architecture bottleneck flow SVG -->
+    <div class="card mt-20">
+      <h3 style="margin:0 0 4px;font-size:19px">放大链路全景：一次“打字/平移”经过了多少本不该跑的全量步骤</h3>
+      <p style="margin:0 0 14px;color:#64748b;font-size:13.5px">橙色/红色框为实测确认的高开销节点，绿色框为推荐的目标路径分流。</p>
+      <svg viewBox="0 0 1160 470" class="chart-svg" role="img" aria-label="输入与平移事件的全链路放大图">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+          </marker>
+          <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#10b981"/>
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="1160" height="225" rx="14" fill="#fff7f7"/>
+        <text x="22" y="32" font-size="15" font-weight="800" fill="#b91c1c">现状链路（任意一次 notify 都会走通整条链路）</text>
+
+        <g font-family="inherit">
+          <rect x="24" y="56" width="176" height="118" rx="10" fill="#fff" stroke="#fca5a5" stroke-width="1.5"/>
+          <text x="38" y="80" font-size="12.5" font-weight="800" fill="#0f172a">用户输入 / 平移 / hover</text>
+          <text x="38" y="104" font-size="11.5" fill="#475569">TextEditor 每击键 touch()</text>
+          <text x="38" y="123" font-size="11.5" fill="#475569">滑块/透明度每 tick begin+commit</text>
+          <text x="38" y="142" font-size="11.5" fill="#475569">setViewport / setHover 直接 notify</text>
+          <text x="38" y="164" font-size="10.5" fill="#94a3b8">TextEditor.tsx:175-182</text>
+
+          <rect x="236" y="56" width="176" height="118" rx="10" fill="#fff" stroke="#fca5a5" stroke-width="1.5"/>
+          <text x="250" y="80" font-size="12.5" font-weight="800" fill="#0f172a">单一全局 version</text>
+          <text x="250" y="104" font-size="11.5" fill="#475569">touch() = scheduleSave()</text>
+          <text x="250" y="122" font-size="11.5" fill="#475569">+ notify()（version++）</text>
+          <text x="250" y="142" font-size="11.5" fill="#475569">useStore 无 selector 粒度</text>
+          <text x="250" y="164" font-size="10.5" fill="#94a3b8">store.ts:556 / useStore.ts:9</text>
+
+          <rect x="448" y="56" width="212" height="118" rx="10" fill="#fff" stroke="#f87171" stroke-width="1.5"/>
+          <text x="462" y="80" font-size="12.5" font-weight="800" fill="#b91c1c">整棵 React 树重渲染</text>
+          <text x="462" y="104" font-size="11.5" fill="#475569">Editor 根订阅 version</text>
+          <text x="462" y="123" font-size="11.5" fill="#475569">全仓 React.memo 数量 = 0</text>
+          <text x="462" y="142" font-size="11.5" fill="#475569">Layers / Inspector / 弹窗外壳</text>
+          <text x="462" y="164" font-size="10.5" fill="#94a3b8">Editor.tsx:206-218</text>
+
+          <rect x="696" y="56" width="212" height="118" rx="10" fill="#fff" stroke="#f87171" stroke-width="1.5"/>
+          <text x="710" y="80" font-size="12.5" font-weight="800" fill="#b91c1c">Canvas 与 DOM 全量重刷</text>
+          <text x="710" y="104" font-size="11.5" fill="#475569">rAF → CanvasKit draw + layer.sync</text>
+          <text x="710" y="123" font-size="11.5" fill="#475569">无视口裁剪、全部文本重写 cssText</text>
+          <text x="710" y="142" font-size="11.5" fill="#b91c1c" font-weight="700">3,000 节点 ≈ 80ms / 6,000 ≈ 219ms</text>
+          <text x="710" y="164" font-size="10.5" fill="#94a3b8">CanvasView.tsx:125-169</text>
+
+          <rect x="944" y="56" width="192" height="118" rx="10" fill="#fff" stroke="#fca5a5" stroke-width="1.5"/>
+          <text x="958" y="80" font-size="12.5" font-weight="800" fill="#b45309">600ms 防抖自动保存</text>
+          <text x="958" y="104" font-size="11.5" fill="#475569">整个草稿桶 JSON.parse</text>
+          <text x="958" y="123" font-size="11.5" fill="#475569">整桶 stringify + 全桶摘要</text>
+          <text x="958" y="142" font-size="11.5" fill="#475569">共享 ~5MiB 配额相互挤兑</text>
+          <text x="958" y="164" font-size="10.5" fill="#94a3b8">storage.ts:25-90</text>
+
+          <line x1="200" y1="115" x2="232" y2="115" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+          <line x1="412" y1="115" x2="444" y2="115" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+          <line x1="660" y1="115" x2="692" y2="115" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+          <line x1="908" y1="115" x2="940" y2="115" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+          <!-- Bottom target lane -->
+          <rect x="0" y="244" width="1160" height="214" rx="14" fill="#f2fcf8"/>
+          <text x="22" y="276" font-size="15" font-weight="800" fill="#047857">目标链路（按变化类型分流，高频路径只做局部工作）</text>
+
+          <rect x="24" y="298" width="254" height="126" rx="10" fill="#fff" stroke="#6ee7b7" stroke-width="1.5"/>
+          <text x="38" y="322" font-size="12.5" font-weight="800" fill="#065f46">A. 视口平移 / 缩放</text>
+          <text x="38" y="346" font-size="11.5" fill="#334155">只更新 world.style.transform（GPU）</text>
+          <text x="38" y="365" font-size="11.5" fill="#334155">+ CanvasKit viewport 绘制</text>
+          <text x="38" y="386" font-size="11.5" fill="#059669" font-weight="700">不调用 layer.sync 全量 paintNode</text>
+          <text x="38" y="410" font-size="11" fill="#64748b">边缘节点按 overscan 增量池化挂载</text>
+
+          <rect x="312" y="298" width="254" height="126" rx="10" fill="#fff" stroke="#6ee7b7" stroke-width="1.5"/>
+          <text x="326" y="322" font-size="12.5" font-weight="800" fill="#065f46">B. 内联打字 / 滑块拖动中</text>
+          <text x="326" y="346" font-size="11.5" fill="#334155">组件本地 state + 直接改单节点 DOM</text>
+          <text x="326" y="365" font-size="11.5" fill="#334155">不递增 docRev、不重渲染整棵 React</text>
+          <text x="326" y="386" font-size="11.5" fill="#059669" font-weight="700">仅在 blur / pointerUp 时 commit 一次</text>
+          <text x="326" y="410" font-size="11" fill="#64748b">undoStack 只产生 1 条记录（BUG-09）</text>
+
+          <rect x="600" y="298" width="254" height="126" rx="10" fill="#fff" stroke="#6ee7b7" stroke-width="1.5"/>
+          <text x="614" y="322" font-size="12.5" font-weight="800" fill="#065f46">C. 真正提交的内容变更</text>
+          <text x="614" y="346" font-size="11.5" fill="#334155">维护 dirtyIds 只 diff 变动节点</text>
+          <text x="614" y="365" font-size="11.5" fill="#334155">selector 订阅只渲染受影响面板</text>
+          <text x="614" y="386" font-size="11.5" fill="#059669" font-weight="700">commit 从 15.91ms 压至 &lt;3ms</text>
+          <text x="614" y="410" font-size="11" fill="#64748b">预览只订阅 docRev，不按 version 重算</text>
+
+          <rect x="888" y="298" width="248" height="126" rx="10" fill="#fff" stroke="#6ee7b7" stroke-width="1.5"/>
+          <text x="902" y="322" font-size="12.5" font-weight="800" fill="#065f46">D. 自动保存按文档独立持久化</text>
+          <text x="902" y="346" font-size="11.5" fill="#334155">每文档一键（或 IndexedDB）</text>
+          <text x="902" y="365" font-size="11.5" fill="#334155">索引键只存 KB 级摘要元数据</text>
+          <text x="902" y="386" font-size="11.5" fill="#059669" font-weight="700">只序列化当前文档，配额互不拖累</text>
+          <text x="902" y="410" font-size="11" fill="#64748b">写成功后再更新内存 updatedAt</text>
+
+          <line x1="278" y1="360" x2="308" y2="360" stroke="#10b981" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrG)"/>
+          <line x1="566" y1="360" x2="596" y2="360" stroke="#10b981" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrG)"/>
+          <line x1="854" y1="360" x2="884" y2="360" stroke="#10b981" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrG)"/>
+        </g>
+      </svg>
+    </div>
+
+    <h3 style="margin:28px 0 12px;font-size:20px">性能类问题档案（6 项，点击查看代码与复现细节）</h3>
+    <div class="mini-grid" id="perf-grid"></div>
+  </section>
+
+  <!-- 3. Bug Deep Dives -->
+  <section class="block" id="bugs">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">03 · Verified Bug Deep-Dives</div>
+        <h2>核心 Bug 深潜：六个优先处理的真实断点</h2>
+        <p class="sec-desc">前 6 项展开完整实测输出与修复示意代码；其余 5 项（隐藏画板标签残留、撤销碎片化、取色拖动碎撤销、解码环状结构与旧信封、replaceDoc 状态残留）以卡片形式列在下方。</p>
+      </div>
+    </div>
+
+    <!-- BUG-01 -->
+    <article class="spotlight">
+      <div class="sp-head">
+        <div>
+          <div class="badge-row"><span class="pill prio-P0">P0 最高优先级</span><span class="pill cat-Bug">数据/结构安全</span><span class="mono-cell" style="font-weight:800">BUG-01</span><span class="pill conf-pill real">已实测复现</span></div>
+          <h3>node.update 无字段白名单：可篡改 id、写坏树结构、浅替换抹掉全部文字样式</h3>
+          <div class="file-list" style="margin-top:8px"><span class="file-chip">src/cli/core/ops.ts:273-277</span><span class="file-chip">src/model/store.ts:2018-2023</span><span class="file-chip">src/model/store.ts:1789-1813</span><span class="file-chip">对照白名单 ops.ts:110-125</span></div>
+        </div>
+        <button type="button" class="btn sm primary" data-open="BUG-01">完整档案 →</button>
+      </div>
+      <div class="sp-body">
+        <div class="sp-cols">
+          <div>
+            <div class="sp-sub">🔬 真实探针执行结果（合法文档、保留原 id 字符串作对照）</div>
+            <pre class="code term">// 1) 改 id：patch = { id: "hijacked-id" }
+origKeyStillInMap:   true        // Map 里仍然挂在旧键名下
+mapEntryIdField:     "hijacked-id" // 但节点对象自身的 .id 已被改
+lookupByNewId:       false       // 用新 id 去查 → 查不到！
+runOps 返回结果:     { id: "hijacked-id", note: "更新 rect" }
+
+// 2) 改部分文字：patch = { text: { content: "只给content" } }
+修改后 text 对象的键: ["content"]  // fontSize/color/align/lineHeight 全部丢失
+（还可用 type / parentId / children 改写节点类型与树挂载关系）</pre>
+          </div>
+          <div>
+            <div class="sp-sub">🧠 为什么必须修在 CLI/ops 层而不仅是文档提醒</div>
+            <p style="font-size:14px;color:#3b475c">Asoar 的核心竞争力是 <b>MCP / CLI 直连 AI 改原型</b>。文档里写“请给齐 TextStyle 字段”只能降低正常提示词出错率，一旦模型幻觉传入 id/type/children 或只给半个 text，就会把工程文件写坏并立即落盘。</p>
+            <p style="font-size:14px;color:#3b475c">仓库里 <code>control.set</code> 已经做出了正确示范：用 <code>CONTROL_PATCH_KEYS</code> 白名单过滤字段（ops.ts:110-125），说明团队本身有这层意识，只是 <code>node.update</code> 漏了同样待遇。</p>
+          </div>
+        </div>
+        <div class="sp-sub" style="margin-top:14px">✅ 参考修复代码</div>
+        <pre class="code fixcode">const NODE_PATCH_KEYS = new Set(['name','x','y','w','h','opacity','fill','radius','autoW','autoH','visible','locked']);
+// 身份 id、类型 type、父子结构 parentId/children、组件继承字段一律显式拒绝
+const safe: Partial&lt;SceneNode&gt; = {};
+for (const [k, v] of Object.entries(op.patch ?? {})) {
+  if (NODE_PATCH_KEYS.has(k)) (safe as any)[k] = v;
+  else if (k === 'text' &amp;&amp; v &amp;&amp; typeof v === 'object') store.updateText(n.id, pickTextStyle(v)); // 内部深合并
+  else throw new AsrError('E_VALIDATE', 'node.update 不允许修改字段：' + k);
+}
+if (Object.keys(safe).length) store.updateNode(n.id, safe, '批量改属性');</pre>
+      </div>
+    </article>
+
+    <!-- BUG-02 -->
+    <article class="spotlight">
+      <div class="sp-head">
+        <div>
+          <div class="badge-row"><span class="pill prio-P1">P1 高优先级</span><span class="pill cat-Bug">功能空转</span><span class="mono-cell" style="font-weight:800">BUG-02</span><span class="pill conf-pill real">已实测复现</span></div>
+          <h3>“旋转”属性全链路空转：面板能输、文件能存，画布/导出/命中全不转</h3>
+          <div class="file-list" style="margin-top:8px"><span class="file-chip">src/ui/Inspector.tsx:723-728</span><span class="file-chip">src/export/styles.ts</span><span class="file-chip">src/canvas/renderer.ts</span><span class="file-chip">src/model/store.ts:1222-1255</span></div>
+        </div>
+        <button type="button" class="btn sm primary" data-open="BUG-02">完整档案 →</button>
+      </div>
+      <div class="sp-body">
+        <div class="callout danger" style="margin-bottom:12px"><b>用户视角的困惑：</b>在右侧“几何/变换”面板输入 37° → 界面上数字确实是 37 → 保存文件重开还是 37 → 但画布上的矩形端端正正，导出的 HTML 也端端正正，而且鼠标点击旋转后应该出现的角落也点不中（因为命中测试也没旋转）。</div>
+        <pre class="code term">// 实测 rotation=37 的 100×60 蓝色矩形 exportHtml 标签：
+&lt;div class="asr-n" data-nid="..." style="position:absolute;left:20px;top:20px;width:100px;height:60px;opacity:1;background:#00f"&gt;
+→ 没有任何 transform: rotate(37deg)；node.rotation 全仓仅被 Inspector 与 schema 引用。
+→ 注意区分：原型 transform 动作里的 tf.rotate（exporter.ts:901 等）是另一套动画参数，不读 node.rotation。</pre>
+        <div class="callout ok" style="margin-top:12px"><b>决策建议：</b>如果短期内排不出 5–8 人日打通旋转几何（逆旋转命中、旋转包围盒吸附、旋转手柄），先花 <b>0.2 人日把 Inspector 输入框禁用或隐藏</b>并注明“暂不支持”。这比留着一个静默失效的输入框对用户体验更负责。</div>
+      </div>
+    </article>
+
+    <!-- BUG-03 -->
+    <article class="spotlight">
+      <div class="sp-head">
+        <div>
+          <div class="badge-row"><span class="pill prio-P1">P1 高优先级</span><span class="pill cat-Bug">中文输入体验</span><span class="mono-cell" style="font-weight:800">BUG-03</span><span class="pill conf-pill real">已实测复现</span></div>
+          <h3>内联文字编辑吞掉 IME 组合态：选中文候选词按 Enter 提前提交、按 Esc 整段回滚</h3>
+          <div class="file-list" style="margin-top:8px"><span class="file-chip">src/ui/TextEditor.tsx:9</span><span class="file-chip">src/ui/TextEditor.tsx:175-192</span></div>
+        </div>
+        <button type="button" class="btn sm primary" data-open="BUG-03">完整档案 →</button>
+      </div>
+      <div class="sp-body">
+        <div class="sp-cols">
+          <div>
+            <div class="sp-sub">🔬 Electron 挂载真实 TextEditor 派发 isComposing=true 事件</div>
+            <pre class="code term">初始文字: "你好" → 输入组合文本 "候选字"
+事件: new KeyboardEvent('keydown', { key:'Enter', isComposing:true, bubbles:true })
+结果: editingTextId 变成 null（编辑框关闭）
+      文本被提交为 "候选字"
+      defaultPrevented = true（输入法本身的回车上屏被拦截）
+
+事件: new KeyboardEvent('keydown', { key:'Escape', isComposing:true, bubbles:true })
+结果: editingTextId 变成 null
+      文本被回滚为 "你好"（整次编辑被取消，而非只关候选窗）</pre>
+          </div>
+          <div>
+            <div class="sp-sub">🧠 与注释自相矛盾的一行缺失守卫</div>
+            <p style="font-size:14px;color:#3b475c">TextEditor 文件第 9 行注释明确写着“中文 IME 组合、回车换行都交给浏览器原生处理”，但 onKeyDown 没有任何 <code>isComposing</code> 判断。所有中文/日文/韩文用户每天都有数十次选词 Enter 和取消候选 Esc。</p>
+            <p style="font-size:14px;color:#3b475c">顺带核查结论：全局快捷键 <code>useEditorShortcuts</code> 在 INPUT/TEXTAREA 分支已提前 return（shortcuts.ts:178-199），所以 Esc 冒泡到 window <b>不会</b>二次清空选区——只有 TextEditor 这一处误判。</p>
+          </div>
+        </div>
+        <pre class="code fixcode">onKeyDown={(e) =&gt; {
+  if (e.nativeEvent.isComposing || e.keyCode === 229) return; // ← 只需补这一行守卫
+  if (e.key === 'Escape') { e.preventDefault(); finish(true); }
+  else if (e.key === 'Enter' &amp;&amp; !e.shiftKey) { e.preventDefault(); finish(false); }
+}}</pre>
+      </div>
+    </article>
+
+    <!-- BUG-04 -->
+    <article class="spotlight">
+      <div class="sp-head">
+        <div>
+          <div class="badge-row"><span class="pill prio-P1">P1 高优先级</span><span class="pill cat-Bug">原型运行时</span><span class="mono-cell" style="font-weight:800">BUG-04</span><span class="pill conf-pill real">已实测复现</span></div>
+          <h3>原型 keydown 热区在输入框里抢键跳帧：打字敲到绑定字母就被强制切走</h3>
+          <div class="file-list" style="margin-top:8px"><span class="file-chip">src/export/exporter.ts:3678-3690</span><span class="file-chip">src/export/exporter.ts:4200-4209</span></div>
+        </div>
+        <button type="button" class="btn sm primary" data-open="BUG-04">完整档案 →</button>
+      </div>
+      <div class="sp-body">
+        <div class="callout" style="margin-bottom:12px"><b>一句话定位：</b>window 的 keydown 处理函数第 4201 行先执行 <code>if (fireKey(e)) return;</code>，到第 4205 行才计算是不是在输入框打字（typing）。执行顺序早了几行，结果完全不同。</div>
+        <pre class="code term">场景：A 帧放一个文本输入框 &lt;input&gt;，绑了连线 keydown "a" → 跳 B 帧
+在输入框聚焦后按真实按键：
+  按 'a' → defaultPrevented=true ｜ 当前帧从 frameA 变成 frameB ｜ activeElement 掉到 BODY
+  按 'b'（未绑定）→ 留在 frameA ｜ input.value 正常变为 "b" ｜ activeElement 保持 INPUT
+
+同时核对：输入框内按 Tab 不会被拦截（typing 守卫生效）；IME 组合态 keydown 同样没有守卫。</pre>
+        <pre class="code fixcode">window.addEventListener('keydown', function(e) {
+  var tg = e.target || {};
+  var typing = tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable;
+  if (e.isComposing || e.keyCode === 229) return;
+  var hasMod = e.ctrlKey || e.metaKey || e.altKey;
+  if (!(typing &amp;&amp; !hasMod) &amp;&amp; fireKey(e)) return; // 输入态普通字母留给输入框；带修饰键组合可保留</pre>
+      </div>
+    </article>
+
+    <!-- BUG-05 -->
+    <article class="spotlight">
+      <div class="sp-head">
+        <div>
+          <div class="badge-row"><span class="pill prio-P1">P1 高优先级</span><span class="pill cat-Bug">预览状态污染</span><span class="mono-cell" style="font-weight:800">BUG-05</span><span class="pill conf-pill real">已实测复现</span></div>
+          <h3>预览里换个演示机型：iframe 重载、跳回第 1 帧、把原型文件弄脏进撤销栈</h3>
+          <div class="file-list" style="margin-top:8px"><span class="file-chip">src/ui/PreviewModal.tsx:44-50</span><span class="file-chip">src/ui/PreviewModal.tsx:432-456</span><span class="file-chip">src/model/store.ts:6933-6940</span><span class="file-chip">src/export/exporter.ts:986-988</span></div>
+        </div>
+        <button type="button" class="btn sm primary" data-open="BUG-05">完整档案 →</button>
+      </div>
+      <div class="sp-body">
+        <div class="sp-cols">
+          <div>
+            <div class="sp-sub">🔬 真实 React 挂载 PreviewModal 操作 [data-pv-model]</div>
+            <pre class="code term">切换前（已手动切到第 2 帧）:
+  计数文本: "02 / 02"     iframe load 次数: 1
+  工程未保存(fileDirty): false ｜ 最近导航 index: 1
+
+把机型下拉改为 mate80 后:
+  计数文本: "01 / 02"     iframe load 次数: 2  ← 整页重载退回起始帧
+  fileDirty: true           最近导航 index: 0
+  撤销栈顶操作: "修改演示外观"
+  doc.prototype.present: {"model":"mate80","bg":"#000000"}</pre>
+          </div>
+          <div>
+            <div class="sp-sub">🧠 一处注释与实现的矛盾加剧了这个 bug</div>
+            <p style="font-size:14px;color:#3b475c">store.setPresent 的注释写的是“只影响预览，不进导出物”，但 <code>exporter.ts:986-988</code> 在 model ≠ 'none' 时明确把 <code>present</code> 写进导出 JSON 数据里。</p>
+            <p style="font-size:14px;color:#3b475c">于是链路变成：<code>setPresent → store.run 标脏+进历史 → version++ → useMemo([version]) 重新 exportHtml → HTML 字符串改变 → React 更新 iframe.srcDoc → 浏览器重载 iframe → 运行时从 startFrameId 重启</code>。</p>
+            <p style="font-size:14px;color:#047857;font-weight:600">外层 .pv-device 本来就负责画手机外壳，切换机型完全不必碰 iframe 内容。</p>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- BUG-06 -->
+    <article class="spotlight">
+      <div class="sp-head">
+        <div>
+          <div class="badge-row"><span class="pill prio-P1">P1 高优先级</span><span class="pill cat-Bug">CLI / CI 契约</span><span class="mono-cell" style="font-weight:800">BUG-06</span><span class="pill conf-pill" style="background:#dbeafe;color:#1e40af">代码精确实证</span></div>
+          <h3>CLI 门禁顺序倒置：export --gate 阻断后仍返回 exit 0；plan.gate 先覆盖 .as 再报错</h3>
+          <div class="file-list" style="margin-top:8px"><span class="file-chip">src/cli/index.ts:188-209</span><span class="file-chip">src/cli/index.ts:251-298</span><span class="file-chip">src/cli/core/session.ts:94-105</span></div>
+        </div>
+        <button type="button" class="btn sm primary" data-open="BUG-06">完整档案 →</button>
+      </div>
+      <div class="sp-body">
+        <div class="table-wrap">
+          <table class="clean">
+            <thead><tr><th>命令场景</th><th>当前执行顺序（源码行号）</th><th>最终退出码</th><th>实际后果</th></tr></thead>
+            <tbody>
+              <tr><td class="mono-cell">asoard export --gate</td><td>194 行先写 HTML → 196-200 行算门禁写 out.blocked → 201-205 行若传 --png 也照样截图</td><td><b style="color:#dc2626">return 0（208 行）</b></td><td>CI 看到 exit 0 认为发布通过；阻断产物已写入目标路径</td></tr>
+              <tr><td class="mono-cell">plan 带 gate 校验</td><td>274 runOps → 275 s.save(true) 强制覆盖 .as → 278-284 写 HTML/PNG → 287 行才查 plan.gate</td><td>return 2（293 行）</td><td>虽然报 exit 2，但损坏的 .as/HTML/PNG 已经落盘，且 force=true 跳过了外部修改冲突检查</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin-top:12px;color:#3b475c;font-size:14px">修复方向明确：把内存态 gate 预检挪到 <code>s.save()</code> 和导出写文件之前；被阻断时不写目标产物（或写临时文件但不替换正式文件），<code>--gate</code> 模式阻断统一返回 exit 2。README 验收测试也建议补一条“人为制造阻断门禁，断言 exit code === 2 且文件未改”的用例（当前 README 测试只断言 help 里包含 <code>--gate</code> 字样）。</p>
+      </div>
+    </article>
+
+    <h3 style="margin:26px 0 12px;font-size:20px">其余已确认 Bug（BUG-07 ～ BUG-11）</h3>
+    <div class="mini-grid" id="bugs-more-grid"></div>
+  </section>
+
+  <!-- 4. UX & Screenshots -->
+  <section class="block" id="ux">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">04 · UX &amp; Visual Walkthrough</div>
+        <h2>体验走查：截图实景、状态不一致与键盘交互细节</h2>
+        <p class="sec-desc">以下 3 张截图由仓库官方 verify:editor 脚本在 Electron 中真实生成并上传托管，报告中的解读均经过源码与单独探针交叉核对——严格区分“产品问题”与“测试脚本制造的中间态”。点击截图可放大查看。</p>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="shot-card">
+        <div class="shot-frame" data-zoom="画布工作区 · 初始聚焦首画板 72%（设计如此）">
+          <img class="shot-img" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/W5xbbdUhDoQukWx01VHcW1x3n4d" alt="Asoar 编辑器画布截图" loading="lazy">
+          <div class="shot-fallback" style="flex-direction:column;align-items:center;justify-content:center;height:100%">
+            <svg viewBox="0 0 80 56" fill="none" stroke="#94a3b8" stroke-width="2"><rect x="2" y="2" width="76" height="52" rx="6"/><circle cx="24" cy="22" r="7"/><path d="M6 46l20-18 14 12 12-10 22 16"/></svg>
+            <div>在线截图加载受限</div><div style="font-size:12px;color:#94a3b8">图片文字观察结论见下方图注，不受影响</div>
+          </div>
+        </div>
+        <div class="shot-info">
+          <h4>画布工作区：视觉层级清晰，左栏露出内部代号</h4>
+          <p><b>正向体验：</b>浅色系专业编辑器视觉、选中态描边明确；右栏空选区给出“新建画板”机型卡与下一步引导；顶栏“仅本地草稿”状态直观。</p>
+          <p><b>可改进项（UX-07）：</b>左栏页签直接显示“资源 P1”灰色禁用页签与常驻的“组件 0 / 数据 0”计数，把内部迭代代号暴露给了终端用户。</p>
+          <div class="badge-row"><span class="pill status-PASS">72% 非 bug</span><span class="pill prio-P3">UX-07 P3</span></div>
+          <p style="font-size:12px;color:#64748b;margin-top:6px">72% 与首画板居中来自 store.focusFirstFrame 刻意设计（初始聚焦起始画板且 zoom 上限 1），并非画布居中算法坏了。</p>
+        </div>
+      </div>
+
+      <div class="shot-card">
+        <div class="shot-frame" data-zoom="原型连线模式 · 底部深色提示条常驻">
+          <img class="shot-img" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/MaW3bWs8noRsRYxJJExc9BuNnjh" alt="Asoar 原型模式截图" loading="lazy">
+          <div class="shot-fallback" style="flex-direction:column;align-items:center;justify-content:center;height:100%">
+            <svg viewBox="0 0 80 56" fill="none" stroke="#94a3b8" stroke-width="2"><rect x="2" y="2" width="76" height="52" rx="6"/><path d="M10 18h22M48 38h22M32 18l16 20"/><circle cx="32" cy="18" r="3"/><circle cx="48" cy="38" r="3"/></svg>
+            <div>在线截图加载受限</div><div style="font-size:12px;color:#94a3b8">图片文字观察结论见下方图注，不受影响</div>
+          </div>
+        </div>
+        <div class="shot-info">
+          <h4>原型连线：底部提示条常驻压画布</h4>
+          <p><b>确认问题（UX-06）：</b>画布中下方的深色提示条 <code>.as-mode-hint</code> 没有设计模式那种 8 秒自动淡出，会一直横在那里遮挡连线和画板下沿（虽支持手动点 × 关闭）。</p>
+          <div class="badge-row"><span class="pill status-ENV-FAIL">122% 为测试中间态</span><span class="pill prio-P3">UX-06 P3</span></div>
+          <p style="font-size:12px;color:#64748b;margin-top:6px">已核查 verify-editor.cjs:100-123：切原型前测试脚本自己做了 Ctrl+滚轮放大到 122%，切模式本身不改 viewport，不作为自动放大 bug 上报。</p>
+        </div>
+      </div>
+
+      <div class="shot-card">
+        <div class="shot-frame" data-zoom="预览弹窗 · 双演示入口与最右侧纵向滚动条">
+          <img class="shot-img" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/Pt4cb3ZaFoKl8TxuoHqc8HZinVg" alt="Asoar 预览弹窗截图" loading="lazy">
+          <div class="shot-fallback" style="flex-direction:column;align-items:center;justify-content:center;height:100%">
+            <svg viewBox="0 0 80 56" fill="none" stroke="#94a3b8" stroke-width="2"><rect x="2" y="2" width="76" height="52" rx="6"/><rect x="26" y="12" width="28" height="34" rx="4"/><circle cx="40" cy="30" r="6"/></svg>
+            <div>在线截图加载受限</div><div style="font-size:12px;color:#94a3b8">图片文字观察结论见下方图注，不受影响</div>
+          </div>
+        </div>
+        <div class="shot-info">
+          <h4>预览弹窗：两个“演示”按钮 + 最右侧纵向滚动条</h4>
+          <p><b>确认问题 1（UX-05）：</b>左上角标题旁的“演示”按钮与画布右下角“▶ 演示”触发的是<strong>同一个</strong>演示者模式（prEnter）。外层顶栏按钮挤在左侧，右侧大片留白。</p>
+          <p><b>确认问题 2（UX-03）：</b>最右侧原生纵向滚动条正是下方 SVG 拆解的“transform 缩放不改布局盒”所致。</p>
+          <div class="badge-row"><span class="pill prio-P3">UX-05 P3</span><span class="pill prio-P2">UX-03 P2</span></div>
+          <p style="font-size:12px;color:#64748b;margin-top:6px">正向设计：底部圆点导航 + 页码 02/03 + 热区清单 + 缩放比例入口直观，上手成本低。</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- CSS transform layout box SVG -->
+    <div class="grid-2 mt-20">
+      <div class="card">
+        <h3 style="margin:0 0 6px;font-size:18px">为什么预览区会出现一条“多余的滚动条”？（UX-03）</h3>
+        <p style="margin:0 0 8px;font-size:13.4px;color:#64748b">Mate 80 机型下实测：手机视觉高度只有 725.4px（完全放得下），但 .pv-device 未缩放布局高度仍为 940px，把滚动容器撑出 80px 溢出。</p>
+        <svg viewBox="0 0 560 340" class="chart-svg" role="img" aria-label="预览缩放布局盒示意">
+          <rect x="30" y="40" width="230" height="250" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <text x="145" y="28" text-anchor="middle" font-size="12.5" font-weight="700" fill="#334155">.pv-body 可视区（clientH = 781px）</text>
+          <rect x="58" y="54" width="174" height="290" rx="16" fill="#e2e8f0" fill-opacity=".45" stroke="#64748b" stroke-dasharray="4 3"/>
+          <text x="145" y="72" text-anchor="middle" font-size="11" fill="#475569">未缩放布局盒 offsetH = 940px</text>
+          <rect x="72" y="75" width="146" height="195" rx="16" fill="#ffffff" stroke="#2563eb" stroke-width="2.5"/>
+          <rect x="84" y="95" width="122" height="160" rx="6" fill="#eef3ff"/>
+          <text x="145" y="180" text-anchor="middle" font-size="12" font-weight="700" fill="#2563eb">视觉手机壳高 725.4px</text>
+          <line x1="262" y1="75" x2="262" y2="290" stroke="#2563eb" stroke-width="1.5"/>
+          <text x="272" y="185" font-size="11.5" fill="#2563eb" font-weight="700">transform: scale(fitK)</text>
+          <rect x="330" y="40" width="210" height="275" rx="12" fill="#fff1f2" stroke="#fda4af"/>
+          <text x="435" y="66" text-anchor="middle" font-size="12.5" font-weight="800" fill="#be123c">浏览器实际看到的滚动范围</text>
+          <text x="348" y="98" font-size="12" fill="#475569">scrollH = 861px</text>
+          <text x="348" y="122" font-size="12" fill="#475569">clientH = 781px</text>
+          <text x="348" y="146" font-size="12" fill="#be123c" font-weight="700">溢出可滚动量 = 80px</text>
+          <text x="348" y="178" font-size="11.5" fill="#475569">而手机壳视觉底边离容器底</text>
+          <text x="348" y="197" font-size="11.5" fill="#475569">边其实还有 28px 空白余量！</text>
+          <rect x="348" y="220" width="174" height="76" rx="8" fill="#ffffff" stroke="#86efac"/>
+          <text x="435" y="244" text-anchor="middle" font-size="11.5" font-weight="700" fill="#15803d">解法：外层按 fitK×尺寸</text>
+          <text x="435" y="264" text-anchor="middle" font-size="11.5" font-weight="700" fill="#15803d">占位 + fit 模式 overflow:hidden</text>
+          <text x="435" y="283" text-anchor="middle" font-size="11" fill="#166534">保留手动放大时的滚动能力</text>
+        </svg>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 6px;font-size:18px">快捷键状态拼装：为什么 Ctrl++ 按不出来（UX-04）</h3>
+        <p style="margin:0 0 14px;font-size:13.4px;color:#64748b">真实 Electron 键盘事件派发测试：Ctrl+Shift+=（打出加号的物理动作）zoom 不变、defaultPrevented=false；Ctrl+= 则正常放大 1.2 倍。</p>
+        <div style="display:flex;flex-direction:column;gap:14px;margin-top:8px">
+          <div style="padding:14px;border-radius:12px;background:#f0fdf4;border:1px solid #bbf7d0">
+            <div style="font-weight:700;font-size:13px;color:#166534">✓ 能成功的按法：Ctrl + =（不按 Shift）</div>
+            <div class="mono-cell" style="margin-top:8px;font-size:12.5px;color:#334155">e.key = "="，shiftKey = false → comboOf 拼出 <b>"Ctrl+="</b> → switch 命中 → zoom = 1.2</div>
+          </div>
+          <div style="padding:14px;border-radius:12px;background:#fef2f2;border:1px solid #fecaca">
+            <div style="font-weight:700;font-size:13px;color:#b91c1c">✗ 美式键盘标准“加号”按法：Ctrl + Shift + =</div>
+            <div class="mono-cell" style="margin-top:8px;font-size:12.5px;color:#334155">e.key = "+"，shiftKey = true → comboOf 同时 push Shift 和 key "+" → 拼出 <b>"Ctrl+Shift++"</b> → switch 只认 Ctrl+= 与 Ctrl++ → 静默漏过</div>
+          </div>
+          <div class="callout ok"><b>修复一句话：</b>当 <code>(e.ctrlKey || e.metaKey) &amp;&amp; code === "Equal"</code> 时忽略 Shift 修饰，统一归一到 <code>"Ctrl+="</code>。这与此文件 215-219 行已经修过的 Shift+Arrow 是同一根因。</div>
+        </div>
+      </div>
+    </div>
+
+    <h3 style="margin:28px 0 12px;font-size:20px">体验类问题档案（8 项，点击查看详情与修复代码）</h3>
+    <div class="mini-grid" id="ux-grid"></div>
+  </section>
+
+  <!-- 5. Engineering & Security & Tests -->
+  <section class="block" id="eng">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">05 · Build, Tests &amp; Security</div>
+        <h2>工程质量、构建链、测试矩阵与安全加固</h2>
+        <p class="sec-desc">把“代码本身的缺陷”与“本机环境/测试脚本老化造成的红灯”严格分开陈述，避免误伤正常业务逻辑，也避免长期红灯掩盖真问题。</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 8px;font-size:19px">本机 esbuild minify 阻断根因实验（ENG-04）—— 非 TS 编译错误</h3>
+      <p style="margin:0 0 12px;font-size:14px;color:#3b475c">官方 <code>npm run build</code> 在本机 vite build 压缩阶段报 <code>remove …\Temp\esbuild-&lt;hex&gt;: Access is denied</code> 或 <code>The service was stopped</code>。最小复现实验精确定位到输入体积阈值：</p>
+      <div class="table-wrap">
+        <table class="clean">
+          <thead><tr><th>测试条件 / 输入规模</th><th>esbuild 0.24.2（根依赖）</th><th>esbuild 0.25.12（Vite 内嵌）</th><th>结论与机制</th></tr></thead>
+          <tbody id="esbuild-tbody"></tbody>
+        </table>
+      </div>
+      <div class="callout warn" style="margin-top:12px"><b>为什么分包后能过：</b>esbuild 对超过约 1MB 的 transform 输入不直接走管道，而是先落临时文件再交给服务进程读取，外部安全软件/EDR 在该窗口扫描并独占文件句柄，esbuild 结束清理临时文件时触发 remove Access denied。分包后单块输入远小于 1MB，绕开临时文件路径。<b>业务源码零改动</b>；当前仓库 <code>dist/</code> 已恢复为 <code>vite build --minify=false</code> + 最新 <code>build:electron</code> → <code>build:cli</code> 生成的完整可用产物（JS 未压缩但可正常运行与测试）。</div>
+    </div>
+
+    <div class="card mt-20">
+      <h3 style="margin:0 0 8px;font-size:19px">官方测试与验证脚本实测矩阵</h3>
+      <p style="margin:0 0 12px;font-size:13.6px;color:#475569">审计分多轮执行了官方验证脚本。第一次因先跑 build:electron 删掉了 asoard.cjs（见 ENG-01），verify:r12:cli 失败且 verify:r12:mcp 因无全局超时挂死超 6 分钟；恢复正确的 electron→cli 构建顺序后完整复跑，除脚本自身老化的 verify:form 外全部通过。</p>
+      <div class="table-wrap">
+        <table class="clean">
+          <thead><tr><th>命令 / 脚本</th><th>类型</th><th>状态</th><th>耗时</th><th>实测结果与说明</th></tr></thead>
+          <tbody id="test-tbody"></tbody>
+        </table>
+      </div>
+      <div class="callout ok" style="margin-top:12px"><b>关于 verify:form 红灯的重要结论（ENG-02）：</b>它并不是表单引擎真的坏了 15 处。日志里 100 个表单控件导出只花 <b>8ms</b>（预算 1,500ms，性能极快）；门禁 14 项里 13 项 PASS，唯一非 PASS 是“游离样式 3 个色值”的 <b>warn</b> 级提示（产品门禁语义 warn 不阻断）。15 条失败报告几乎全部来自：挑错 script 正则（漏掉带 nonce 标签的运行时脚本）、把 warn 当 FAIL、70KB 旧体积预算小于当前 109.5KB、以及引用了未提交入库的 <code>.verify/legacy-baseline-016.html</code>。</div>
+    </div>
+
+    <h3 style="margin:28px 0 12px;font-size:20px">工程链路与安全加固问题档案（6 项）</h3>
+    <div class="mini-grid" id="eng-grid"></div>
+  </section>
+
+  <!-- 6. Findings Explorer -->
+  <section class="block" id="findings">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">06 · Interactive Findings Explorer</div>
+        <h2>31 项问题浏览器：搜索、筛选、跟踪、一键复制 Issue</h2>
+        <p class="sec-desc">支持按编号、中文症状、文件名或行号搜索；按 <kbd>/</kbd> 快速聚焦搜索框，按 <kbd>Esc</kbd> 关闭详情抽屉。每张卡片可单独复制为 Markdown Issue，或一键导出当前筛选结果。</p>
+      </div>
+    </div>
+
+    <div class="card" style="padding:16px 20px;margin-bottom:16px;background:linear-gradient(90deg,#ffffff,#f3fbf7)">
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+        <b style="font-size:14px;color:#166534">修复跟踪进度：<span id="track-num" style="font-size:20px">0</span> / 31</b>
+        <div class="tracker-bar-wrap"><div class="tracker-bar-fill" id="track-fill"></div></div>
+        <button type="button" class="btn sm" id="btn-reset-track">重置标记</button>
+      </div>
+      <div id="track-p01" style="font-size:12.5px;color:#64748b;margin-top:6px"></div>
+    </div>
+
+    <div class="filter-box no-print">
+      <div class="filter-row">
+        <input type="search" id="q" class="search-input" placeholder="搜索编号（如 BUG-03）、关键词（旋转 / IME / 回滚 / nonce）、文件名（store.ts）…" aria-label="搜索问题">
+        <button type="button" class="btn sm" id="btn-clear">清空条件</button>
+      </div>
+      <div class="filter-row">
+        <span class="f-label">优先级</span>
+        <div id="prio-filters" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      </div>
+      <div class="filter-row">
+        <span class="f-label">分类</span>
+        <div id="cat-filters" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      </div>
+      <div class="filter-row">
+        <span class="f-label">筛选与排序</span>
+        <label class="chk"><input type="checkbox" id="chk-real">只看实测复现</label>
+        <label class="chk"><input type="checkbox" id="chk-qw">只看速赢项 ⚡</label>
+        <label class="chk"><input type="checkbox" id="chk-open">隐藏已标记项</label>
+        <select id="sort-sel" class="sel" aria-label="排序方式">
+          <option value="prio">按优先级与收益排序</option>
+          <option value="impact">按性价比（收益/投入）排序</option>
+          <option value="id">按编号字典序</option>
+        </select>
+        <span style="flex:1"></span>
+        <span style="font-size:13px;color:#64748b">显示 <b id="res-count" style="color:#142033">31</b> / 31 项</span>
+        <button type="button" class="btn sm primary" id="btn-copy-list">导出当前筛选（Markdown）</button>
+      </div>
+    </div>
+
+    <div id="cards" class="screen-cards"></div>
+  </section>
+
+  <!-- 7. Roadmap -->
+  <section class="block" id="roadmap">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">07 · Remediation Roadmap</div>
+        <h2>修复路线图：先止血快赢，再动性能主链路，最后做结构加固</h2>
+        <p class="sec-desc">排期假设 1–2 名熟悉仓库的工程师全职推进。阶段之间不互相阻塞，但建议先完成第一阶段的快赢再开始大文档性能改造，防止旧数据问题干扰性能基准对比。</p>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card road-card" style="border-top:4px solid #dc2626">
+        <span class="road-tag" style="background:#fee2e2;color:#b91c1c">第一阶段 · 第 1 周（止血与快赢）</span>
+        <h3>堵住数据破坏与日常交互卡壳</h3>
+        <p style="margin:0;font-size:13.5px;color:#475569">投入小、见效快、不改核心渲染架构。完成标准：所有下列编号对应的实测复现探针由红转绿。</p>
+        <div class="road-ids">
+          <button type="button" class="road-id" style="border:1px solid #e2e8f0">BUG-01</button>
+          <button type="button" class="road-id">BUG-03</button>
+          <button type="button" class="road-id">BUG-04</button>
+          <button type="button" class="road-id">BUG-05</button>
+          <button type="button" class="road-id">BUG-06</button>
+          <button type="button" class="road-id">ENG-01</button>
+          <button type="button" class="road-id">BUG-07</button>
+          <button type="button" class="road-id">BUG-09</button>
+          <button type="button" class="road-id">UX-01</button>
+          <button type="button" class="road-id">UX-02</button>
+          <button type="button" class="road-id">UX-04</button>
+          <button type="button" class="road-id">PERF-05</button>
+        </div>
+        <ul style="margin:0;padding-left:18px;font-size:13.3px;color:#334155">
+          <li><b>BUG-01</b> node.update 字段白名单 + text 深合并，杜绝 AI 写坏文档。</li>
+          <li><b>BUG-03 / BUG-04</b> IME isComposing 守卫 + 输入态按键热区让行。</li>
+          <li><b>BUG-05</b> 预览机型/背景改本地 state，不碰 doc、不重载 iframe。</li>
+          <li><b>BUG-06</b> 门禁前置写盘前，--gate 阻断 exit 2。</li>
+          <li><b>ENG-01</b> build:electron 不再删 asoard.cjs + 测试脚本加全局超时。</li>
+          <li><b>BUG-02（临时项）</b> 若本月不做全链路旋转，先隐藏旋转输入。</li>
+        </ul>
+      </div>
+
+      <div class="card road-card" style="border-top:4px solid #7c3aed">
+        <span class="road-tag" style="background:#f3eeff;color:#6d28d9">第二阶段 · 第 2–3 周（大文档性能主线）</span>
+        <h3>拆开全量同步，让 3,000 节点重新流畅</h3>
+        <p style="margin:0;font-size:13.5px;color:#475569">集中攻克 PERF-01 / 02 / 03 / 04 与 PreviewModal 生命周期，每个改造点都有下方可量化的验收目标。</p>
+        <div class="road-ids">
+          <button type="button" class="road-id">PERF-01</button>
+          <button type="button" class="road-id">PERF-02</button>
+          <button type="button" class="road-id">PERF-03</button>
+          <button type="button" class="road-id">PERF-04</button>
+          <button type="button" class="road-id">PERF-06</button>
+          <button type="button" class="road-id">BUG-08</button>
+          <button type="button" class="road-id">BUG-10</button>
+          <button type="button" class="road-id">ENG-02</button>
+          <button type="button" class="road-id">ENG-03</button>
+          <button type="button" class="road-id">UX-03</button>
+        </div>
+        <ul style="margin:0;padding-left:18px;font-size:13.3px;color:#334155">
+          <li><b>PERF-01</b> 视口变换快路径（纯 transform）+ 屏幕包围盒裁剪 + 节点 DOM 池化。</li>
+          <li><b>PERF-02</b> docRev 与 viewTick 分离、selector 订阅、TextEditor 本地草稿态与滑块 onCommit 提交。</li>
+          <li><b>PERF-03</b> 脏 ID 集合驱动 diffDocs，原型/样式改不可变引用比较。</li>
+          <li><b>PERF-04</b> 草稿按文档拆键 + 轻量索引迁移（后续可换 IndexedDB）。</li>
+          <li><b>ENG-02 / ENG-03</b> 修复 verify:form 失真、CLI 锁内冲突检查与 token 锁。</li>
+          <li><b>BUG-10</b> 解码期树环检测 + 遍历 visited 双保险。</li>
+        </ul>
+      </div>
+
+      <div class="card road-card" style="border-top:4px solid #0d9488">
+        <span class="road-tag" style="background:#e9faf7;color:#0f766e">第三阶段 · 第 4 周起（架构深化与打磨）</span>
+        <h3>补齐能力闭环，收紧密钥与进程边界</h3>
+        <p style="margin:0;font-size:13.5px;color:#475569">在性能曲线稳定后投入较高工作量项，并一次性清扫界面文案与对外状态同步细节。</p>
+        <div class="road-ids">
+          <button type="button" class="road-id">BUG-02</button>
+          <button type="button" class="road-id">PERF-06</button>
+          <button type="button" class="road-id">SEC-01</button>
+          <button type="button" class="road-id">SEC-02</button>
+          <button type="button" class="road-id">ENG-04</button>
+          <button type="button" class="road-id">BUG-11</button>
+          <button type="button" class="road-id">UX-05</button>
+          <button type="button" class="road-id">UX-06</button>
+          <button type="button" class="road-id">UX-07</button>
+          <button type="button" class="road-id">UX-08</button>
+        </div>
+        <ul style="margin:0;padding-left:18px;font-size:13.3px;color:#334155">
+          <li><b>BUG-02（可选）</b> 若产品确认要旋转：打通 CanvasKit 旋转绘制、CSS transform、逆旋转命中与旋转手柄全链路。</li>
+          <li><b>PERF-06</b> 弹窗 React.lazy 分包；把 aiPlan 对 exporter 的反向 import 上移解耦 model↔exporter；WASM 空闲预热。</li>
+          <li><b>SEC-01</b> API Key 用 safeStorage 加密存主进程，ai:chat 校验 sender 与同源域名白名单。</li>
+          <li><b>SEC-02</b> save-result 校验 sender、MCP 协议版本协商与协作式取消。</li>
+          <li><b>UX-05～08</b> 合并双“演示”入口、收敛 P1 占位代号、提示条淡出、热区状态闭环与 e.source 校验。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card mt-20">
+      <h3 style="margin:0 0 12px;font-size:18px">建议纳入 CI 的性能与质量目标（SLO）</h3>
+      <div class="table-wrap">
+        <table class="clean">
+          <thead><tr><th>场景指标</th><th>本次实测基线</th><th>阶段二目标值</th><th>度量方式</th></tr></thead>
+          <tbody>
+            <tr><td><b>3,000 文本节点平移单帧 DOM 同步（含布局）</b></td><td><b style="color:#dc2626">80.15 ms</b>（约 12.5 FPS）</td><td><b style="color:#15803d">&lt; 12 ms</b></td><td>性能基准脚本：仅改 viewport 连续 60 帧，记录 sync + offsetHeight 强制刷新均值</td></tr>
+            <tr><td><b>6,161 节点文档移动 1 个节点的 commit</b></td><td><b style="color:#dc2626">15.91 ms</b></td><td><b style="color:#15803d">&lt; 3 ms</b></td><td>Node 微基准（20 次均值），验证耗时不再随无关节点总数线性增长</td></tr>
+            <tr><td><b>已存 4 MB 草稿时单次保存其他草稿的 CPU 耗时</b></td><td><b style="color:#dc2626">20.3 ms</b>（共享整桶）</td><td><b style="color:#15803d">&lt; 4 ms</b></td><td>按文档独立键持久化后，与桶内其他草稿体积完全解耦</td></tr>
+            <tr><td><b>预览里连续切换机型与背景的副作用</b></td><td>iframe 重载 + 退回第 1 帧 + fileDirty=true + 新增撤销</td><td><b style="color:#15803d">0 重载 / 0 标脏 / 0 撤销</b></td><td>React 组件集成断言（脚本已实测可稳定复现当前失败行为）</td></tr>
+            <tr><td><b>官方开箱验证脚本通过率（干净 checkout）</b></td><td>15 / 16（verify:form 假失败）</td><td><b style="color:#15803d">16 / 16</b></td><td>不预置任何 .verify 私有基线文件直接跑全套脚本；所有脚本 120s 全局超时兜底</td></tr>
+            <tr><td><b>编辑器入口同步加载 JS（minify 后 raw）</b></td><td>约 1.09 MB（分包实验总量）/ 单包未压缩 1.86MB</td><td><b style="color:#15803d">首屏同步块 &lt; 600KB</b></td><td>弹窗 React.lazy + model/exporter 解耦后读 vite manifest 统计</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. Methodology & Excluded False Positives -->
+  <section class="block" id="method">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">08 · Boundaries &amp; False-Positive Audit</div>
+        <h2>已排除的误报与审计边界声明</h2>
+        <p class="sec-desc">一份可信的审计报告不仅要列出“哪里错了”，还要交代“哪里排查过但没毛病”。以下 10 项在审计初期曾被怀疑，均通过源码核对或真实环境探针排除，不计入 31 项发现。</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 10px;font-size:18px">排查后排除的 10 个疑似问题（避免重复报单）</h3>
+      <div class="table-wrap">
+        <table class="clean">
+          <thead><tr><th style="width:48px">#</th><th style="width:31%">疑似问题 / 担忧</th><th>排除证据与准确结论</th></tr></thead>
+          <tbody id="excluded-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2 mt-20">
+      <div class="card">
+        <h3 style="margin:0 0 10px;font-size:17px">代码与文件边界（诚实声明）</h3>
+        <ul style="margin:0;padding-left:20px;font-size:13.8px;color:#334155">
+          <li><b>业务源码零修改：</b>本次审计未修改 <code>src/</code>、<code>electron/</code>、<code>scripts/</code>、<code>package.json</code> 下任何业务或配置源码。审计期间仓库本身处于 0.4.0 开发中状态，已有大量未提交改动，请阅读 diff 时注意区分。</li>
+          <li><b>构建产物变动：</b>为执行官方 GUI/MCP 测试，重建过编译产物 <code>dist/</code> 与 <code>dist-electron/</code>。由于本机 esbuild minify 环境锁问题，当前 <code>dist/</code> 为 <code>vite build --minify=false</code> 的可用未压缩版本；<code>dist-electron/</code> 按正确顺序含最新 main/preload/asoard.cjs。</li>
+          <li><b>临时目录清理：</b>本次自建测试目录（.verify/audit-electron、.verify/audit-split-dist、.verify/tmp-audit）和后台测试残留进程均已在测试后清理完毕；官方脚本生成的常规 .verify 产物保留。</li>
+          <li><b>本报告位置：</b><code>docs/2026-12-25-Asoar性能-Bug-体验深度审计报告.html</code>，单文件自包含（无外部 JS/CSS 依赖、无本地文件 fetch、图片为托管 URL 且有离线兜底）。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 10px;font-size:17px">置信度口径说明</h3>
+        <ul style="margin:0;padding-left:20px;font-size:13.8px;color:#334155">
+          <li><b>实测复现（19 项）：</b>在真实 Electron Chromium（DOM/键盘/React 组件）或 Node（模型/存储/编解码）中编写探针脚本实际跑出错误行为或基准数字。卡片中带绿色“实测复现”标签。</li>
+          <li><b>代码实证（12 项）：</b>通过精确控制流/数据流追踪与行号核实确认缺陷（如 CLI 门禁先写盘后拦截、cmdRun 的 save(true)、冲突检查在锁外等），行为逻辑确定无疑，无需构造破坏环境复现。</li>
+          <li><b>未夸大边界：</b>BUG-11 明确标注当前仓库无 replaceDoc 调用方（P3）；SEC-01 明确说明沙箱/CSP 缓解条件与“非已证实远程 XSS”（P2 加固）；ENG-04 明确归因为本机外部进程环境锁而非全平台代码 bug。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="print-only" id="print-all"></div>
+  </section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px">
+    <div><b>Asoar 深度工程审计报告</b> · 2026-12-25 · 数据与探针均可复核，业务源码未改动</div>
+    <div>快捷键提示：按 <b>/</b> 聚焦问题搜索 · 按 <b>Esc</b> 关闭详情抽屉或大图 · 点击卡片查看完整代码与修复建议</div>
+  </div>
+</footer>
+
+<!-- Drawer -->
+<div class="backdrop" id="backdrop" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="问题详情抽屉">
+  <div class="drawer-head">
+    <div style="font-weight:800;font-size:14.5px;color:#1e293b">问题完整档案（含实测证据与修复代码）</div>
+    <div style="display:flex;gap:8px">
+      <button type="button" class="btn sm" id="drawer-print">打印</button>
+      <button type="button" class="btn sm primary" id="drawer-close">关闭 ✕ (Esc)</button>
+    </div>
+  </div>
+  <div class="drawer-body" id="drawer-body"></div>
+</aside>
+
+<!-- Lightbox -->
+<div class="lb" id="lightbox" hidden>
+  <img id="lightbox-img" alt="截图放大预览">
+  <div class="lb-bar">
+    <span id="lb-cap" style="color:#e2e8f0;font-size:13.5px"></span>
+    <button type="button" class="btn primary" id="lb-close">关闭大图 (Esc)</button>
+  </div>
+</div>
+
+<div class="tooltip" id="tip"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>window.__AUDIT__ = {"meta":{"title":"Asoar 性能 · Bug · 体验深度审计报告","date":"2026-12-25","version":"0.4.0（开发态工作区）","repo":"X:\\Python\\APK\\projects\\Asoar","scopeFiles":91,"scopeLines":41873,"machine":"Windows 11 / Intel Core Ultra 7 255H / Electron（后台隐藏窗口 show:false 实测）","shots":{"canvas":"https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/W5xbbdUhDoQukWx01VHcW1x3n4d","proto":"https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/MaW3bWs8noRsRYxJJExc9BuNnjh","preview":"https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/Pt4cb3ZaFoKl8TxuoHqc8HZinVg"}},"bench":{"pan":[{"label":"1,000 文本节点（9 画板）","short":"1,000 节点","sync":22.8,"layout":27.64,"dom":1000,"fps":36.2},{"label":"3,000 文本节点（25 画板）","short":"3,000 节点","sync":68.01,"layout":80.15,"dom":3000,"fps":12.5},{"label":"6,000 文本节点（50 画板）","short":"6,000 节点","sync":166.12,"layout":218.74,"dom":6000,"fps":4.6}],"commit":[{"short":"661 节点","nodes":661,"ms":3.43},{"short":"2,161 节点","nodes":2161,"ms":6.66},{"short":"6,161 节点","nodes":6161,"ms":15.91}],"draft":[{"short":"已有 2 MB 草稿","mb":2,"ms":11.9},{"short":"已有 4 MB 草稿","mb":4,"ms":20.3},{"short":"已有 8 MB 草稿","mb":8,"ms":37.8}],"exportScale":[{"short":"10 画板 × 100（1,011 节点）","nodes":1011,"exp":6.3,"gate":3.3,"mb":0.22},{"short":"30 画板 × 200（6,031 节点）","nodes":6031,"exp":23.1,"gate":11.5,"mb":1.04},{"short":"60 画板 × 300（18,061 节点）","nodes":18061,"exp":77.2,"gate":39.1,"mb":2.99}],"bundle":[{"label":"主 JS（当前回退构建）","raw":1858,"gzip":428.6},{"label":"分包压缩 JS（全部块合计）","raw":1090.5,"gzip":337.9},{"label":"CSS（当前回退 / 分包压缩）","raw":145.6,"gzip":27.6,"raw2":108.2,"gzip2":19.6},{"label":"CanvasKit WASM（固定不变）","raw":7145.8,"gzip":2891.2}],"splitChunks":[{"name":"ui-*.js","kb":341.6,"gzip":97.5},{"name":"model-*.js","kb":336.8,"gzip":109.3},{"name":"exporter-*.js","kb":154,"gzip":49.7},{"name":"vendor-*.js","kb":140.1,"gzip":44.8},{"name":"canvaskit-*.js","kb":116.9,"gzip":36},{"name":"index-*.js","kb":1.1,"gzip":0.6}]},"tests":[{"name":"npm run typecheck","type":"类型检查","status":"PASS","time":"—","detail":"tsc 零错误通过"},{"name":"npm run build（官方 minify）","type":"构建","status":"ENV-FAIL","time":"—","detail":"esbuild minify 阶段报临时目录 Access is denied / service stopped；输入约 \u003e1MB 必现（本机环境锁），非 TS 错误"},{"name":"vite build --minify=false + build:electron + build:cli","type":"构建回退","status":"PASS","time":"—","detail":"恢复出完整可用 dist/ 与 dist-electron/（含最新 asoard.cjs）"},{"name":"临时 manualChunks 分包 + esbuild minify","type":"验证实验","status":"PASS","time":"—","detail":"单块均 \u003c342KB，压缩构建完整成功（验证单 chunk 超阈值假设）"},{"name":"verify:r12:cli","type":"非 GUI","status":"PASS","time":"9.09s","detail":"15/15 通过（需先保证 asoard.cjs 存在）"},{"name":"verify:r12:mcp","type":"非 GUI","status":"PASS","time":"0.66s","detail":"10/10 通过（MCP 子进程存在时很快）"},{"name":"verify:r9","type":"非 GUI","status":"PASS","time":"0.23s","detail":"转场与原型逻辑全部 ok"},{"name":"verify:preview:csp","type":"非 GUI（含浏览器）","status":"PASS","time":"18.01s","detail":"打包壳 iframe ready 311ms、骨架正常撤除、无 CSP 拦截"},{"name":"verify:r14","type":"非 GUI","status":"PASS","time":"0.23s","detail":"交互动作类型序列全部通过"},{"name":"verify:r15","type":"非 GUI","status":"PASS","time":"0.22s","detail":"网页页面模式 5 项检查通过"},{"name":"verify:r17","type":"非 GUI","status":"PASS","time":"0.22s","detail":"页面超宽/过渡/浮窗设备模式检查通过"},{"name":"verify:r25","type":"非 GUI","status":"PASS","time":"3.03s","detail":"组件清理、--dry 不改文件、--prune 精确清理悬空引用全过"},{"name":"verify:readme","type":"非 GUI","status":"PASS","time":"3.68s","detail":"15/15 通过（含 README 最小 plan.json 实跑）"},{"name":"verify:version","type":"非 GUI","status":"PASS","time":"1.13s","detail":"5/5 通过（版本号统一、无硬编码）"},{"name":"verify:export / verify:proto","type":"非 GUI","status":"PASS","time":"单独执行","detail":"单独运行均通过"},{"name":"verify:shortcuts（GUI）","type":"Electron GUI","status":"PASS","time":"10.3s","detail":"快捷键面板 61 行、errors 为空"},{"name":"verify:as（GUI）","type":"Electron GUI","status":"PASS","time":"6.25s","detail":"22/22 通过（另存、路径绑定、旧格式只读、关窗三选一）"},{"name":"verify:editor（GUI）","type":"Electron GUI","status":"PASS","time":"11.18s","detail":"模板创建、画板/文本渲染、Ctrl 缩放、中键平移、原型标签、预览跳转全部通过并产出 3 张截图"},{"name":"verify:form","type":"非 GUI","status":"FAIL","time":"—","detail":"开箱即失败 15 项 problems；14 项中核心门禁仅 1 项 warn（游离样式），主因是脚本老化/不自包含"}],"esbuildRows":[{"input":"约 ≤900 KB（如 900 KB）","v24":"通过","v25":"通过","note":"esbuild 内存直接处理，不写输入临时文件"},{"input":"约 ≥1,100 KB（1.1MB / 2.0MB）","v24":"失败","v25":"失败","note":"报 remove …\\Temp\\esbuild-\u003chex\u003e: Access is denied 或 The service was stopped"},{"input":"换默认 %TEMP%、C: 独立 TEMP、X: 盘 TEMP","v24":"失败","v25":"失败","note":"排除单一磁盘/目录权限问题"},{"input":"设 ESBUILD_BINARY_PATH / ESBUILD_WORKER_THREADS=1","v24":"失败","v25":"失败","note":"排除 worker 线程模式差异，指向外部进程扫描/加锁 \u003e1MB 临时输入文件"},{"input":"manualChunks 分包（最大输入块远低于 1MB）","v24":"—","v25":"通过","note":"官方压缩流程完整产出；同时验证仓库无 TS/打包语法错误"}],"excluded":[{"item":"点击预览 iframe 内部后按 Esc 无法关闭预览","why":"已实测排除。点击 iframe 使 activeElementTag 变为 IFRAME 后发送真实 Esc：parentEscSeen 0→1、closedCount 0→1，预览正常关闭。原因是父窗口 keydown 在 Chromium 中仍能收到 iframe 内的键盘事件（非输入控件吞掉时）。"},{"item":"原型输入框内按 Tab 会切帧并打断输入","why":"已实测排除。焦点在 \u003cinput\u003e 时按真实 Tab：activeFrame 不变、输入值保留、defaultPrevented=false（exporter.ts:4205-4208 有 typing 守卫）。但焦点在 body 等非输入态时 Tab 仍切帧（见 UX-01）。"},{"item":"Shift+方向键微移 10px 快捷键失效","why":"源码已修复并注释记录（shortcuts.ts:215-219）：arrowCombo 专门剥掉 Shift 前缀再查 switch。但同类问题的 Ctrl+Shift++ 未处理（见 UX-04）。"},{"item":"updateDatasetCell 就地修改导致快照共享 datasets 引用丢撤销","why":"已核实排除。数据集更新采用整棵 doc.datasets 不可变替换，history.ts 注释与实现一致，引用比较可靠。"},{"item":"Session.transact 内部嵌套 store.run 导致每条 op 提前单独提交","why":"已核实排除。session.ts:57-70 在事务期间临时替换实例 store.run 为直接执行函数，出错整体 cancel 回滚。"},{"item":"materializePreset 自动把根节点塞进父 children 造成重复挂载","why":"已核实排除。它只建节点树并设置根 parentId，调用方负责 push；压测夹具也各自只 push 了一次。"},{"item":"ops.ts nodeOf 找不到 id 时会模糊选中别的节点","why":"已核实排除。未命中仅收集相近名称作为报错 candidates 并抛错，不会误改其他节点。"},{"item":"截图中原型模式 122% 放大、第二画板只露一条，是切模式自动放大 bug","why":"核对 verify-editor.cjs:100-123 排除。切原型前测试脚本刚做过 Ctrl+滚轮缩放（72%→122%），setMode 只 notify 不改 viewport，属于测试制造的视口中间态。"},{"item":"工作台欢迎页一打开就加载 7.15MB CanvasKit WASM","why":"已核实排除。App.tsx 在 store 为 null 时只渲染 Workspace，Editor 与 CanvasView 未挂载；进入具体工程后 CanvasView 挂载才触发单例 getCanvasKit()。但进入编辑器后 WASM 与 1.86MB 单包 JS 同步承担启动成本（见 PERF-06）。"},{"item":"导出 HTML 与门禁本身在大文档下非线性爆炸","why":"基准显示线性度良好：1,011→18,061 节点（17.9 倍），exportHtml 6.3→77.2ms（12.2 倍）、runGate 3.3→39.1ms（11.8 倍）。主要问题是 PreviewModal 触发时机与 iframe srcDoc 重载（PERF-05），不是导出算法本身。"}],"findings":[{"id":"BUG-01","cat":"Bug","prio":"P0","conf":"实测复现","effort":"S–M","days":"0.5–1 人日","impact":5,"cost":2,"quickWin":true,"title":"node.update 无字段白名单：可篡改 id/结构字段、把 text 浅替换到只剩一个键","summary":"AI/MCP/CLI 主入口的一个普通 patch 即可让 Map 键与 node.id 永久错位，或把文字样式字段全部抹掉并落盘。","files":["src/cli/core/ops.ts:273-277","src/model/store.ts:2018-2023","src/model/store.ts:1789-1813","对照白名单 src/cli/core/ops.ts:110-125"],"evidence":"用合法文档调用 runOps(node.update, patch:{id:\"hijacked-id\"})，实测返回：origKeyStillInMap=true、mapEntryIdField=\"hijacked-id\"、lookupByNewId=false，而 runOps 返回给调用方的结果却是 {id:\"hijacked-id\", note:\"更新 rect\"}——调用方拿到的新 id 在 doc.nodes 里查不到。再对文本节点传 patch:{text:{content:\"只给content\"}}，实测 text 对象的键变成 [\"content\"]，fontSize、fontFamily、color、align、lineHeight 全部变成 undefined。同样可传 type、parentId、children 改写结构。","root":"control.set 专门有 CONTROL_PATCH_KEYS 白名单和 controlPatchOf 过滤，而 node.update 直接把 op.patch 透传给 store.updateNode → applyPatch，最终执行 Object.assign(n, patch)。接口对任意字段零过滤，text 也按顶层字段整体覆盖而非合并。","fix":["在 ops.ts 为 node.update 定义 NODE_PATCH_KEYS 白名单（如 name/x/y/w/h/opacity/fill/stroke/radius/rotation/autoW/autoH/visible/locked 等），显式拒绝 id、type、parentId、children、instanceOf、masterId、control、table 等身份/结构字段（改结构请走专门 op）。","在 store 层 updateNode / patchNode 再加一道防御性 sanitize（防内部未来调用绕过 CLI），禁止 patch.id 与入参 id 不一致时静默写入。","当 patch.text 传入时做深合并 { ...n.text, ...pickTextFields(patch.text) }，并按字段校验数值有效性；同步走 store.updateText 的声明回写逻辑。"],"code":"const NODE_PATCH_KEYS = new Set(['name','x','y','w','h','opacity','fill','radius','autoW','autoH','visible','locked']);\n// text 单独走 updateText，stroke/image 用受控深合并，身份与树结构字段一律拒绝\nconst safe: Partial\u003cSceneNode\u003e = {};\nfor (const [k, v] of Object.entries(op.patch ?? {})) {\n  if (NODE_PATCH_KEYS.has(k)) (safe as any)[k] = v;\n  else if (k === 'text' \u0026\u0026 v \u0026\u0026 typeof v === 'object') {\n    store.updateText(n.id, pickTextStyle(v)); // 内部 { ...n.text, ...patch } 深合并\n  } else throw new AsrError('E_VALIDATE', 'node.update 不允许修改字段：' + k);\n}\nif (Object.keys(safe).length) store.updateNode(n.id, safe, '批量改属性');","test":"新增 verify-r26-node-patch.mjs：分别注入 id/type/parentId/children 断言抛 E_VALIDATE 且文档哈希不变；patch.text 仅传 {content} 断言 fontSize/color 保持原值。"},{"id":"BUG-02","cat":"Bug","prio":"P1","conf":"实测复现","effort":"S 或 L","days":"临时下架 0.2 天 / 全链路 5–8 天","impact":4,"cost":3,"quickWin":true,"title":"“旋转”属性全链路空转：能输入、进历史、能保存，但画布/导出/命中全都不旋转","summary":"用户在右栏设置 37°，文件里确实存了 rotation:37，但导出 HTML、画布渲染与点选命中完全没有 37° 的效果。","files":["src/ui/Inspector.tsx:723-728","src/export/styles.ts（nodeStyle 无 rotation）","src/canvas/renderer.ts（无 rotation/rotate）","src/model/store.ts:1222-1255"],"evidence":"全仓检索 rotation：只出现在类型定义、默认值、schema 校验、Inspector 输入框和原型 transform 动画参数（注意动画的 tf.rotate 是另一套瞬时效果，不读 node.rotation）。实测创建 rotation=37 的 100×60 蓝色矩形并 exportHtml，导出的标签为 \u003cdiv class=\"asr-n\" data-nid=\"...\" style=\"position:absolute;left:20px;top:20px;width:100px;height:60px;opacity:1;background:#00f\"\u003e，没有任何 rotate(37deg) 或 transform。CanvasKit 渲染层 grep rotate/rotation 也是 0 命中。","root":"字段在数据模型与属性面板先行落地，但绘制、DOM 样式、命中几何与变换手柄从未消费该字段，形成“看起来能改、实际无效”的半成品闭环。","fix":["方案 A（立即止血，0.2 天）：在 Inspector 暂时隐藏或禁用“旋转”输入并注明“暂不支持（将在后续版本开放）”，避免继续把无效字段写进用户工程与历史栈。","方案 B（完整支持，5–8 天）：nodeStyle 输出 transform: rotate(deg) 与 transform-origin: center；CanvasKit 渲染在 save/translate(cx,cy)/rotate/绘制后 restore；点选命中先把点绕节点中心反向旋转 -deg 再做矩形判断；选区框/缩放手柄与吸附参考线同步考虑旋转包围盒。","无论选哪条，都补充 rotation 字段在 runGate 或文档说明中的一致性口径。"],"test":"方案 B 落地后跑断言：rotation=37 的矩形导出 HTML 含 rotate(37deg)，中心点命中为 true、未旋转包围盒外但旋转后图形内的点命中结果正确。"},{"id":"BUG-03","cat":"Bug","prio":"P1","conf":"实测复现","effort":"S","days":"0.2 人日","impact":4,"cost":1,"quickWin":true,"title":"画布文字编辑不判断 IME 组合态：中文输入法按 Enter/Esc 直接结束或取消编辑","summary":"代码注释承诺“中文 IME 组合交给浏览器原生处理”，实现却在 keydown 第一行就拦截 Enter 和 Escape。","files":["src/ui/TextEditor.tsx:9","src/ui/TextEditor.tsx:175-192"],"evidence":"在真实 Electron Chromium 中挂载 TextEditor，输入文本后派发 KeyboardEvent(key=\"Enter\", isComposing=true)：实测 editingTextId 变成 null、文本被提交为“候选字”、defaultPrevented=true（期望：保持编辑态让输入法上屏）。同样派发 Escape + isComposing=true：editingTextId 变 null、刚才输入的内容被回滚成初始“你好”、defaultPrevented=true（期望：只关闭候选词窗，不退出文字编辑）。","root":"onKeyDown 只判断 e.key === \"Escape\" 和 !e.shiftKey 的 Enter，没有检查 e.nativeEvent.isComposing 或兼容值 e.keyCode === 229。中文/日文/韩文用户确认候选词按 Enter、放弃候选按 Esc 是最日常的操作，结果被误判为“完成编辑/取消编辑”。","fix":["在 TextEditor textarea 的 onKeyDown 第一行加组合态守卫：if (e.nativeEvent.isComposing || e.keyCode === 229) return;","排查项目内其他带 Enter/Escape 自定义行为的输入组件（搜索 select/筛选框回车选中项），统一加 isComposing 守卫并尽量把“回车提交”收敛到 keyup 或确认非组合态。"],"code":"onKeyDown={(e) =\u003e {\n  // 输入法组合期间 Enter/Escape 属于候选词交互，绝不结束/取消画布编辑\n  if (e.nativeEvent.isComposing || e.keyCode === 229) return;\n  if (e.key === 'Escape') { e.preventDefault(); finish(true); }\n  else if (e.key === 'Enter' \u0026\u0026 !e.shiftKey) { e.preventDefault(); finish(false); }\n}}","test":"扩展 verify:shortcuts 或新增 GUI 测试：TextEditor 打开后分别发送 isComposing=true 的 Enter 与 Escape，断言 store.editingTextId 不变、文本不回滚、事件不被消费。"},{"id":"BUG-04","cat":"Bug","prio":"P1","conf":"实测复现","effort":"S","days":"0.2–0.5 人日","impact":4,"cost":1,"quickWin":true,"title":"原型按键热区在输入框里抢键并跳帧：打字按到绑定字母就被迫跳走","summary":"导出的可交互原型中，输入框里敲字母 a 触发跳转连线，preventDefault 掉字符输入、焦点掉到 BODY。","files":["src/export/exporter.ts:3678-3690","src/export/exporter.ts:4200-4209"],"evidence":"导出包含输入框（在 A 帧）与 keydown key=\"a\"→B 帧连线的原型 HTML，在 Electron 真实加载：聚焦 input 后按真实按键 a，实测 defaultPrevented=true，当前激活帧从 frameA 变为 frameB，document.activeElement 变成 BODY。对照未绑定按键 b：留在 frameA，input.value 正常输入为 \"b\"，activeElement 保持 INPUT，defaultPrevented=false。","root":"window keydown 监听器第一句是 if (fireKey(e)) return;，而输入态守卫 typing 的计算在 4204-4205 行、位于 fireKey 之后。fireKey 遍历 keydown 连线时只比对了帧和字符，完全不检查事件目标是不是输入框、IME 是否在组合中。","fix":["把 typing 与 isComposing 判断上移到 fireKey(e) 之前；当焦点位于 INPUT/TEXTAREA/SELECT/contentEditable 或 e.isComposing 时，跳过无修饰键的单字母/数字/方向键连线触发。","若产品确实需要输入态响应按键，只放行带显式修饰键的组合（如 Ctrl+Enter 提交），并在连线面板 UI 文案里提示“单字母热区仅在非输入焦点时生效”。"],"code":"window.addEventListener('keydown', function(e) {\n  var tg = e.target || {};\n  var typing = tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable;\n  if (e.isComposing || e.keyCode === 229) return;\n  // 输入态下仅允许显式修饰键热区；普通单字母按键必须留给输入框\n  var hasMod = e.ctrlKey || e.metaKey || e.altKey;\n  if (!(typing \u0026\u0026 !hasMod) \u0026\u0026 fireKey(e)) return;\n  if (typing) { if (e.key === 'Escape' \u0026\u0026 overlays.length) closeModal(); return; }\n  // ……其余切帧快捷键保持原逻辑，但移除 Tab 劫持（见 UX-01）","test":"在导出 HTML 端到端测试中同时回归“输入框内按绑定字母 a 留在原帧且值变为 a”与“点击空白处按 a 正常跳帧”两条路径。"},{"id":"BUG-05","cat":"Bug","prio":"P1","conf":"实测复现","effort":"M","days":"1–1.5 人日","impact":4,"cost":2,"quickWin":true,"title":"预览里切换“演示机型/背景”：iframe 重载、跳回起始帧、把原型文件弄脏","summary":"用户只是在预览里换个手机壳看效果，结果当前演示进度退回第 1 帧，顶栏变成未保存修改，还多了一条可撤销记录。","files":["src/ui/PreviewModal.tsx:44-50","src/ui/PreviewModal.tsx:134-145","src/ui/PreviewModal.tsx:432-456","src/model/store.ts:6933-6940","src/export/exporter.ts:986-988"],"evidence":"真实 React 挂载 PreviewModal：先点底部圆点切到第 2 帧（countText=\"02 / 02\"，iframe load 次数 1，fileDirty=false）。打开 ⋯ 把 [data-pv-model] 改为 mate80，实测：load 次数 1→2、countText 变回 \"01 / 02\"、lastNav 收到 index=0、fileDirty=true、撤销栈顶标签为“修改演示外观”、doc.prototype.present 变成 {model:\"mate80\", bg:\"#000000\"}。","root":"三层耦合叠加：① setPresent 直接写 doc.prototype.present 并走 store.run（标脏、进历史、触发自动保存）；② store.setPresent 注释写“不进导出物”，但 exporter.ts:986-988 明确把 present 写进导出 JSON，导致 HTML 字符串变化；③ PreviewModal 的 html useMemo 依赖 [version]，srcDoc 一变浏览器就重载 iframe，运行时回到 startFrameId。","fix":["将预览机型外壳与背景色改存为 PreviewModal 的本地 React state（localStorage 记忆用户偏好即可），不写入 doc.prototype.present、不进撤销栈；若要保留“项目默认演示机型”设置，把它放到单独的工程设置入口并明确标脏语义。","外层 .pv-device 已经负责画手机壳与背景，切换模型/背景只需更新外层 state 和给 iframe postMessage 壳开关，不重新 exportHtml、不修改 srcDoc。","给 EditorStore 增加独立的 docRev（内容修订号，仅在真实编辑 commit 时递增），预览的 useMemo 依赖 docRev 而不是包含 hover 在内的全局 version。"],"test":"断言：预览停在第 2 帧时连续切换 3 个机型与背景色，iframe load 次数保持 1、帧计数仍为 02、fileDirty 仍为 false、undoStack 长度不变。"},{"id":"BUG-06","cat":"Bug","prio":"P1","conf":"代码实证","effort":"S","days":"0.5 人日","impact":4,"cost":1,"quickWin":true,"title":"CLI 门禁顺序倒置与退出码失真：export --gate 被阻断仍 exit 0，plan.gate 先落盘再报错","summary":"CI 或 AI 自动流水线看到退出码 0 就认为产物合格；而 plan.gate 虽然返回 exit 2，坏的 .as、HTML、PNG 却已经写进工作区了。","files":["src/cli/index.ts:188-209","src/cli/index.ts:251-298","src/cli/core/session.ts:94-105","src/cli/core/session.ts:116-118"],"evidence":"cmdExport：第 194 行先调用 s.exportHtml(htmlOut) 写文件，196-200 行才算 gate 设置 out.blocked，最后第 208 行无条件 return 0。cmdRun：274 行 runOps 后第 275 行立刻 s.save(true) 覆盖 .as（且 force=true 跳过外部冲突检查），278-284 行写 HTML/PNG，最后 287-294 行才检查 plan.gate 并在 blocked 时 return 2。README 验收测试还明确覆盖了 “export 带 --gate”，但只校验命令存在不校验阻断退出码。","root":"门禁被当成“事后报告字段”附加在写盘流程末尾，而不是“写盘前的准入闸口”；--gate 标志只影响 JSON 字段不影响进程退出码，违背 Unix/CI 约定。","fix":["把 gate 检查统一前置到落盘之前：先基于内存 doc 生成 HTML 字符串并 runGate（或先写临时文件再改名），未通过阻断项时不写目标文件（或写到临时路径并在报告中说明未发布）。","export --gate 检测到阻断项时返回 exit 2（与 plan.gate 对齐）；非 --gate 默认保持只报告不阻断也可，但文档需写清两种语义。","plan 流程调整顺序：runOps → 内存 gate 预检（通过才 s.save(false) 与导出）→ 保存与导出；默认 s.save(false)，显式提供 --force 才跳过冲突检查（见 ENG-03）。"],"code":"// 前置门禁 + 明确退出码（伪代码，保持无新依赖）\nif (has(a, 'gate')) {\n  const items = s.gate({ presenter: has(a, 'presenter'), shell: !has(a, 'no-shell') });\n  const blocked = items.filter((i) =\u003e !i.pass \u0026\u0026 i.severity !== 'warn');\n  if (blocked.length) {\n    print({ ok: false, blocked: blocked.map(b =\u003e b.id), gate: items.map(...) }, has(a, 'json'));\n    return 2; // 不写目标 HTML/PNG\n  }\n}\nconst res = s.exportHtml(htmlOut, ...);","test":"构造含阻断门禁项（如断链连线或坏资源引用）的工程：断言 asoard export --gate 退出码为 2 且目标 HTML 不存在；plan.gate 失败时原 .as 文件哈希不变。"},{"id":"PERF-01","cat":"性能","prio":"P1","conf":"实测复现","effort":"M–L","days":"3–5 人日","impact":5,"cost":3,"quickWin":false,"title":"画布平移/缩放对 ContentLayer 做全量 DOM 同步：无视口裁剪，6000 文本节点约 219ms/帧（≈4.6 FPS）","summary":"平移本应是纯合成层位移，实现却在每一帧对所有文本/图片重写 cssText、对所有连线标签改 left/top，视口外几千个节点也全部挂在 DOM 树上。","files":["src/canvas/contentLayer.ts:63-179","src/canvas/contentLayer.ts:194-282","src/canvas/contentLayer.ts:284-326","src/canvas/CanvasView.tsx:125-169"],"evidence":"在真实 Electron（Chromium，1440×960 隐藏窗口 backgroundThrottling:false）中直接测量 ContentLayer.sync 并只改变 store.viewport：\n• 1,000 文本节点（9 画板）：DOM 实挂 1,000 个，平均 sync 22.80ms、强制布局刷新后 27.64ms（上限约 36.2 FPS）；\n• 3,000 文本节点（25 画板）：DOM 实挂 3,000 个，平均 sync 68.01ms、含布局 80.15ms（约 12.5 FPS）；\n• 6,000 文本节点（50 画板）：DOM 实挂 6,000 个，平均 sync 166.12ms、含布局 218.74ms（约 4.6 FPS）。\n对比 16.7ms 的 60FPS 帧预算，3,000 节点已超预算 4.8 倍。以上还没有算同帧 CanvasKit draw 和 React 重渲染。","root":"① CanvasView 的 rAF schedule() 每次 store 通知都无条件调用 layer.sync(store)；② sync 没有“仅视口变化”的快路径，除第 66 行 world.style.transform 外，仍遍历全部可见画板并对每个文本/图片执行 paintNode（重算 nodeStyle、拼接 cssText 整块覆盖、跑 tableCellInfo/resolveTemplate 等）；③ liveNodes 包含视口外所有节点，没有 bbox 与视口相交裁剪；④ 连线标签每次设置 style.left/top 触发布局重算，世界容器 transform 与标签屏幕坐标计算混用。","fix":["第一刀（收益最大、改动最小）：把“视口变换更新”与“文档内容同步”拆开。setViewport / 拖拽平移只更新 this.world.style.transform（GPU 合成）与 CanvasKit 绘制，不进入全量 paintNode；仅内容/选区变化时才 sync。","加视口包围盒裁剪（带 1–2 屏 overscan 预挂载边距）：仅让与可视区域相交的画板创建/挂载 DOM 节点，平移时增量挂载/卸载边缘节点（池化复用 div/img，减少 GC）。","坐标定位改用 transform: translate3d(...) 替代频繁改 left/top，并避免每次给未变化的节点重写整串 el.style.cssText（cssText 重写会清掉内联样式再全部重解析，触发样式与布局失效）。","超大文档（\u003e3,000 文本节点）的静态非编辑文字考虑合并回 CanvasKit 层绘制，DOM 层只保留正在编辑/带交互态的覆盖层；原型连线标签放在外层屏幕坐标容器统一 transform，避免每帧单独算 left/top。"],"test":"新增性能门禁脚本：3,000 节点场景模拟 60 次连续 viewport 平移，断言平均视口帧耗时 \u003c12ms（不含首次建 DOM）、DOM 节点数 ≤ 可视区 + overscan 上限的 2 倍。"},{"id":"PERF-02","cat":"性能","prio":"P1","conf":"代码实证","effort":"M","days":"3–4 人日","impact":4,"cost":3,"quickWin":false,"title":"单一 version 订阅驱动整棵 React 树重渲染；文字/滑块输入逐击键 touch() 触发全量刷新","summary":"TextEditor 和 Inspector 已经做到“合并成一次撤销”，但每次击键仍 markChanged + touch() → notify()，整棵 React 组件树与画布 DOM 同步跟着跑。","files":["src/model/useStore.ts:9-11","src/ui/Editor.tsx:206-218","src/ui/TextEditor.tsx:175-182","src/model/store.ts:556-559","src/model/store.ts:2052-2060","src/ui/Inspector.tsx:99-106"],"evidence":"useStoreVersion 只是订阅 store 的全局 version 数字（useSyncExternalStore 返回 version，任何 notify 都变）。Editor 根组件订阅 version，子组件 LayersPanel、CanvasView、Inspector 以及 Editor 内所有条件弹窗外壳都没有 React.memo（全仓搜索 memo( 为 0）。TextEditor.tsx:175-182 每次 onChange 执行 setValue + liveEditTextContent（内部含控件声明回写和表格重排）+ syncTextHeight + markChanged + touch()，而 touch() 是 scheduleSave() + notify()。Inspector 的拖动滑条 onChange（99-104 行）同样每次 apply + markChanged + touch()。叠加 PERF-01 实测数据，3,000 节点文档里每敲一个字仅 DOM 同步部分就要约 68ms，再叠加 React 全树协调与 CanvasKit 重绘。","root":"useStore 的注释写“只有需要显示的面板才订阅”，实际上根组件 Editor 订阅了全局版本号且子树无 memo，导致粒度退化到“任何状态变化刷新一切”；视图态（hover、选区、输入草稿）与内容态共用同一个通知通道。","fix":["把通知分级：区分 viewTick（hover/选区/平移，只驱动必要的 HUD 小组件或画布 rAF）与 docRev（文档内容变更，驱动 Inspector 数值与自动保存）。setHover、setViewport 不递增 docRev。","实现轻量 selector hook（useStoreSelector(store, s =\u003e s.selection) 配合 Object.is 或自定义相等比较），让 LayersPanel 只在图层结构/选区变化时渲染，Inspector 只订阅当前选区节点的相关字段；给纯展示面板包 React.memo。","TextEditor 输入态把文本先保存在组件本地 state，画布 DOM 上的对应文字节点直接局部更新 textContent（不调用 notify()，因为该节点已被 setEditing 隐藏，画布上只需更新底层或提交时刷新），blur/Enter 时再 commit 一次并 scheduleSave。拖动滑条/颜色同理（onLive 只改画布预览，onCommit 才入历史与全量同步）。"],"test":"用 React Profiler 或渲染计数器断言：在 3,000 节点文档的内联输入框连续输入 20 个字符，LayersPanel 渲染次数为 0，ContentLayer 全量 paintNode 调用次数为 0，撤销栈只增加 1 条。"},{"id":"PERF-03","cat":"性能","prio":"P2","conf":"实测复现","effort":"M","days":"2–4 人日","impact":4,"cost":3,"quickWin":false,"title":"历史快照与 diff 每事务仍全量克隆节点、深拷贝文档字段并做 JSON.stringify 比对","summary":"history 已升级成“字段级 after 补丁”（这是优点），但 begin 与 commit 的扫描成本仍然正比于整个文档的序列化体积。","files":["src/model/history.ts:61-99","src/model/history.ts:101-161","src/model/history.ts:202-234","src/model/store.ts:589-610"],"evidence":"合成文档含 300 条连线 + 40 组输入控件，测单节点 updateNode 移动并 commit 的平均耗时（20 次均值，不含 600ms 后的 localStorage 写入）：661 节点 3.43ms、2,161 节点 6.66ms、6,161 节点 15.91ms（近线性增长）。微观上看，每次事务：begin 的 snapshotDoc 对全部节点 cloneNodeShallow（其中 table/control/panel/list/overrides 都是 structuredClone），并 structuredClone 整份 pages、prototype、styles、componentStyles；commit 的 diffDocs 又对每个节点再 cloneNodeShallow(now) 一次并遍历所有字段调 eq，eq 对对象字段做 JSON.stringify(a) === JSON.stringify(b)；DOC_FIELDS 因深拷贝引用必不相等，连未改过的 prototype/styles/pages 也每次 JSON.stringify 比较，末尾再 JSON.stringify({nodes, docDiff}) 计算字节数。","root":"就地修改（Object.assign 改节点字段）使系统无法靠引用相等快速判断“哪些节点没变”，于是 diff 只能通过“全部克隆 + 全部字段序列化”来保证正确。事务提交时还会无条件 syncInstances + syncPageFrames 遍历全表。","fix":["低成本高收益（不用改不可变架构）：在事务期间维护 dirtyIds: Set\u003cstring\u003e（patchNode/updateText/insert/remove 等入口登记）与 dirtyDocFields: Set\u003cstring\u003e。diffDocs 只 diff dirtyIds 里的节点和 dirtyDocFields 里的文档字段，未触碰节点直接 if (old === now || !dirtyIds.has(id)) continue，连 cloneNodeShallow 都不用做。","元数据字段 diff 改用引用比较 + 变更时不可变替换（改 prototype 时用新对象替换而非就地改 p.model），彻底省掉全表 JSON.stringify。","bytes 估算改用近似值（节点数×均值 + 字符串字段长度累加）或仅在接近历史内存配额时计算，避免每次事务再序列化一遍补丁。"],"test":"沿用 6,161 节点基准场景，断言单节点移动 commit 平均耗时从 15.91ms 降到 \u003c3ms（不随无关节点总数增长）。"},{"id":"PERF-04","cat":"性能","prio":"P1","conf":"实测复现","effort":"M","days":"1.5–2.5 人日","impact":4,"cost":2,"quickWin":true,"title":"所有草稿挤在一个 localStorage 键 asor.docs.v1：每次保存全量读写、全量重算摘要，共享 ~5MiB 配额一损俱损","summary":"自动保存每改一次文档，都要把所有草稿 parse 出来、整包 stringify 写回，再对桶内每份文档跑 framesOf 重算最近列表。两份大草稿就能把同一个键撑爆。","files":["src/model/storage.ts:8-10","src/model/storage.ts:25-47","src/model/storage.ts:49-90"],"evidence":"用合法结构文档在 Node localStorage mock 中实测 saveDoc 的纯 CPU 下界（不含 Electron localStorage 落盘 IPC）：桶内已有 2MB / 4MB / 8MB 草稿时，单次保存新草稿平均耗时 11.9ms / 20.3ms / 37.8ms。storage.ts:36-40 writeMap 每次 setItem(DOC_KEY, JSON.stringify(map)) 后紧接 setItem(RECENT_KEY, JSON.stringify(summaries(map)))，summaries 对桶内每个 doc 调 framesOf。浏览器单个 origin 的 localStorage 配额通常约 5MiB，两份 3MB 草稿就会让这唯一的键写不进去；一旦触发 QuotaExceededError，桶里所有文档的自动保存一起失败（注：代码会返回 false 并在顶栏与提示条告警，不是静默丢失，这点做得对，但可用性仍然脆弱）。此外 saveDoc 在写入前就先改了内存 doc.meta.updatedAt，写失败也不会回滚这个时间。","root":"用“一个大 Map 存所有文档”代替“按文档独立存取 + 轻量索引”，把单文档保存放大成全桶序列化，也把配额风险耦合在一起。","fix":["短期（1.5–2.5 天，保持 localStorage 架构）：改为每个草稿独立键 asor.draft.\u003cid\u003e，另维护极小的索引键 asor.draftIndex.v1（只存 id/name/updatedAt/size/帧数 等摘要字段）。saveDoc 只序列化单份 doc 并更新该条索引；成功后再更新 doc.meta.updatedAt（或先克隆 meta 对象，成功后再替换）。提供一次性迁移逻辑把旧 asor.docs.v1 拆成独立键并清理旧键。","中期（多 MB 草稿更稳）：改用 IndexedDB（浏览器原生 API，自写 30 行 Promise 封装即可，符合“不新增第三方依赖”约束）存草稿与图片资源，localStorage 只留几 KB 的偏好设置与索引。"],"test":"模拟已存在两份各 2.5MB 草稿（逼近 5MiB 配额）：修改第三份草稿断言仍能成功保存，且两份旧草稿内容字节不变。"},{"id":"PERF-05","cat":"性能","prio":"P2","conf":"代码实证","effort":"S","days":"0.5 人日","impact":3,"cost":1,"quickWin":true,"title":"PreviewModal 在任意 store version 变化时重算 exportHtml，内容/外观变动即触发 iframe 整页重载","summary":"代码注释自己也承认“hover 等轻量状态也会触发”，但只当成“文档很小可接受”。18,061 节点时单次重算要 77ms，并且会拼接约 3MB 字符串。","files":["src/ui/PreviewModal.tsx:44-50","src/ui/PreviewModal.tsx:236-248","src/export/exporter.ts:986-988"],"evidence":"PreviewModal.tsx:46-50 const html = useMemo(() =\u003e exportHtml(...), [version])，version 来自 useStoreVersion(store)。纯函数基准（Node，同一份机器）：1,011 节点 exportHtml 6.3ms、HTML 0.22MB；6,031 节点 23.1ms、HTML 1.04MB；18,061 节点 77.2ms、HTML 2.99MB（runGate 同规模 3.3 / 11.5 / 39.1ms）。准确地说：hover 触发重算后产出的 HTML 字符串内容不变，React 不会因为 srcDoc 字符串相同而重载 iframe，但 6–77ms 的纯计算与字符串分配每碰一下鼠标都白跑一次；一旦文档或 present 变化导致字符串不同，iframe 立即整页重载（BUG-05 的实测结果）。","root":"把“预览 HTML 内容签名”绑定在全局 UI 通知计数器 version 上，没有独立的文档内容版本；同时运行时的导航状态只存在 iframe 内部，重载即丢上下文。","fix":["为 EditorStore 增加 docRev（只在 commit 产生非空 delta 时 +1），useMemo 依赖改为 [store, store.docRev, nonce]；hover、选区、工具切换不再重算 exportHtml。","预览打开期间若文档在外部被修改，不要直接替换 srcDoc 硬重载丢进度：先在切换前记录 iframe 当前 frameId，重载 ready 后 post { asr: \"goto\", index: lastIndex } 恢复（代码已有 lastNav 雏形）。","配合 BUG-05 将机型外壳/背景移出 doc.prototype.present，预览外观调整彻底不碰 iframe srcDoc。"],"test":"在 6,000 节点文档预览中连续触发 30 次 store.setHover，断言 exportHtml 调用次数为 0（可用计数包装），iframe load 事件次数为 0。"},{"id":"PERF-06","cat":"性能","prio":"P2","conf":"实测复现","effort":"M","days":"2–3 人日","impact":3,"cost":2,"quickWin":false,"title":"渲染层无代码分包：单包未压缩 1.86MB，CanvasKit WASM 7.15MB；按目录 manualChunks 出现循环 chunk 警告","summary":"首页工作台不加载 WASM（值得肯定），但一进入编辑器就背上全部 UI、导出、AI 计划与 CanvasKit 代码，非首屏弹窗也未做懒加载。","files":["package.json:20-23","src/canvas/CanvasView.tsx:1-36","src/canvas/CanvasView.tsx:172-178","src/ui/App.tsx:206","src/model/aiPlan.ts:15"],"evidence":"产物实测（KB，gzip -9）：当前可用的未压缩回退构建 index JS 1,858KB raw / 428.6KB gzip、CSS 145.6KB / 27.6KB；canvaskit.wasm 7,145.8KB raw（6.98MiB）/ 2,891.2KB gzip（2.82MiB）。临时用 manualChunks 分包并开启 esbuild minify 可完整构建通过：JS 合计 1,090.5KB raw / 337.9KB gzip，最大块 ui 341.6KB、model 336.8KB，其余 exporter 154KB、vendor 140.1KB、canvaskit 116.9KB。但朴素按目录分包时 Rollup 报警告 Circular chunk: exporter -\u003e model -\u003e exporter，根源是 src/model/aiPlan.ts:15 直接 import { exportHtml, runGate } from \"../export/exporter\"，而 exporter 又依赖大量 model 模块。","root":"入口一次性静态导入所有对话框（ExportDialog、TidyDialog、PreviewModal、AI 面板等）与模型层；model 层反向依赖 export 层（aiPlan 生成计划时直接导出/体检），使业务模型与导出运行时形成循环耦合。另外 WASM 虽做单例缓存（ckPromise），但进入编辑器即同步拉取并实例化 7MB WASM。","fix":["先拆最独立、收益最稳的异步块（React.lazy + Suspense）：PreviewModal、ExportDialog、TidyDialog、ShortcutsDialog、NewDocDialog、SettingsDialog 与 AI 助手面板；它们打开时才 import()，首屏编辑包立减。","打破 model→export 的反向依赖：把 aiPlan 里“导出并体检”的动作移到 store/上层服务编排，或让 model 只产出纯 plan 数据、不 import exporter；拆分后注意检查 Rollup 是否还有 circular chunk 警告。","WASM 本身无法靠 JS 分包减小（gzip 后 2.82MB），建议在工作台空闲时 requestIdleCallback 预取/预热，或在编辑器首屏骨架显示期间并行下载，避免首帧绘制与 WASM 编译争抢主线程（CanvasKit 支持 WASM SIMD/Workers 或 OffscreenCanvas 时可进一步下放）。"],"test":"记录 vite build --manifest 的入口静态 imports 列表与首屏加载字节数，断言入口同步 JS \u003c 600KB（minify 前）且不包含 PreviewModal/ExportDialog 独立 chunk 的内容。"},{"id":"BUG-07","cat":"Bug","prio":"P2","conf":"实测复现","effort":"S","days":"0.2 人日","impact":3,"cost":1,"quickWin":true,"title":"隐藏画板后，画板名称/尺寸标签和空框仍残留在画布上且可以点击选中","summary":"注释写明“隐藏的画板要整帧隐藏”，文字确实删掉了，但标签因清理集合包含隐藏画板而漏删，显示成带有“起始”徽标的可点击标签。","files":["src/canvas/contentLayer.ts:68-88","src/canvas/contentLayer.ts:119-124"],"evidence":"构造两个画板（F1 名为“要隐藏的画板”，内有文字；F2 正常）调用 ContentLayer.sync，然后 store.toggleVisible(F1.id) 并再次 sync。实测：F1 内文字节点数剩余 0（textElsLeft=0），但 F1 的 .as-frame-tag 仍 connected=true、computed display=\"flex\"、宽 181.71px、高 21.99px、文本为“要隐藏的画板390 × 844起始”；对标签派发 pointerdown 确实触发了 onFrameTagClick(F1.id)（clickedHiddenFrameTag=true）。画板框 .as-frame-box 背景透明，所以准确现象是残留可点击的帧标签与空框容器，不是白色方块。","root":"第 71 行 liveFrames = new Set(frames.map(f =\u003e f.id)) 包含隐藏画板，导致 72-80 行的陈旧节点清理永远不删隐藏画板的 box/tag；而 88 行 if (!frame.visible) continue 又提前跳过循环，120 行的 tag.style.display = ... 根本没机会执行。","fix":["最小修复：第 71 行改为 const liveFrames = new Set(frames.filter((f) =\u003e f.visible).map((f) =\u003e f.id));，让清理循环把隐藏画板的 box 和 tag 一起移除（如果未来要支持“幽灵显示隐藏画板”，再单独在 ghostHidden 分支给半透明样式与不可点 pointer-events:none）。","顺手把 line 120 的 tag.style.display = ... 放在 continue 之前或删去冗余判断，避免同类“早退导致状态不更新”回归。"],"test":"在 ContentLayer 单测/Electron 测试中：toggleVisible 隐藏后断言该画板 tag.isConnected === false（或 display===\"none\" 且 pointerEvents===\"none\"），再显示恢复可见且标签正常重建。"},{"id":"BUG-08","cat":"Bug","prio":"P2","conf":"实测复现","effort":"M","days":"1–1.5 人日","impact":3,"cost":2,"quickWin":false,"title":"多选显隐/锁定快捷键拆成 N 条历史：一次隐藏 4 个图层要按 4 次撤销；方向键长按每步一条记录","summary":"快捷键用 for 循环逐个调用单对象方法，每个方法各自开事务提交；锁定还会顺手把对象移出选区。","files":["src/ui/shortcuts.ts:353-358","src/ui/shortcuts.ts:423-435","src/model/store.ts:589-610"],"evidence":"选中 4 个矩形执行 Ctrl+Shift+H 对应的循环 toggleVisible，实测撤销栈新增 undoEntriesAfterHiding4=4；只调用一次 undo() 后只有 visibleAfterSingleUndo=1 个对象恢复可见。循环 toggleLocked 锁 4 个对象后 selection.length 变成 0（后续批量操作失去目标）。方向键 case 每次 keydown 都 store.run(\"微移\", ...)，长按自动重复 1 秒就会堆积几十条“微移”历史。","root":"快捷键层用单节点 API 拼批量行为，而 store.run 每次调用都独立 begin+commit 一条历史；keydown 事件没有利用 e.repeat 或 keydown/keyup 配对合并连续微移。","fix":["在 store 提供 setVisibleMany(ids, visible) / setLockedMany(ids, locked) 或通用 batchRun(label, fn)，快捷键改成一次 store.run 内批量设置目标状态（注意 toggle 语义要统一按选区共同目标态：例如全部已隐藏则显示，否则隐藏）。","锁定批量操作保持当前选区引用（或统一操作完再 pruneSelection），避免第 1 个锁定把选区清空导致后 3 个漏锁（当前代码用了 [...store.selection] 快照所以锁的是 4 个，但结束后选区为空）。","方向键微移：非 repeat 的首次 keydown 调 store.begin(\"微移\") 并移动，e.repeat 时只移动并 touch 预览，window keyup/blur 时 store.commit()（或 history 支持同 label 在 500ms 内合并）。"],"test":"断言：选中 5 个图层按一次隐藏快捷键后 undoStack 只 +1，一次 undo 后 5 个全部恢复可见；模拟 20 次 repeat keydown + 1 次 keyup 后微移撤销只 +1 条。"},{"id":"BUG-09","cat":"Bug","prio":"P2","conf":"实测复现","effort":"S–M","days":"0.5–1 人日","impact":3,"cost":2,"quickWin":true,"title":"色板调透明度拖动一次产生几十条撤销，且每一格都执行完整 commit/diff","summary":"ColorField 已经预留了 onCommit（用于撤销合并），但 Inspector 和 TextEditor 只接了 onLive，而且 onLive 里直接 begin + commit。","files":["src/ui/ColorField.tsx:116-119","src/ui/ColorField.tsx:180-184","src/ui/ColorField.tsx:252-263","src/ui/Inspector.tsx:1115-1121","src/ui/Inspector.tsx:1151-1157","src/ui/TextEditor.tsx:145-149"],"evidence":"ColorField.tsx:254-262 透明度 range 的 onChange 每次触发 setAlpha → onLive(next)，onPointerUp 才调用可选的 onCommit。Inspector 传的是 onLive: (v) =\u003e { store.begin(\"修改描边颜色\"); store.patchNode(...); store.markChanged(); store.touch(); store.commit(); }，完全没传 onCommit。实测按这个模式连续触发 10 次实时回调：undoStack 新增 historyAddedFor10LiveTicks=10，只执行一次 undo 后颜色仅从 #ff000a 退到 #ff0009（用户感觉“撤销坏了”）。TextEditor 浮条的 ColorField 也走 onLive → store.updateText（每次 run 一条“修改文字”）。","root":"把“连续预览值”当成“一次已完成编辑”提交；与 Inspector 其他滑条（begin 在 pointerDown、commit 在 pointerUp/blur，lines 99-106）的正确做法不一致。","fix":["Inspector 所有 ColorField 改为：onLive 在事务已开启时只 patchNode + markChanged + 局部预览（首个 onLive 前 begin，不在每次回调里 commit）；传入 onCommit: () =\u003e { store.markChanged(); store.commit(); }，并在色板关闭（Popover onClose）时也兜底 commit，防键盘/取色器路径不触发 pointerUp。","在 store 的 begin 中已有 if (this.pending) this.commit() 保护，建议 commit 前判断 delta 为空不留痕（已有 lines 606-608 逻辑，保持）。"],"test":"模拟一次透明度拖动（1 次 pointerDown + 15 次 onChange + 1 次 pointerUp）并关闭色板，断言撤销栈只 +1 条，undo 一次回到拖动前颜色。"},{"id":"BUG-10","cat":"Bug","prio":"P2","conf":"实测复现","effort":"M","days":"1–2 人日","impact":4,"cost":2,"quickWin":false,"title":"工程文件解码只校验 4 个顶层字段：环状 children 可通过解码并在遍历时爆栈；旧信封绕过版本上限","summary":"A↔B 互相把对方写进 children 的 JSON 能正常 decodeProject、能 new EditorStore，随后 descendantsOf / hitTest 直接 RangeError: Maximum call stack size exceeded。","files":["src/model/projectFile.ts:38-46","src/model/projectFile.ts:78-110","src/model/geometry.ts:97-124","src/model/store.ts:1222-1238"],"evidence":"① 构造 A.children=[B.id]、B.children=[A.id]（字符串 id 互相引用，JSON 本身无循环引用）：实测 codecAccepted=true（encodeProject→decodeProject 均通过）、openError=null（new EditorStore 未抛错），但调用 descendantsOf 立即抛 RangeError: Maximum call stack size exceeded。② 版本对照：标准 .as 顶层 schemaVersion=\"99.0.0\" 正确抛 E_VERSION（“工程版本 99.0.0 高于当前支持的 1.0.0”）；但旧信封 {format:\"asoard\", schemaVersion:2, doc:{...合法文档, schemaVersion:\"99.0.0\"}} 实测解码成功（wrapOk=\"99.0.0\"），因为 90-95 行走 withSchema 不调用 assertVersion，且 withSchema 只在 schemaVersion 缺失时补默认值、不覆盖已有 99.0.0，最终返回对象却是 {doc.schemaVersion:\"99.0.0\", schemaVersion:\"1.0.0\"}，自相矛盾。","root":"validateProjectDoc 只查 id/pages/nodes/prototype 存在性，不查 children 图的可达性与 parentId 一致性；递归工具函数（descendantsOf、frameContent、hitTest 内 collect）没有 visited 集合或深度上限。几何与导出大量依赖这些递归，BUG-01 的 node.update 又能改 children，AI 一次错误 patch 就可能写出这种“能打开但一点就崩”的工程文件。","fix":["decodeProject / validateProjectDoc 增加结构图校验（迭代 DFS，防校验器自己也爆栈）：每个 childId 必须存在于 doc.nodes、不得重复出现在两个父节点的 children 中、parentId 必须与挂载它的父节点一致、画板 frameIds 与 nodes 类型为 frame 对应、整个树无环。发现环返回带具体节点名的 E_VALIDATE 提示（或自动隔离坏边并报告修复数量）。","descendantsOf / frameContent / hitTest.collect 统一加 visited: Set\u003cstring\u003e（即使外部调用传入异常内存 doc 也不爆栈，双保险），并把递归遍历改为显式栈迭代避免深嵌套节点爆栈。","旧信封分支明确区分：外层信封 schemaVersion=2 只代表信封格式旧，不能因此忽略内层 wrapped.schemaVersion；若 wrapped 自带字符串 schemaVersion，仍须过 assertVersion，返回结果里的 schemaVersion 始终取归一化后的 doc.schemaVersion。"],"test":"测试矩阵覆盖：A↔B 环、自引用 A→A、同一子节点挂两个父节点、parentId 与 children 不一致、深层 10,000 层链（迭代不爆栈）、旧信封内嵌 schemaVersion=99.0.0（拒绝 E_VERSION）。"},{"id":"BUG-11","cat":"Bug","prio":"P3","conf":"实测复现","effort":"S","days":"0.2 人日","impact":2,"cost":1,"quickWin":true,"title":"replaceDoc 重置状态不完整：残留 isolationRootId 等会话字段（当前仓库内暂无直接调用方）","summary":"注释承诺“重开文档时回到整体选择”，但 replaceDoc 清了选区、历史、模式，却漏了隔离编辑根 ID。","files":["src/model/store.ts:365-370","src/model/store.ts:6954-6970"],"evidence":"实测先 store.enterIsolation(g.id)（isolationRootId 非 null），再 store.replaceDoc(structuredClone(docA))，结果 afterReplaceIsNull=false、isolationRootId 仍是原来的旧 ID。代码注释（line 368）明确写“只存在于会话内，不持久化：重开文档时回到整体选择更符合直觉”。补充事实：全仓 grep replaceDoc 目前只有 store.ts:6954 一处定义、0 处业务调用方，因此定为 P3 潜在 API 一致性缺陷而非线上高频故障；若替换的是 ID 不同的全新文档，该字段会指向不存在的节点。","root":"状态重置清单靠手写逐行赋值，新增会话态字段后没有同步补进 replaceDoc，也没有抽统一的 resetSessionState() 方法。","fix":["抽取私有 resetSessionForDoc()，统一清理 isolationRootId、selectedLinkId、hoverLinkId、snapGuides、snapMeasure、previewState、aiRegion、dragInfo 等纯会话态，供 replaceDoc 与未来重开文档逻辑复用。"],"test":"单测：进入隔离、设置 hoverLinkId/previewState 后调用 replaceDoc，断言 isolationRootId 与临时交互态全部归位到默认值。"},{"id":"UX-01","cat":"体验","prio":"P2","conf":"实测复现","effort":"S","days":"0.2 人日","impact":3,"cost":1,"quickWin":true,"title":"原型非输入焦点下按 Tab 会切到下一帧并 preventDefault，拦截键盘焦点导航","summary":"PreviewModal 注释明确写着“Tab 不再被拦截：保留浏览器默认焦点导航”，但导出运行时自己仍拦截非输入态 Tab。","files":["src/export/exporter.ts:4200-4213","src/ui/PreviewModal.tsx:117"],"evidence":"在非输入焦点（activeElement 为 BODY）下发送真实 Tab 键：实测激活帧从 frameA（第一帧）变为 frameB（第二帧），activeTag 保持 BODY，defaultPrevented=true。对照焦点在 \u003cinput\u003e 内按 Tab：activeFrame 不变、输入值保留、defaultPrevented=false（输入态守卫生效）。","root":"exporter.ts:4213 else if (e.key === \"Tab\") { show(cur + 1, ...); e.preventDefault(); }。预览底部栏有一排按钮（上一帧/下一帧/75%/100%/热区/?/⋯），当用户用键盘 Tab 想在这些控件间移动焦点时，只要焦点落在 body 或 div 上，Tab 就被抢去切原型帧，键盘可达性被破坏。","fix":["删除 4213 行的 Tab 切帧与 preventDefault，保留浏览器原生 Tab 顺序；如果团队希望提供“切下一帧”的单键快捷键，改用 ]] 或 PgDn（并在帮助面板标明）。ArrowRight/ArrowLeft 切帧保留即可。"],"test":"在预览页让焦点依次落在底部栏各 button 上按 Tab：断言 activeElement 按顺序移动、activeFrame 不变化；仅 ArrowRight/ArrowLeft 改变当前帧。"},{"id":"UX-02","cat":"体验","prio":"P2","conf":"实测复现","effort":"S","days":"0.2 人日","impact":3,"cost":1,"quickWin":true,"title":"预览“设备外壳”开关在选中具体机型时关闭无效","summary":"开关按钮 aria-pressed 已经变成 false，但外层的手机机身外壳和刘海仍然亮着。","files":["src/ui/PreviewModal.tsx:134-146","src/ui/PreviewModal.tsx:166-177","src/ui/PreviewModal.tsx:220-235","src/ui/PreviewModal.tsx:405-415"],"evidence":"实测先把演示机型设为 mate80（此时 hasDevice=true），点击 ⋯ 菜单里的“设备外壳” Switch：switchPressedBefore=\"true\" → 点击后 switchPressedAfter=\"false\"，但 DOM 上外层 .pv-device 的 className 依然是 \"pv-device on\"（outerDeviceStillOn=true），手机外框照常显示。原因是外层 class 用 hasDevice ? \" on\" : \"\"，而 hasDevice 只看 present.model !== \"none\"，完全不看 shell state；同时 syncChrome 在 hasDevice 时又强制给 iframe 发 shell=false（外层自己画壳），于是关掉开关里外都没变化。","root":"“是否选中机型”（model.id !== \"none\"）与“是否显示外壳”（shell 开关）两个状态没有合成一个最终布尔值，外层壳只看前者、内层壳又在前者成立时被强制关掉。","fix":["引入派生值 const deviceChromeOn = !pageMode \u0026\u0026 shell \u0026\u0026 model.id !== \"none\";，外层 .pv-device 的 on 类、背景与机身尺寸/边距 pad 统一用 deviceChromeOn（stage 尺寸基准仍可保持画板+安全边距，避免开关抖动过大）。","iframe 内层壳只在 !deviceChromeOn 且用户需要运行时壳时才开（或直接保持外层统一画壳、内层 shell 恒 false，逻辑最简单：外层壳完全由 deviceChromeOn 控制）。"],"test":"选中 mate80 后切换“设备外壳”开关两次，断言 .pv-device.classList.contains(\"on\") 与开关 aria-pressed 同步 true→false→true。"},{"id":"UX-03","cat":"体验","prio":"P2","conf":"实测复现","effort":"S","days":"0.3–0.5 人日","impact":2,"cost":1,"quickWin":true,"title":"套机型外壳后，CSS transform 缩放的未缩放布局盒撑出预览区纵向滚动条","summary":"视觉上手机壳明明居中放下了（底部还离预览底边差 28px），外层容器却多出约 80px 可滚动区域和一条原生滚动条。","files":["src/ui/PreviewModal.tsx:144-160","src/ui/PreviewModal.tsx:221-233","src/styles/app.css:2848-2856"],"evidence":"真实 Electron 1440×960 窗口实测 .pv-body：机型为 none 时 clientH=781、scrollH=781（不溢出），但 computed overflowY=\"auto\"；切到 Mate 80 后，.pv-device 的 layout 高度 offsetHeight 仍为 940px（stageH 916 + pad 24），而视觉缩放后的高度只有 725.4px（fitK≈0.771）。此时 .pv-body 的 clientH 仍是 781px，scrollH 却涨到 861px（溢出 80px）；视觉上的手机壳底边其实离容器底边还有 -28px（即比底边高 28px，完全在可视区内）。官方截图 editor-preview.png 最右侧也能看到这条纵向原生滚动条。","root":"fitK 用 CSS transform: scale(fitK) 做视觉等比缩小（line 228），但 transform 不改变元素在文档流中的占位尺寸；.pv-body 又是 overflow:auto 的 flex 容器，于是按未缩放的 940px 布局盒计算滚动范围。","fix":["在 .pv-device 外层加一个尺寸补偿包装 div，宽高设为 Math.round(layoutW * fitK) × Math.round(layoutH * fitK)，由它占文档流位置并在其中居中放带 transform 的 .pv-device；或最简方案给 .pv-body（非 page 模式）设 overflow:hidden（因为 fitK 已经按可视区减 56px 余量计算好了缩放，本身不需要滚动）。","若担心超大尺寸下用户想手动放大看细节，把“缩放 100%/75%”走单独的内层滚动容器，fit 模式下禁止外层溢出滚动。"],"test":"在 1440×960 与 1280×720 下分别切换 Mate 80 / Mate XT 三屏展开，断言 .pv-body.scrollHeight \u003c= .pv-body.clientHeight 且视觉设备框完整居中。"},{"id":"UX-04","cat":"体验","prio":"P2","conf":"实测复现","effort":"S","days":"0.2 人日","impact":3,"cost":1,"quickWin":true,"title":"Ctrl++ 放大快捷键在标准美式键盘 Shift+= 时失效（拼出 Ctrl+Shift++）","summary":"快捷键菜单提示 Ctrl++，但用户按 Ctrl+Shift+=（打出加号的物理动作）时没有任何反应；只有按 Ctrl+= 才有效。","files":["src/ui/shortcuts.ts:118-137","src/ui/shortcuts.ts:215-220","src/ui/shortcuts.ts:297-300"],"evidence":"挂载真实 useEditorShortcuts 并派发键盘事件：keydown { key:\"+\", code:\"Equal\", ctrlKey:true, shiftKey:true }，实测 zoom 保持 1 不变、defaultPrevented=false；对照 keydown { key:\"=\", code:\"Equal\", ctrlKey:true }，zoom 变为 1.2、defaultPrevented=true。原因在 comboOf：code===\"Equal\" 没有像 Quote/Slash/Period 那样归一化，落到 e.key=\"+\"，同时 parts 又 push 了 \"Shift\"，拼出 \"Ctrl+Shift++\"，而 switch 只 case 了 \"Ctrl+=\" 和 \"Ctrl++\"。代码里 215-217 行注释恰好记录了同一个根因曾坑过 Shift+Arrow 并做了归一化，只是没扩展到等号键。","root":"comboOf 把“修饰键 Shift”与“键面值自带 Shift（如 + 本来就是 Shift+=）”重复表达；对 code===\"Equal\" 未做专门映射，导致浏览器标准缩放组合与规格表不一致。","fix":["在 comboOf 里增加分支：else if (code === \"Equal\") { key = (e.ctrlKey || e.metaKey) \u0026\u0026 e.shiftKey ? \"=\" : e.key; 并且在计算 Shift 修饰符时若 (e.ctrlKey||e.metaKey) \u0026\u0026 code===\"Equal\" \u0026\u0026 e.key===\"+\" 则不再 push \"Shift\"; }。最简稳妥做法：当 code===\"Equal\" 且 ctrl/meta 按下时，无论 Shift 与否都直接返回 \"Ctrl+=\"（或统一返回 \"Ctrl++\" 并在 switch 匹配）。","同时核对快捷键表文档里写的 Ctrl++ 与实际匹配值一致，避免用户看说明按不出来。"],"code":"if ((e.ctrlKey || e.metaKey) \u0026\u0026 code === 'Equal') {\n  // 物理键盘上 + 就是 Shift+=；Ctrl 缩放场景下两种按法都归一到 Ctrl+=\n  return (e.altKey ? 'Ctrl+Alt' : 'Ctrl') + '+=';\n}","test":"快捷键单元测试覆盖三种真实键盘事件：Ctrl+=、Ctrl+Shift+=（key=\"+\"）与数字小键盘 Ctrl+Add（code=\"NumpadAdd\"）均触发 zoomAt(1.2)。"},{"id":"UX-05","cat":"体验","prio":"P3","conf":"代码实证","effort":"S","days":"0.3 人日","impact":2,"cost":1,"quickWin":true,"title":"预览里同时出现两个都叫“演示”的按钮（同一个功能），且顶栏按钮挤在左上角","summary":"顶部标题旁的“演示”和画布右下角悬浮胶囊“▶ 演示”点击后做的都是进入演示者模式，新手会以为一个是普通演示一个是别的模式。","files":["src/ui/PreviewModal.tsx:189-209","src/export/exporter.ts:2005-2007","src/export/exporter.ts:2017-2018","src/styles/app.css:2798-2807"],"evidence":"官方截图 editor-preview.png 清晰可见：左上标题“Asoar 验证项目 · 演示”右边紧挨一个“演示”按钮和一个“×”关闭按钮（顶栏剩余约 85% 空白，关闭按钮没有靠右）；画布右下角另有一个白底蓝字胶囊“▶ 演示”。代码核对：外层按钮 onClick 是 post({asr:\"present\", value:true})（title 写着“进入演示者模式（F 全屏 / S 聚光灯 / P 画笔 / B 黑屏）”），内层 pr-launch 按钮 onclick = prEnter——进入的是完全相同的演示者模式（全屏、聚光灯、画笔、黑屏）。","root":"PreviewModal 为了保留演示者模式把 presenter:true 传给 exportHtml，导出运行时因此同时注入了悬浮启动胶囊 .pr-launch；外层又自己加了一个入口，且 .pv-top 没有给最后一个按钮 margin-left:auto 把关闭键推到最右。","fix":["在 exportHtml 选项里增加 suppressPresenterLaunch（或 editorEmbed: true），嵌入 PreviewModal 时不渲染 .pr-launch（导出的独立 HTML 文件仍保留该按钮，方便双击 HTML 的人发现演示者模式）。","外层按钮文案改为“演示者模式”（tooltip 保留快捷键说明），并给 .pv-top 的关闭按钮加 margin-left:auto（或包一层右侧操作区），形成“左标题、右操作”的标准弹窗头布局。"],"test":"截图比对或 DOM 断言：预览弹窗内只有 1 个进入演示者模式的按钮，且关闭按钮右边界贴近窗口右内边距；单独导出 HTML 仍有 .pr-launch。"},{"id":"UX-06","cat":"体验","prio":"P3","conf":"代码实证","effort":"S","days":"0.3 人日","impact":2,"cost":1,"quickWin":true,"title":"原型模式底部深色提示条常驻不自动淡出，压盖画布内容","summary":"设计模式的底部提示 8 秒自动淡出，切到原型模式后深色横条却一直挂在画布中央偏下位置。","files":["src/canvas/CanvasView.tsx:1109-1115","src/ui/Editor.tsx:212-218"],"evidence":"Editor.tsx:212-218 注释说明设计模式提示“8 秒后淡出”，并在 mode === \"prototype\" 时隐藏设计提示、交由 .as-mode-hint 承担；而 CanvasView 的 PrototypeModeHint（1109-1115 行）只有本地 closed 手动关闭状态，没有定时淡出逻辑。官方截图 editor-prototype.png 中，深色胶囊横条横在画布下方中央，遮住连线与画板下沿附近的视觉区域。","root":"两种模式的提示条用了两套组件与生命周期，设计模式有 hintFaded 状态与定时器，原型模式漏了自动淡出与位置避让。","fix":["给原型提示条加上与设计模式一致的首次进入 8 秒后自动淡出（localStorage 记录已读，后续打开默认弱化或小图标 ? 可唤回）；或者把提示移到原型连线图层的空白顶部边缘/底部状态栏，不悬浮压住画板。"],"test":"进入原型模式等待 8.5 秒，断言 .as-mode-hint 带 faded 类（opacity 趋近 0 或 pointer-events:none），鼠标悬停时可重新显现。"},{"id":"UX-07","cat":"体验","prio":"P3","conf":"代码实证","effort":"S","days":"0.5 人日","impact":2,"cost":1,"quickWin":true,"title":"正式界面直接露出内部迭代代号“P1”与零计数徽标，多处占位文案像开发后台","summary":"左栏出现“资源 P1”灰色禁用页签和常驻的“组件 0 / 数据 0”，导出弹窗、新建弹窗、收藏入口也到处是 P1 徽章或“敬请期待”。","files":["src/ui/LayersPanel.tsx:451-452","src/ui/Editor.tsx:172","src/ui/ExportDialog.tsx:117-137","src/ui/ExportDialog.tsx:174","src/ui/NewDocDialog.tsx:45","src/ui/NewDocDialog.tsx:108"],"evidence":"官方截图 editor-canvas.png 左栏页签栏清楚显示：“图层 | 组件 0 | 数据 0 | 资源 P1”。源码中还有：Editor.tsx:172 点击收藏星标弹出“收藏中心属于 P1，敬请期待”；ExportDialog 三张模式卡里两张禁用并挂 \u003cspan className=\"badge p1\"\u003eP1\u003c/span\u003e，底部说明写“按帧勾选导出属于 P1”；NewDocDialog 模板卡挂 P1 徽章。P1 是内部迭代排期术语，终端用户看不懂也不关心排期代号，反而觉得软件没做完。","root":"规划中的占位功能直接以 disabled 控件 + 内部优先级代号的形式常驻在主工作区黄金位置，没有用特性开关或统一“即将推出”视觉收敛。","fix":["用一个简单常量表 FEATURE_FLAGS（不引入新库）控制未交付功能：默认正式构建隐藏禁用页签与禁用模板卡（或收进单一“更多规划”折叠区）；内部测试版开启预览时展示，但徽标文案统一用中文“规划中”，去掉 P1/P0 代号。","左栏“组件”“数据”页签在数量为 0 时不必挂灰色“0”角标（有内容再显示计数）；若“资源”短期不上，直接隐藏该 tab 把宽度还给图层树，或改名为用户可理解的“素材库”并放 2–3 个立即可用的内置素材，让禁用变成可用价值。"],"test":"DOM 文本扫描断言：默认界面 textContent 不包含 \"P1\" / \"P0\" / \"敬请期待\" 字样，左栏空组件页签无 \"0\" 角标。"},{"id":"UX-08","cat":"体验","prio":"P3","conf":"实测复现","effort":"S","days":"0.3 人日","impact":2,"cost":1,"quickWin":true,"title":"在预览画面里按 L 关掉热区后，外层菜单“热区高亮”开关仍显示开启（状态不同步）","summary":"运行时自己 post 了 hotspots-state 消息通知父窗口，但 PreviewModal 的消息监听根本没处理这个类型。","files":["src/export/exporter.ts:4215-4217","src/ui/PreviewModal.tsx:72-88","src/ui/PreviewModal.tsx:166-177"],"evidence":"exporter.ts:4217 运行时在非输入态按 L 切换 body.show-hot 后会 parent.postMessage({asr:\"hotspots-state\", value:on})；但 PreviewModal.tsx:75-84 的 onMessage 只处理 \"ready\" 和 \"nav\" 两种 asr 类型。实测在父窗口投递 {asr:\"hotspots-state\", value:false} 消息后，“热区高亮” Switch 的 aria-pressed 仍为 \"true\"。由于 useEffect [hotspots] 与后续任何 ready/shell 同步都会按外层旧值重发 post({asr:\"hotspots\"})，运行时刚切掉的高亮还会被外层悄悄改回去。另外 onMessage 也没有校验 e.source === iframeRef.current?.contentWindow。","root":"父子 postMessage 协议缺少双向状态闭环（外层→内层有 hotspots，内层→外层 hotspots-state 未接）；同时缺少消息来源窗口校验。","fix":["在 onMessage 开头加 if (e.source !== iframeRef.current?.contentWindow) return;，并增加 else if (data?.asr === \"hotspots-state\" \u0026\u0026 typeof data.value === \"boolean\") setHotspots(data.value);（同步 setHotspots 但不要立刻触发覆盖式回发死循环——postMessage 消息幂等设置 boolean 不会循环，因为内层只有收到 hotspots 命令才应用、按 L 才上报）。"],"test":"模拟 iframe 发来 {asr:\"hotspots-state\", value:false} 后断言菜单开关变为 false，而来自其他 window 的伪造消息被忽略。"},{"id":"ENG-01","cat":"工程与安全","prio":"P1","conf":"实测复现","effort":"S","days":"0.5 人日","impact":4,"cost":1,"quickWin":true,"title":"build:electron 清空整个 dist-electron 删掉 CLI 产物；测试脚本无全局超时导致验收挂死超 6 分钟","summary":"先跑 build:cli 再单独跑 build:electron，刚生成的 asoard.cjs 会被静默删除；随后 verify:r12:mcp 每个 RPC 死等 30 秒还继续等下一个，永不自行退出。","files":["scripts/build-electron.mjs:1-21","package.json:21-23","scripts/verify-r12-mcp.cjs:53-57"],"evidence":"scripts/build-electron.mjs:5 第一行就是 await rm(\"dist-electron\", { recursive: true, force: true })，随后只重新生成 main.cjs 和 preload.cjs。官方 npm run build 顺序是 renderer → electron → cli（所以官方全量顺序恰好没事），但开发者改主进程后单独 npm run build:electron 就会抹掉 asoard.cjs。审计中实测复现连锁后果：① 紧接着跑 verify:r12:cli 因找不到生成的 demo 文件而失败；② 跑 verify:r12:mcp 时 MCP 子进程无法启动，而每个 RPC 只设置单次 30s setTimeout(resolve({timeout:true}))，超时后不 reject、不杀子进程、也不终止测试循环，结果 10 多个用例串行干等，挂起超过 6 分钟直到手动 TaskStop 并清理本次 PID。恢复 build:electron → build:cli 顺序后重跑，verify:r12:cli 15/15 通过（9.09s）、verify:r12:mcp 10/10 通过（仅 0.66s）。","root":"构建脚本目录所有权越界（electron 构建脚本删了包含 CLI 的共享目录）；验收脚本只做了“单次响应超时返回一个普通对象”，没有做进程 spawn 失败短路、断言失败立即中止和全局 wall-clock 超时兜底。","fix":["scripts/build-electron.mjs 不要 rm 整个 dist-electron，改为只覆盖 main.cjs / preload.cjs（如需清理则先保留 asoard.cjs 或把 CLI 放到独立 dist-cli/ 目录——更推荐解耦目录，彻底消除产物互相踩踏）。","verify-r12-mcp.cjs 与 verify-r12-cli.cjs 在 spawn 前用 fs.existsSync 检查 dist-electron/asoard.cjs，缺失立即退出码 1 并打印修复提示“先运行 npm run build:cli”；子进程 spawn error / 意外 exit 立即 reject。","给每个 verify 脚本加全局 deadline（例如 120 秒到点打印未完成用例并 process.exit(1)，Windows 下用 taskkill /pid \u003cpid\u003e /T /F 杀进程树），并把单次 30s 超时改为 reject 错误进入 catch 而非 resolve 假对象继续往下跑。"],"test":"CI 自检：单独执行 npm run build:electron 后断言 dist-electron/asoard.cjs 仍然存在；临时把 MCP 路径指向不存在文件跑 verify-r12-mcp，断言 10 秒内失败退出而不是挂起。"},{"id":"ENG-02","cat":"工程与安全","prio":"P2","conf":"实测复现","effort":"M","days":"1 人日","impact":3,"cost":2,"quickWin":true,"title":"verify:form 开箱即红且失败原因大面积失真：正则挑标签、warn 当阻断、依赖未入库基线、旧体积预算","summary":"表单运行时函数其实都在，测试却报“缺少 readValue/ctlCheck/submitForm”15 项问题。长期红灯会让团队对其他门禁失败麻木。","files":["scripts/verify-form.mjs:89-92","scripts/verify-form.mjs:204-216","scripts/verify-form.mjs:235-236","src/export/exporter.ts（nonce 脚本标签与 ctlCheck）"],"evidence":"当前直接运行 npm run verify:form 退出码 1，problems 共 15 条，但细拆日志可分成 4 类失真：\n① 抽取正则过时：第 91 行固定匹配 \u003cscript type=\"application/json\" id=\"asr-data\"\u003e（属性顺序写死），第 92 行只匹配无属性的 \u003cscript\u003e...\u003c/script\u003e；第 14 轮加 CSP nonce 后运行时脚本标签带 nonce 属性，正则匹配不到运行时脚本，导致报“缺少值总线 readValue / 校验 ctlCheck / 提交 submitForm”等 9 条假错误，而源码 exporter.ts 中 ctlCheck 等函数确实存在（如约 2536 行）。\n② 把 warn 当阻断：204-205、236 行用 r.gate.every(g =\u003e g.pass)，日志里 14 项门禁只有“游离样式：3 个色值不在令牌表（#dde4ee、#f5a623、#c9d2e2）”为 FAIL/warn，其余 13 项全 PASS（产品 runGate 语义是 severity !== \"warn\" 才阻断）。\n③ 硬编码 70KB 预算（line 206）：当前控件 HTML 109.5KB 超预算（而 5MB 门禁预算那项是 PASS）；100 控件文档导出 291.6KB 仅用 8ms（远低于 1500ms 预算，性能其实很好）。\n④ 依赖未提交入库的本地文件 .verify/legacy-baseline-016.html（line 208-214），干净 checkout 必然报“缺少旧文档基线”。","root":"测试脚本用脆弱的字符串正则解析自家动态演进的 HTML 结构，没有把 warn 过滤口径与 runGate 产品门禁对齐，基线文件和体积阈值没有随迭代维护。","fix":["不要用正则找 \u003cscript\u003e：脚本没有 DOM 依赖时可用轻量 HTML 标签扫描（或匹配属性顺序无关的 /\u003cscript\\b[^\u003e]*\\bid=\"asr-data\"[^\u003e]*\u003e([\\s\\S]*?)\u003c\\/script\u003e/），对运行时代码更稳的方式是在脚本尾部显式导出 window.__ASR_RUNTIME_TEST__ 测试钩子或直接通过 Playwright/CDP 在真实浏览器里测值总线与提交（verify:form:ui 已经在 Electron 里跑，可以把运行时行为断言合并过去，非 GUI 脚本只测导出结构与门禁）。","门禁判定统一写成 g.pass || g.severity === \"warn\"（与 exporter.runGate 产品口径一致），warn 单独汇总打印。","把 70KB 硬编码预算更新为有依据的当前预算（如 130KB 并留 changelog 说明），或改为相对同版本基线的回归增幅阈值（如 ≤+15%）。","把 0.1.6 旧文档基线 HTML 入库到 tests/fixtures/（小文件、固定内容，不要放 .verify 临时目录），或测试启动时从固定 fixture 生成基线，保证干净 clone 可复现。"],"test":"干净环境（临时改 BASE_FILE 路径/清空 .verify 模拟）执行 npm run verify:form 退出码为 0；故意删掉 exportHtml 中的 submitForm 后测试必须真实变红（防测试假绿）。"},{"id":"ENG-03","cat":"工程与安全","prio":"P2","conf":"代码实证","effort":"M","days":"1–1.5 人日","impact":4,"cost":2,"quickWin":false,"title":"CLI 冲突检查与快照在文件锁外执行，plan 默认 force 覆盖外部改动；withLock 清理逻辑有 TOCTOU 窗口","summary":"两个进程或用户在编辑器里同时保存时，“检查有没有被别人改过”和“写进去”之间没有锁保护；快速连续留档还可能覆盖同名快照。","files":["src/cli/core/session.ts:74-92","src/cli/index.ts:274-275","src/cli/core/io.ts:107-130"],"evidence":"session.ts:81-88：外部冲突检查（statOf mtimeMs+size）和 snapshot(...) 都在 withLock 之外，只有 writeDoc 包在锁里。检查通过后、拿锁前另一进程写入了文件，本进程仍会无冲突覆盖。且 cmdRun（index.ts:275）直接调 s.save(true)（force=true），连锁外的冲突检查都跳过——AI 批量计划可能在用户于 GUI 编辑器刚保存过的情况下静默覆盖磁盘新改动。代码注释写“mtime+hash”，实现只有 mtimeMs+size（同大小快速改写且时间戳精度内不变时漏判）。io.ts withLock：113 行对超过 10 分钟的 stale lock 先 rmSync 再走 119 行 openSync(\"wx\") 重试，若两个进程同时判定旧锁过期并各自 rm，B 可能删掉 A 刚建好的新锁；finally 第 128 行无条件 rmSync(lock)，若自身锁曾被他人删后重建，会误删新持有者的锁。快照文件名按毫秒时间戳命名，极快连续保存存在覆盖同毫秒文件的风险。","root":"锁的临界区只包住了最后一步写文件，没有把“读最新状态校验冲突 → 留档快照 → 原子写回”作为一个完整事务；锁文件缺少唯一所有权令牌。","fix":["把冲突检查（锁内重新 stat + 比对内容 hash，不仅比 mtime/size）、snapshot 和 writeDoc 全部放进同一个 withLock 回调内，写回保持现有原子临时文件 rename 机制。","withLock 生成随机 token（crypto.randomUUID()，Node 内置无需新依赖）写入锁文件内容；释放锁前读取锁文件确认 token 仍是自己的再删。stale 锁清理用“先 rename 锁文件到唯一回收名再删除”的原子认领方式，或仅在 PID 不存在时回收（process.kill(pid, 0) 探测），避免两个进程互删活锁。","plan/run 默认 s.save(false)，提供显式 --force 参数给确实需要覆盖的场景；快照名加随机后缀或自增序号防同毫秒碰撞。"],"test":"起两个 Node 子进程同时打开同一 .as 并分别修改不同节点：后保存者必须收到 E_CONFLICT 而不是覆盖前者；手工放置一个当前活跃 PID 持有的锁文件，验证不会误删。"},{"id":"ENG-04","cat":"工程与安全","prio":"P2","conf":"实测复现","effort":"M","days":"环境排查 0.5–1 天 / 分包配置 1 天","impact":4,"cost":2,"quickWin":false,"title":"本机官方 npm run build 在 Vite minify 阶段失败（\u003e1MB 输入触发 esbuild 临时文件锁）","summary":"这不是 TS 编译错误或代码语法错误：本机安全软件/EDR 疑似扫描锁定 esbuild 服务进程的 \u003e1MB 临时输入文件；做分包把每块压到 \u003c1MB 后压缩构建就能过。","files":["package.json:20-23","vite.config.ts"],"evidence":"npm run typecheck 通过。标准 npm run build 在 vite build（esbuild minify）阶段稳定报 “remove \u003c临时目录\u003e\\esbuild-\u003chex\u003e: Access is denied” 或 “The service was stopped”。用 esbuild.transform 做独立阈值最小复现：根依赖 esbuild@0.24.2 与 Vite 内嵌 esbuild@0.25.12 表现一致——输入 ≤约 900KB 成功，输入 1,100KB / 2,000KB 均失败。换默认 %TEMP%、C: 盘独立 TEMP、X: 盘 TEMP、设置 ESBUILD_BINARY_PATH、ESBUILD_WORKER_THREADS=1 均无效。原因符合 esbuild 内部机制：transform 输入超过约 1MB 时不走 stdin 管道而改写临时文件，给外部安全进程留了扫描加锁窗口。而未压缩构建（npx vite build --minify=false）和按 manualChunks 分包后的压缩构建（单块输入/输出远小于 1MB，最大块 341.6KB）在本机均完整通过。","root":"主因是运行本机进程的外部环境（终端安全/杀毒/EDR 实时扫描）对临时文件的独占句柄；仓库层面没有任何代码错误，但由于仓库完全没有 chunk 分包，单 chunk 输入必然超过 1MB，在本机 100% 踩中该临时文件路径。其他未装同类安全策略的开发机或 CI 上可能完全正常，因此不应当作全平台必现源码 bug。","fix":["先确认团队 CI 与其他同事机器 npm run build 是否正常，把“本机 EDR 锁定 esbuild 临时文件”记录进 README/AGENTS 构建注意事项，避免后人误改业务代码去“修构建”。","顺手落地合理分包（参考 PERF-06，优先动态 import 拆对话框而非目录硬切，避开 model↔exporter 循环 chunk）：既改善首屏加载缓存粒度，也能让单块低于 1MB 从而在本机这类环境下走通官方压缩流程。","本机临时排查可联系 IT 对 %TEMP% 下 esbuild-* 临时文件或 node/esbuild.exe 加白名单；代码侧可用 `npm run build -- --minify=false` 或 vite --minify=false 作为应急回退（本次审计结束当前 dist/ 即为此回退构建补齐 main/preload/CLI 后的完整可用状态）。"],"test":"在分包配置落地后运行 npm run build（不加任何环境变量）在本机直接通过，且 release 打包在干净 CI 环境同样通过。"},{"id":"SEC-01","cat":"工程与安全","prio":"P2","conf":"代码实证","effort":"M","days":"1.5–2 人日","impact":3,"cost":2,"quickWin":false,"title":"AI API Key 明文存于 localStorage；主进程 ai:chat 代理未校验调用来源窗口与目标主机白名单","summary":"定位为桌面端安全加固（非已证实的远程漏洞）：Key 目前明文躺在 Chromium LevelDB 里，任何本地读取配置文件的程序或未来渲染层 XSS 都能直接拿到。","files":["src/model/settings.ts:7-30","src/model/settings.ts:51","src/model/settings.ts:64-68","electron/main.ts:328-345"],"evidence":"settings.ts:51 SETTINGS_KEY = \"asoar.settings.v1\"，AIConfig 含明文 apiKey 字段，loadSettings/saveSettings 直接 JSON 读写 localStorage（落在 Electron userData 的 Local Storage leveldb 目录，非加密存储）。electron/main.ts:334 的 ipcMain.handle(\"ai:chat\", async (_event, payload) =\u003e ...) 第一个参数用下划线丢弃 _event，没有像 project:set-dirty（line 453）那样校验 event.sender === mainWindow.webContents；payload 里的 url 和 headers 原样转发（只校验 http/https 协议和超时）。积极面：渲染层 nodeIntegration:false、contextIsolation:true、sandbox:true，主进程注释明确 Key 不写日志不落盘；全仓 React 组件 innerHTML 使用面极小（ContentLayer 空状态是固定常量字符串），本次未发现已证实的编辑器 XSS 注入点，因此不定为高危已利用漏洞。","root":"密钥由渲染层长期持有并随每次 IPC 请求传给主进程；主进程代理缺少 sender 身份校验和目标域名收敛。","fix":["用 Electron 内置 safeStorage.encryptString(apiKey)（Windows 下走 DPAPI）在主进程加密后写入 userData/ai-secret.bin，渲染层只保存“是否已配置 Key”的布尔值，改 Key 时通过 set-api-key IPC 一次性发给主进程，日常对话不再把明文 Key 传回渲染层。","ai:chat 处理器首行校验 if (event.sender !== mainWindow?.webContents) throw ...；对目标 URL 限制用户已配置 baseUrl 的同源 origin（或内置服务商域名白名单），禁止重定向到内网地址（防渲染层被注入后借主进程做内网 SSRF 或盗刷 Key）。"],"test":"Electron 测试：userData 落盘文件中搜不到明文 apiKey 字符串；从非主窗口 webContents（如测试开的第二个窗口）调用 ai:chat 被拒绝。"},{"id":"SEC-02","cat":"工程与安全","prio":"P3","conf":"代码实证","effort":"S–M","days":"0.5–1 人日","impact":2,"cost":1,"quickWin":true,"title":"其他纵深防御小项：project:save-result 缺 sender 校验、MCP 取消机制形同虚设且协议版本盲回显","summary":"三个不紧急但成本很低的加固点，顺手修掉可以减少未来边界异常。","files":["electron/main.ts:452-467","src/mcp/server.ts:55-92","src/mcp/server.ts:99-100","src/ui/PreviewModal.tsx:72-85"],"evidence":"① electron/main.ts:461 ipcMain.handle(\"project:save-result\", (_event, ok: boolean) =\u003e ...) 未校验 event.sender，而相邻 project:set-dirty（453 行）和 project:ready（458 行）都校验了。一旦 pendingClose 为 true（关窗等待保存，且另有 30 秒超时计时器），非主窗口发来的 ok:true 就能置 forceClose=true 直接关主窗。② MCP server.ts：line 79 用同步 dispatch 处理所有 tools/call，readline 的下一行（包括 notifications/cancelled）只有等同步任务跑完才能进入回调；而取消回调第 71-74 行只是把 requestId 加进 cancelled Set，此时响应早已在 81-85 行发出，既不能中止执行也不能撤回响应，且未匹配的 Set 项永不清理。③ initialize（line 100）对客户端传来的任意 protocolVersion 字符串原样回显（标准 MCP 做法是客户端版本不支持时回服务端支持的版本）。","root":"多窗口/多窗口消息假设了单窗口环境；MCP 服务器以同步 CPU/IO 任务实现却没有任务队列与取消协作点。","fix":["给 project:save-result 加与相邻 handler 一致的 event.sender 校验；检查 pendingClose 的 30 秒超时清理逻辑，确保超时后到达的迟到 save-result 不会误触发 forceClose。","MCP initialize 改为协商：若 supportedVersions 包含 params.protocolVersion 则回显，否则返回服务端首选版本 MODERN（server/discover 已列出 [MODERN, ...LEGACY]）。","MCP 对耗时较长的工具（导出/批量 plan）改为异步执行并在任务中定期让出事件循环（await new Promise(r =\u003e setImmediate(r))），在取消检查点查看 cancelled Set 提前中止；取消请求到达时若对应任务已完成直接从 Set 清理防残留。"],"test":"MCP 测试发送不支持的未来 protocolVersion 断言返回 MODERN；发起长任务后立即发 notifications/cancelled 断言收到取消错误或协作中止日志，且 pending timers 清理退出。"}]};</script>
+<script>(function () {
+  'use strict';
+  var D = window.__AUDIT__;
+  var F = D.findings;
+  var CAT_COLORS = { 'Bug': '#e11d48', '性能': '#7c3aed', '体验': '#0d9488', '工程与安全': '#d97706' };
+  var PRIO_COLORS = { 'P0': '#dc2626', 'P1': '#ea580c', 'P2': '#2563eb', 'P3': '#64748b' };
+  var PRIO_RANK = { 'P0': 0, 'P1': 1, 'P2': 2, 'P3': 3 };
+  var LS_KEY = 'asoar.audit.2026-12-25.tracked';
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function byId(id) { return document.getElementById(id); }
+  function idxOf(id) { for (var i = 0; i < F.length; i++) if (F[i].id === id) return i; return -1; }
+
+  var tracked = {};
+  try { tracked = JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; } catch (e) { tracked = {}; }
+  function saveTracked() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(tracked)); } catch (e) {}
+  }
+
+  /* ---------- Toast & Clipboard ---------- */
+  var toastTimer = null;
+  function toast(msg) {
+    var t = byId('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+  }
+  function copyText(text, okMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(okMsg || '已复制到剪贴板'); }, function () { fallbackCopy(text, okMsg); });
+    } else fallbackCopy(text, okMsg);
+  }
+  function fallbackCopy(text, okMsg) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    try { document.execCommand('copy'); toast(okMsg || '已复制到剪贴板'); } catch (e) { toast('复制受限，请手动选择文本复制'); }
+    document.body.removeChild(ta);
+  }
+  function mdInline(s) { return String(s || ''); }
+  function issueMarkdown(f) {
+    var lines = [];
+    lines.push('### [' + f.id + '][' + f.prio + '] ' + f.title);
+    lines.push('');
+    lines.push('- 分类：' + f.cat + ' ｜ 置信度：' + f.conf + ' ｜ 预估工作量：' + f.days + '（' + f.effort + '）');
+    lines.push('- 影响位置：' + f.files.map(function (x) { return '`' + x + '`'; }).join('、'));
+    lines.push('');
+    lines.push('**一句话概述**：' + f.summary);
+    lines.push('');
+    lines.push('**实测证据 / 代码依据**');
+    lines.push('```text\n' + f.evidence + '\n```');
+    lines.push('');
+    lines.push('**根因分析**：' + f.root);
+    lines.push('');
+    lines.push('**修复建议**');
+    f.fix.forEach(function (s, i) { lines.push((i + 1) + '. ' + s); });
+    if (f.code) { lines.push(''); lines.push('```ts\n' + f.code + '\n```'); }
+    lines.push('');
+    lines.push('**回归验证建议**：' + f.test);
+    return lines.join('\n');
+  }
+
+  /* ---------- KPI & Summary ---------- */
+  function countBy(pred) { return F.filter(pred).length; }
+  var nP0 = countBy(function (f) { return f.prio === 'P0'; });
+  var nP1 = countBy(function (f) { return f.prio === 'P1'; });
+  var nP2 = countBy(function (f) { return f.prio === 'P2'; });
+  var nP3 = countBy(function (f) { return f.prio === 'P3'; });
+  byId('kpi-total').textContent = F.length;
+  byId('kpi-p01').textContent = (nP0 + nP1);
+  byId('kpi-cat').textContent = ['Bug', '性能', '体验', '工程与安全'].map(function (c) {
+    return c + ' ' + countBy(function (f) { return f.cat === c; });
+  }).join(' · ');
+
+  // Donut SVG (r=78, C=490.09)
+  var donutOrder = [
+    { k: 'P0', n: nP0, c: PRIO_COLORS.P0, label: 'P0 立即阻断' },
+    { k: 'P1', n: nP1, c: PRIO_COLORS.P1, label: 'P1 高优先级' },
+    { k: 'P2', n: nP2, c: PRIO_COLORS.P2, label: 'P2 重要改进' },
+    { k: 'P3', n: nP3, c: PRIO_COLORS.P3, label: 'P3 打磨加固' },
+  ];
+  var C = 2 * Math.PI * 78, off = 0, segs = '';
+  donutOrder.forEach(function (d) {
+    var len = C * d.n / F.length;
+    if (d.n > 0) {
+      segs += '<circle cx="110" cy="110" r="78" fill="none" stroke="' + d.c + '" stroke-width="26" stroke-dasharray="' + (len - 2.5).toFixed(2) + ' ' + (C - len + 2.5).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 110 110)"><title>' + d.label + '：' + d.n + ' 项</title></circle>';
+    }
+    off += len;
+  });
+  byId('prio-donut').innerHTML =
+    '<svg viewBox="0 0 430 220" class="chart-svg" role="img" aria-label="问题优先级分布环形图">' +
+    '<circle cx="110" cy="110" r="78" fill="none" stroke="#f1f5f9" stroke-width="26"/>' + segs +
+    '<text x="110" y="104" text-anchor="middle" font-size="34" font-weight="800" fill="#142033">' + F.length + '</text>' +
+    '<text x="110" y="130" text-anchor="middle" font-size="13" fill="#64748b">项确认发现</text>' +
+    donutOrder.map(function (d, i) {
+      var y = 40 + i * 43;
+      return '<rect x="228" y="' + (y - 11) + '" width="13" height="13" rx="3.5" fill="' + d.c + '"/>' +
+        '<text x="249" y="' + y + '" font-size="13.5" font-weight="600" fill="#334155">' + esc(d.label) + '</text>' +
+        '<text x="412" y="' + y + '" text-anchor="end" font-size="14" font-weight="800" fill="#142033">' + d.n + '</text>' +
+        '<text x="412" y="' + (y + 17) + '" text-anchor="end" font-size="11" fill="#94a3b8">' + (d.n * 100 / F.length).toFixed(1) + '%</text>';
+    }).join('') + '</svg>';
+
+  // Category stacked bars
+  var cats = ['Bug', '性能', '体验', '工程与安全'];
+  byId('cat-stack').innerHTML = cats.map(function (c) {
+    var total = countBy(function (f) { return f.cat === c; });
+    var segsHtml = donutOrder.map(function (d) {
+      var m = countBy(function (f) { return f.cat === c && f.prio === d.k; });
+      if (!m) return '';
+      return '<div class="stack-seg" style="width:' + (m * 100 / total) + '%;background:' + d.c + '" title="' + c + ' ' + d.k + '：' + m + ' 项"><span>' + (m >= 2 ? m : '') + '</span></div>';
+    }).join('');
+    return '<div class="stack-row"><div><span class="pill cat-' + esc(c) + '">' + esc(c) + '</span></div>' +
+      '<div class="stack-bar">' + segsHtml + '</div><div style="font-size:12.5px;color:#64748b">共 ' + total + ' 项</div></div>';
+  }).join('') + '<div class="legend-row">' + donutOrder.map(function (d) {
+    return '<span class="legend-item"><i class="dot" style="background:' + d.c + '"></i>' + d.k + '</span>';
+  }).join('') + '</div>';
+
+  // Quadrant scatter (3 columns cost=1,2,3; 4 rows impact=2..5)
+  (function renderQuad() {
+    var x0 = 96, cw = 270, y0 = 36, rh = 100;
+    function cx(cost) { return x0 + (cost - 1) * cw + cw / 2; }
+    function cy(imp) { return y0 + (5.5 - imp) * rh + rh / 2; }
+    var groups = {};
+    F.forEach(function (f, i) {
+      var k = f.cost + '_' + f.impact;
+      (groups[k] = groups[k] || []).push({ f: f, idx: i });
+    });
+    var s = '<svg viewBox="0 0 980 482" class="chart-svg" id="quad-actual" role="img" aria-label="影响与修复成本四象限图">';
+    // Region backgrounds
+    s += '<rect x="' + x0 + '" y="' + y0 + '" width="' + (cw * 1.4) + '" height="' + (rh * 2) + '" fill="#f0fdf4" opacity=".85"/>';
+    s += '<rect x="' + (x0 + cw * 1.4) + '" y="' + y0 + '" width="' + (cw * 1.6) + '" height="' + (rh * 2) + '" fill="#eff6ff" opacity=".85"/>';
+    s += '<rect x="' + x0 + '" y="' + (y0 + rh * 2) + '" width="' + (cw * 1.4) + '" height="' + (rh * 2) + '" fill="#f8fafc"/>';
+    s += '<rect x="' + (x0 + cw * 1.4) + '" y="' + (y0 + rh * 2) + '" width="' + (cw * 1.6) + '" height="' + (rh * 2) + '" fill="#fffbeb" opacity=".7"/>';
+    // Grid lines and labels
+    for (var gx = 0; gx <= 3; gx++) {
+      s += '<line x1="' + (x0 + gx * cw) + '" y1="' + y0 + '" x2="' + (x0 + gx * cw) + '" y2="' + (y0 + rh * 4) + '" stroke="#dbe3ef" stroke-width="1"/>';
+    }
+    for (var gy = 0; gy <= 4; gy++) {
+      s += '<line x1="' + x0 + '" y1="' + (y0 + gy * rh) + '" x2="' + (x0 + cw * 3) + '" y2="' + (y0 + gy * rh) + '" stroke="#dbe3ef" stroke-width="1"/>';
+    }
+    s += '<line x1="' + (x0 + cw * 1.4) + '" y1="' + y0 + '" x2="' + (x0 + cw * 1.4) + '" y2="' + (y0 + rh * 4) + '" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="5 4"/>';
+    s += '<line x1="' + x0 + '" y1="' + (y0 + rh * 2) + '" x2="' + (x0 + cw * 3) + '" y2="' + (y0 + rh * 2) + '" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="5 4"/>';
+    ['低投入（S–S/M）', '中投入（M）', '高投入（M–L）'].forEach(function (t, i) {
+      s += '<text x="' + cx(i + 1) + '" y="468" text-anchor="middle" font-size="13" font-weight="700" fill="#475569">' + esc(t) + '</text>';
+    });
+    [5, 4, 3, 2].forEach(function (imp) {
+      s += '<text x="' + (x0 - 14) + '" y="' + (cy(imp) + 5) + '" text-anchor="end" font-size="13" font-weight="700" fill="#475569">收益 ' + imp + '</text>';
+    });
+    Object.keys(groups).forEach(function (k) {
+      var arr = groups[k];
+      arr.forEach(function (item, j) {
+        var wide = arr.length > 6;
+        var cols = wide ? 4 : Math.min(3, arr.length), rows = Math.ceil(arr.length / cols);
+        var col = j % cols, row = Math.floor(j / cols);
+        var dx = (col - (cols - 1) / 2) * (wide ? 31 : 34);
+        var dy = (row - (rows - 1) / 2) * 30;
+        var px = cx(item.f.cost) + dx, py = cy(item.f.impact) + dy;
+        s += '<g class="qb" data-fid="' + item.f.id + '" transform="translate(' + px.toFixed(1) + ',' + py.toFixed(1) + ')">' +
+          '<circle r="' + (wide ? 13.5 : 14.5) + '" fill="' + CAT_COLORS[item.f.cat] + '" fill-opacity=".92" stroke="#ffffff" stroke-width="2"/>' +
+          '<text y="3.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">' + (item.idx + 1 < 10 ? '0' : '') + (item.idx + 1) + '</text>' +
+          '</g>';
+      });
+    });
+    s += '</svg>';
+    byId('quad-wrap').innerHTML = s;
+    byId('quad-legend').innerHTML =
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;width:100%;margin-bottom:4px">' +
+      '<span class="pill" style="background:#f0fdf4;color:#15803d;justify-content:center;padding:7px">① 优先速赢区（低投入 · 高回报）</span>' +
+      '<span class="pill" style="background:#eff6ff;color:#1d4ed8;justify-content:center;padding:7px">② 规划攻坚区（核心重构 · 排期做）</span>' +
+      '<span class="pill" style="background:#f1f5f9;color:#475569;justify-content:center;padding:7px">③ 顺手打磨区</span>' +
+      '<span class="pill" style="background:#fffbeb;color:#b45309;justify-content:center;padding:7px">④ 谨慎排期区（高投入需评估）</span></div>' +
+      cats.map(function (c) {
+      return '<span class="legend-item"><i class="dot" style="background:' + CAT_COLORS[c] + ';border-radius:50%"></i>' + esc(c) + '</span>';
+    }).join('') + '<span style="margin-left:auto">圆内数字 = 问题编号（悬停查看，点击打开详情）</span>';
+  })();
+
+  // Quick wins table: top 10 by prio then impact
+  var qws = F.filter(function (f) { return f.quickWin; }).slice().sort(function (a, b) {
+    return PRIO_RANK[a.prio] - PRIO_RANK[b.prio] || b.impact - a.impact || a.cost - b.cost;
+  }).slice(0, 10);
+  byId('qw-tbody').innerHTML = qws.map(function (f) {
+    return '<tr><td class="mono-cell"><a href="#' + f.id + '" data-open="' + f.id + '"><b>' + f.id + '</b></a></td>' +
+      '<td><span class="pill prio-' + f.prio + '">' + f.prio + '</span></td>' +
+      '<td><b>' + esc(f.title) + '</b></td><td>' + esc(f.days) + '</td>' +
+      '<td>' + esc(f.summary) + '</td>' +
+      '<td><button class="btn sm" data-open="' + f.id + '">看改法</button></td></tr>';
+  }).join('');
+
+  /* ---------- Generic horizontal grouped bar SVG ---------- */
+  function hbarSVG(opts) {
+    var W = 940, lw = opts.labelW || 228, rp = 150, pw = W - lw - rp;
+    var maxV = opts.maxVal;
+    if (!maxV) {
+      maxV = 0;
+      opts.rows.forEach(function (r) { r.vals.forEach(function (v) { if (v > maxV) maxV = v; }); });
+      if (opts.budget && opts.budget.value > maxV) maxV = opts.budget.value;
+      maxV = maxV * 1.15;
+    }
+    var headH = opts.series.length > 1 ? 40 : 20, rowH = opts.rowH || 54;
+    var H = headH + opts.rows.length * rowH + 40;
+    function sx(v) { return lw + (v / maxV) * pw; }
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="chart-svg" role="img">';
+    opts.series.forEach(function (sr, i) {
+      s += '<rect x="' + (lw + i * 230) + '" y="6" width="13" height="13" rx="3" fill="' + sr.color + '"/>' +
+        '<text x="' + (lw + 20 + i * 230) + '" y="17" font-size="12.5" font-weight="600" fill="#475569">' + esc(sr.name) + '</text>';
+    });
+    for (var t = 0; t <= 4; t++) {
+      var val = maxV * t / 4, x = sx(val);
+      s += '<line x1="' + x.toFixed(1) + '" y1="' + (headH - 4) + '" x2="' + x.toFixed(1) + '" y2="' + (H - 30) + '" stroke="#e8edf5" stroke-width="1"/>' +
+        '<text x="' + x.toFixed(1) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="11.5" fill="#94a3b8">' + (val >= 10 ? Math.round(val) : val.toFixed(1)) + esc(opts.unit) + '</text>';
+    }
+    if (opts.budget) {
+      var bx = sx(opts.budget.value);
+      s += '<line x1="' + bx.toFixed(1) + '" y1="' + (headH - 4) + '" x2="' + bx.toFixed(1) + '" y2="' + (H - 28) + '" stroke="#ef4444" stroke-width="2" stroke-dasharray="6 5"/>' +
+        '<rect x="' + Math.min(bx + 6, W - 165) + '" y="' + (H - 52) + '" width="154" height="22" rx="5" fill="#fef2f2"/>' +
+        '<text x="' + (Math.min(bx + 6, W - 165) + 9) + '" y="' + (H - 36) + '" font-size="11.5" font-weight="700" fill="#dc2626">' + esc(opts.budget.label) + '</text>';
+    }
+    var bh = opts.series.length > 1 ? 15 : 24;
+    opts.rows.forEach(function (r, ri) {
+      var gy = headH + ri * rowH;
+      s += '<text x="' + (lw - 12) + '" y="' + (gy + rowH / 2 + 4 - (opts.rows.length === 3 && opts.unit === ' ms' ? 2 : 0)) + '" text-anchor="end" font-size="12.6" font-weight="600" fill="#334155">' + esc(r.label) + '</text>';
+      r.vals.forEach(function (v, si) {
+        var y = gy + 10 + si * (bh + 4);
+        var w = Math.max(2, sx(v) - lw);
+        s += '<rect x="' + lw + '" y="' + y + '" width="' + w.toFixed(1) + '" height="' + bh + '" rx="4" fill="' + opts.series[si].color + '"><title>' + esc(r.label) + ' · ' + esc(opts.series[si].name) + '：' + v + ' ' + esc(opts.unit) + '</title></rect>' +
+          '<text x="' + (lw + w + 8).toFixed(1) + '" y="' + (y + bh - 2.5) + '" font-size="12" font-weight="700" fill="#334155">' + v + ' ' + esc(opts.unit) + (r.extra && si === r.vals.length - 1 ? '  ' + esc(r.extra) : '') + '</text>';
+      });
+    });
+    s += '</svg>';
+    return s;
+  }
+
+  byId('chart-pan').innerHTML = hbarSVG({
+    labelW: 236, unit: ' ms',
+    series: [{ name: '纯 sync JS 执行', color: '#818cf8' }, { name: '含布局刷新后的耗时', color: '#4f46e5' }],
+    budget: { value: 16.7, label: '60FPS 预算 16.7ms' },
+    rowH: 62,
+    rows: [
+      { label: '1,000 节点 (9 画板)', vals: [22.8, 27.64], extra: '≈36 FPS' },
+      { label: '3,000 节点 (25 画板)', vals: [68.01, 80.15], extra: '≈12.5 FPS' },
+      { label: '6,000 节点 (50 画板)', vals: [166.12, 218.74], extra: '≈4.6 FPS' },
+    ],
+  });
+  byId('chart-commit').innerHTML = hbarSVG({
+    labelW: 136, unit: ' ms', series: [{ name: '单节点移动 updateNode 并 commit', color: '#7c3aed' }], rowH: 48,
+    rows: [{ label: '661 节点', vals: [3.43] }, { label: '2,161 节点', vals: [6.66] }, { label: '6,161 节点', vals: [15.91] }],
+  });
+  byId('chart-draft').innerHTML = hbarSVG({
+    labelW: 156, unit: ' ms', series: [{ name: 'saveDoc 单次保存 CPU 下界', color: '#0ea5e9' }], rowH: 48,
+    rows: [{ label: '已有 2 MB 草稿', vals: [11.9] }, { label: '已有 4 MB 草稿', vals: [20.3] }, { label: '已有 8 MB 草稿', vals: [37.8] }],
+  });
+  byId('chart-export').innerHTML = hbarSVG({
+    labelW: 210, unit: ' ms',
+    series: [{ name: 'exportHtml 生成 HTML', color: '#0d9488' }, { name: 'runGate 门禁扫描', color: '#94a3b8' }],
+    rowH: 62,
+    rows: [
+      { label: '1,011 节点 (10×100)', vals: [6.3, 3.3], extra: '' },
+      { label: '6,031 节点 (30×200)', vals: [23.1, 11.5], extra: '' },
+      { label: '18,061 节点 (60×300)', vals: [77.2, 39.1], extra: '' },
+    ],
+  });
+  // Bundle raw vs gzip horizontal bars (log-ish grouped plain for scale; show KB)
+  byId('chart-bundle').innerHTML = hbarSVG({
+    labelW: 212, unit: ' KB',
+    series: [{ name: 'Raw 原始体积', color: '#f59e0b' }, { name: 'Gzip 压缩后体积', color: '#2563eb' }],
+    rowH: 62,
+    rows: [
+      { label: '单包 JS（未压缩回退）', vals: [1858, 428.6] },
+      { label: '分包压缩 JS（6 块合计）', vals: [1090.5, 337.9] },
+      { label: 'CSS（当前未压缩 / 分包压缩）', vals: [145.6, 19.6], extra: '分包 raw 108.2KB' },
+      { label: 'CanvasKit WASM', vals: [7145.8, 2891.2], extra: '≈6.98MiB' },
+    ],
+  });
+  // Split chunk stacked bar
+  var chunkColors = ['#2563eb', '#7c3aed', '#0d9488', '#ea580c', '#64748b', '#db2777'];
+  var totSplit = D.bench.splitChunks.reduce(function (a, b) { return a + b.kb; }, 0);
+  byId('split-chunks').innerHTML =
+    '<div style="display:flex;height:38px;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px #e2e8f0">' +
+    D.bench.splitChunks.map(function (c, i) {
+      return '<div style="width:' + (c.kb * 100 / totSplit).toFixed(2) + '%;background:' + chunkColors[i] + ';display:flex;align-items:center;justify-content:center;color:#fff;font-size:11.5px;font-weight:700" title="' + esc(c.name) + '：' + c.kb + ' KB raw / ' + c.gzip + ' KB gzip">' + (c.kb > 100 ? c.kb : '') + '</div>';
+    }).join('') + '</div>' +
+    '<div class="legend-row">' + D.bench.splitChunks.map(function (c, i) {
+      return '<span class="legend-item"><i class="dot" style="background:' + chunkColors[i] + '"></i><code style="font-size:11.5px">' + esc(c.name) + '</code> ' + c.kb + 'KB（gzip ' + c.gzip + 'KB）</span>';
+    }).join('') + '</div>';
+
+  /* ---------- Mini cards ---------- */
+  function miniCardHtml(f) {
+    return '<article class="mini-card" data-open="' + f.id + '">' +
+      '<div class="badge-row"><span class="pill prio-' + f.prio + '">' + f.prio + '</span><span class="pill cat-' + esc(f.cat) + '">' + esc(f.cat) + '</span>' +
+      '<span class="mono-cell" style="font-weight:700;color:#475569">' + f.id + '</span></div>' +
+      '<h4>' + esc(f.title) + '</h4><p>' + esc(f.summary) + '</p>' +
+      '<div class="badge-row" style="justify-content:space-between;color:#64748b;font-size:12px"><span>' + esc(f.days) + '</span><span style="color:#2f5fe8;font-weight:700">查看证据与代码 →</span></div></article>';
+  }
+  byId('perf-grid').innerHTML = F.filter(function (f) { return f.cat === '性能'; }).map(miniCardHtml).join('');
+  byId('bugs-more-grid').innerHTML = F.filter(function (f) { return f.cat === 'Bug' && parseInt(f.id.slice(4), 10) >= 7; }).map(miniCardHtml).join('');
+  byId('ux-grid').innerHTML = F.filter(function (f) { return f.cat === '体验'; }).map(miniCardHtml).join('');
+  byId('eng-grid').innerHTML = F.filter(function (f) { return f.cat === '工程与安全'; }).map(miniCardHtml).join('');
+
+  /* ---------- Test matrix & esbuild & excluded ---------- */
+  byId('test-tbody').innerHTML = D.tests.map(function (t) {
+    var st = t.status === 'PASS' ? 'PASS' : (t.status === 'FAIL' ? 'FAIL' : 'ENV-FAIL');
+    var lbl = t.status === 'ENV-FAIL' ? '环境阻断' : t.status;
+    return '<tr><td class="mono-cell"><b>' + esc(t.name) + '</b></td><td>' + esc(t.type) + '</td>' +
+      '<td><span class="pill status-' + st + '">' + lbl + '</span></td><td>' + esc(t.time) + '</td><td>' + esc(t.detail) + '</td></tr>';
+  }).join('');
+  byId('esbuild-tbody').innerHTML = D.esbuildRows.map(function (r) {
+    return '<tr><td><b>' + esc(r.input) + '</b></td><td>' + esc(r.v24) + '</td><td>' + esc(r.v25) + '</td><td>' + esc(r.note) + '</td></tr>';
+  }).join('');
+  byId('excluded-tbody').innerHTML = D.excluded.map(function (x, i) {
+    return '<tr><td style="white-space:nowrap;color:#64748b;font-weight:700">#' + (i + 1) + '</td><td><b>' + esc(x.item) + '</b></td><td>' + esc(x.why) + '</td></tr>';
+  }).join('');
+
+  /* ---------- Filter & Explorer ---------- */
+  var state = { cat: 'all', prio: 'all', realOnly: false, qwOnly: false, openOnly: false, q: '', sort: 'prio' };
+  var filtered = F.slice();
+
+  function pillGroupHtml(kind, values, counts, labels) {
+    return values.map(function (v) {
+      var lbl = labels && labels[v] ? labels[v] : v;
+      return '<button type="button" class="chip-btn" data-' + kind + '="' + esc(v) + '">' + esc(lbl) + ' (' + counts[v] + ')</button>';
+    }).join('');
+  }
+  var prioVals = ['all', 'P0', 'P1', 'P2', 'P3'];
+  var prioCounts = { all: F.length, P0: nP0, P1: nP1, P2: nP2, P3: nP3 };
+  byId('prio-filters').innerHTML = pillGroupHtml('prio', prioVals, prioCounts, { all: '全部优先级' });
+  var catVals = ['all', 'Bug', '性能', '体验', '工程与安全'];
+  var catCounts = { all: F.length };
+  cats.forEach(function (c) { catCounts[c] = countBy(function (f) { return f.cat === c; }); });
+  byId('cat-filters').innerHTML = pillGroupHtml('cat', catVals, catCounts, { all: '全部分类' });
+
+  function filteredList() {
+    var q = state.q.trim().toLowerCase();
+    var list = F.filter(function (f) {
+      if (state.cat !== 'all' && f.cat !== state.cat) return false;
+      if (state.prio !== 'all' && f.prio !== state.prio) return false;
+      if (state.realOnly && f.conf !== '实测复现') return false;
+      if (state.qwOnly && !f.quickWin) return false;
+      if (state.openOnly && tracked[f.id]) return false;
+      if (q) {
+        var hay = (f.id + ' ' + f.title + ' ' + f.summary + ' ' + f.evidence + ' ' + f.root + ' ' + f.files.join(' ')).toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+    list.sort(function (a, b) {
+      if (state.sort === 'impact') return (b.impact / b.cost) - (a.impact / a.cost) || PRIO_RANK[a.prio] - PRIO_RANK[b.prio];
+      if (state.sort === 'id') return a.id.localeCompare(b.id, 'zh-CN');
+      return PRIO_RANK[a.prio] - PRIO_RANK[b.prio] || b.impact - a.impact || a.cost - b.cost;
+    });
+    return list;
+  }
+
+  function renderCards() {
+    filtered = filteredList();
+    byId('res-count').textContent = filtered.length;
+    document.querySelectorAll('[data-prio]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-prio') === state.prio); });
+    document.querySelectorAll('[data-cat]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-cat') === state.cat); });
+    var box = byId('cards');
+    if (!filtered.length) {
+      box.innerHTML = '<div class="card" style="text-align:center;color:#64748b;margin-top:14px">没有符合当前筛选条件的问题。<button type="button" class="btn sm" id="reset-f" style="margin-left:10px">重置筛选</button></div>';
+      byId('reset-f').onclick = resetFilters;
+      return;
+    }
+    box.innerHTML = filtered.map(function (f) {
+      var isT = !!tracked[f.id];
+      var files = f.files.slice(0, 2).map(function (p) { return '<span class="file-chip">' + esc(p) + '</span>'; }).join('') +
+        (f.files.length > 2 ? '<span class="file-chip">+' + (f.files.length - 2) + '</span>' : '');
+      return '<article class="finding-card' + (isT ? ' tracked' : '') + '" data-open="' + f.id + '" id="card-' + f.id + '">' +
+        '<div class="badge-row"><span class="pill prio-' + f.prio + '">' + f.prio + '</span><span class="pill cat-' + esc(f.cat) + '">' + esc(f.cat) + '</span>' +
+        '<span class="mono-cell" style="font-weight:800;color:#334155">' + f.id + '</span>' +
+        '<span class="pill conf-pill' + (f.conf === '实测复现' ? ' real' : '') + '">' + esc(f.conf) + '</span>' +
+        (f.quickWin ? '<span class="pill" style="background:#fef3c7;color:#92400e">⚡ 速赢</span>' : '') +
+        (isT ? '<span class="pill status-PASS">✓ 已标记跟踪</span>' : '') + '</div>' +
+        '<div class="fc-title">' + esc(f.title) + '</div>' +
+        '<p class="fc-summary">' + esc(f.summary) + '</p>' +
+        '<div class="badge-row">' + files + '<span style="font-size:12px;color:#64748b;margin-left:auto">工作量：' + esc(f.days) + '</span></div>' +
+        '<div class="fc-foot no-print"><div class="badge-row">' +
+        '<button type="button" class="btn sm" data-track="' + f.id + '">' + (isT ? '取消标记' : '☑ 标记跟踪') + '</button>' +
+        '<button type="button" class="btn sm" data-copy="' + f.id + '">复制 Issue</button></div>' +
+        '<button type="button" class="btn sm primary" data-open="' + f.id + '">根因 · 复现 · 修复代码 →</button></div></article>';
+    }).join('');
+  }
+
+  function resetFilters() {
+    state.cat = 'all'; state.prio = 'all'; state.realOnly = false; state.qwOnly = false; state.openOnly = false; state.q = ''; state.sort = 'prio';
+    byId('q').value = ''; byId('sort-sel').value = 'prio';
+    byId('chk-real').checked = false; byId('chk-qw').checked = false; byId('chk-open').checked = false;
+    renderCards();
+  }
+
+  byId('prio-filters').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-prio]'); if (!b) return; state.prio = b.getAttribute('data-prio'); renderCards();
+  });
+  byId('cat-filters').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-cat]'); if (!b) return; state.cat = b.getAttribute('data-cat'); renderCards();
+  });
+  byId('q').addEventListener('input', function (e) { state.q = e.target.value; renderCards(); });
+  byId('sort-sel').addEventListener('change', function (e) { state.sort = e.target.value; renderCards(); });
+  byId('chk-real').addEventListener('change', function (e) { state.realOnly = e.target.checked; renderCards(); });
+  byId('chk-qw').addEventListener('change', function (e) { state.qwOnly = e.target.checked; renderCards(); });
+  byId('chk-open').addEventListener('change', function (e) { state.openOnly = e.target.checked; renderCards(); });
+  byId('btn-clear').addEventListener('click', resetFilters);
+  byId('btn-only-qw').addEventListener('click', function () {
+    resetFilters(); state.qwOnly = true; byId('chk-qw').checked = true; renderCards();
+    document.getElementById('findings').scrollIntoView({ behavior: 'smooth' });
+  });
+  byId('btn-copy-list').addEventListener('click', function () {
+    var md = '# Asoar 审计问题清单（筛选导出 ' + filtered.length + ' 项）\n\n' + filtered.map(issueMarkdown).join('\n\n---\n\n');
+    copyText(md, '已复制 ' + filtered.length + ' 项完整 Markdown Issue');
+  });
+  byId('btn-reset-track').addEventListener('click', function () {
+    tracked = {}; saveTracked(); updateTracker(); renderCards(); toast('已清空全部跟踪标记');
+  });
+
+  function updateTracker() {
+    var n = Object.keys(tracked).filter(function (k) { return tracked[k]; }).length;
+    byId('track-num').textContent = n;
+    byId('track-fill').style.width = (n * 100 / F.length).toFixed(1) + '%';
+    var p01All = F.filter(function (f) { return f.prio === 'P0' || f.prio === 'P1'; });
+    var p01Done = p01All.filter(function (f) { return tracked[f.id]; }).length;
+    byId('track-p01').textContent = '其中 P0/P1 已标记 ' + p01Done + ' / ' + p01All.length + ' 项（本地浏览器持久化，仅作个人核对使用）';
+  }
+  updateTracker();
+  renderCards();
+
+  /* ---------- Drawer ---------- */
+  var curId = null, drawerOpen = false;
+  var drawerEl = byId('drawer'), backdropEl = byId('backdrop');
+  function openFinding(id, pushHash) {
+    var i = idxOf(id); if (i < 0) return;
+    var f = F[i];
+    curId = id;
+    var prev = F[(i - 1 + F.length) % F.length], next = F[(i + 1) % F.length];
+    var codeHtml = f.code ? '<div class="d-sec"><h4>🛠 参考修复代码（示意，需结合上下文微调）</h4><pre class="code fixcode">' + esc(f.code) + '</pre></div>' : '';
+    byId('drawer-body').innerHTML =
+      '<div class="badge-row"><span class="pill prio-' + f.prio + '">' + f.prio + '</span><span class="pill cat-' + esc(f.cat) + '">' + esc(f.cat) + '</span>' +
+      '<span class="mono-cell" style="font-weight:800;color:#334155">' + f.id + '</span>' +
+      '<span class="pill conf-pill' + (f.conf === '实测复现' ? ' real' : '') + '">' + esc(f.conf) + '</span>' +
+      (f.quickWin ? '<span class="pill" style="background:#fef3c7;color:#92400e">⚡ 高性价比速赢</span>' : '') + '</div>' +
+      '<h2>' + esc(f.title) + '</h2>' +
+      '<div class="callout"><b>一句话结论：</b>' + esc(f.summary) + '</div>' +
+      '<div class="d-sec"><h4>📁 精确文件与行号</h4><div class="file-list">' + f.files.map(function (p) { return '<span class="file-chip">' + esc(p) + '</span>'; }).join('') + '</div>' +
+      '<div style="margin-top:8px;font-size:12.5px;color:#64748b">预估工作量：<b>' + esc(f.days) + '</b>（规模 ' + esc(f.effort) + '） · 收益评分 ' + f.impact + '/5 · 投入评分 ' + f.cost + '/3</div></div>' +
+      '<div class="d-sec"><h4>🔬 实测证据 / 代码证据</h4><pre class="code term">' + esc(f.evidence) + '</pre></div>' +
+      '<div class="d-sec"><h4>🧠 根因分析</h4><p>' + esc(f.root) + '</p></div>' +
+      '<div class="d-sec"><h4>✅ 具体修复步骤</h4><ul>' + f.fix.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></div>' +
+      codeHtml +
+      '<div class="d-sec"><h4>🧪 回归测试建议</h4><p>' + esc(f.test) + '</p></div>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:26px;padding-top:18px;border-top:1px solid #e2e8f0">' +
+      '<button type="button" class="btn primary" data-copy="' + f.id + '">复制为 Markdown Issue</button>' +
+      '<button type="button" class="btn" data-track="' + f.id + '">' + (tracked[f.id] ? '取消跟踪标记' : '标记为已跟踪') + '</button></div>' +
+      '<div style="display:flex;justify-content:space-between;gap:10px;margin-top:18px">' +
+      '<button type="button" class="btn ghost sm" data-open="' + prev.id + '">← ' + prev.id + '</button>' +
+      '<button type="button" class="btn ghost sm" data-open="' + next.id + '">' + next.id + ' →</button></div>';
+    backdropEl.hidden = false; drawerEl.hidden = false;
+    requestAnimationFrame(function () { backdropEl.classList.add('show'); drawerEl.classList.add('open'); });
+    byId('drawer-body').scrollTop = 0;
+    drawerOpen = true;
+    document.body.style.overflow = 'hidden';
+    if (pushHash !== false) { try { history.replaceState(null, '', '#' + id); } catch (e) {} }
+  }
+  function closeDrawer() {
+    if (!drawerOpen) return;
+    drawerOpen = false;
+    backdropEl.classList.remove('show'); drawerEl.classList.remove('open');
+    setTimeout(function () { if (!drawerOpen) { backdropEl.hidden = true; drawerEl.hidden = true; } }, 240);
+    document.body.style.overflow = '';
+    try { if (/^#[A-Z]+-\d+$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  }
+  byId('drawer-close').addEventListener('click', closeDrawer);
+  backdropEl.addEventListener('click', closeDrawer);
+
+  /* ---------- Lightbox ---------- */
+  var lb = byId('lightbox'), lbImg = byId('lightbox-img');
+  function closeLb() { lb.hidden = true; if (!drawerOpen) document.body.style.overflow = ''; }
+  byId('lb-close').addEventListener('click', closeLb);
+  lb.addEventListener('click', function (e) { if (e.target === lb) closeLb(); });
+
+  // Delegated clicks
+  document.addEventListener('click', function (e) {
+    var tr = e.target.closest('[data-track]');
+    if (tr) {
+      e.stopPropagation(); e.preventDefault();
+      var tid = tr.getAttribute('data-track');
+      if (tracked[tid]) delete tracked[tid]; else tracked[tid] = true;
+      saveTracked(); updateTracker(); renderCards();
+      if (drawerOpen && curId === tid) openFinding(curId, false);
+      toast(tracked[tid] ? '已标记跟踪（保存在本机浏览器）' : '已取消标记');
+      return;
+    }
+    var cp = e.target.closest('[data-copy]');
+    if (cp) {
+      e.stopPropagation(); e.preventDefault();
+      var f = F[idxOf(cp.getAttribute('data-copy'))];
+      if (f) copyText(issueMarkdown(f), '已复制 ' + f.id + ' 的完整 Markdown Issue');
+      return;
+    }
+    var qb = e.target.closest('.qb');
+    if (qb) { openFinding(qb.getAttribute('data-fid')); return; }
+    var rid = e.target.closest('.road-id');
+    if (rid) { openFinding(rid.textContent.trim()); return; }
+    var op = e.target.closest('[data-open]');
+    if (op) {
+      e.preventDefault(); e.stopPropagation();
+      openFinding(op.getAttribute('data-open'));
+      return;
+    }
+  });
+
+  // Quadrant tooltip
+  var tip = byId('tip');
+  document.addEventListener('mouseover', function (e) {
+    var g = e.target.closest('.qb');
+    if (!g) { tip.style.display = 'none'; return; }
+    var f = F[idxOf(g.getAttribute('data-fid'))];
+    tip.innerHTML = '<b style="color:#93c5fd">' + f.id + ' · ' + esc(f.prio) + '</b>　<span style="color:#cbd5e1">收益 ' + f.impact + '/5，投入 ' + f.cost + '/3</span><br>' + esc(f.title);
+    tip.style.display = 'block';
+  });
+  document.addEventListener('mousemove', function (e) {
+    if (tip.style.display === 'none') return;
+    var x = e.clientX + 16, y = e.clientY + 16;
+    if (x + 340 > window.innerWidth) x = e.clientX - 350;
+    if (y + 110 > window.innerHeight) y = e.clientY - 115;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  });
+  document.addEventListener('mouseout', function (e) {
+    if (e.target.closest && e.target.closest('.qb')) tip.style.display = 'none';
+  });
+
+  /* ---------- Keyboard & Nav & Progress ---------- */
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (!lb.hidden) { closeLb(); return; }
+      if (drawerOpen) { closeDrawer(); return; }
+    }
+    var tag = (e.target && e.target.tagName) || '';
+    if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+      e.preventDefault();
+      byId('findings').scrollIntoView({ behavior: 'smooth' });
+      setTimeout(function () { byId('q').focus(); }, 250);
+    }
+  });
+
+  var sections = Array.prototype.slice.call(document.querySelectorAll('section.block'));
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav-link'));
+  function onScroll() {
+    var st = window.scrollY || document.documentElement.scrollTop;
+    var h = document.documentElement.scrollHeight - window.innerHeight;
+    byId('progress').style.width = (h > 0 ? (st * 100 / h) : 0).toFixed(1) + '%';
+    var activeId = sections.length ? sections[0].id : '';
+    sections.forEach(function (sec) { if (sec.offsetTop - 120 <= st) activeId = sec.id; });
+    navLinks.forEach(function (a) { a.classList.toggle('active', a.getAttribute('href') === '#' + activeId); });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  /* ---------- Print all findings ---------- */
+  function buildPrintAll() {
+    var el = byId('print-all');
+    if (el.childNodes.length) return;
+    el.innerHTML = '<h2 style="margin:20px 0 10px;border-bottom:2px solid #000;padding-bottom:6px">附录：31 项发现完整明细（打印/PDF 专用）</h2>' +
+      F.map(function (f) {
+        return '<div style="border:1px solid #ccc;border-radius:8px;padding:12px 14px;margin-bottom:12px;break-inside:avoid">' +
+          '<div style="font-size:13px;font-weight:700;color:#444">' + f.id + ' · ' + f.prio + ' · ' + esc(f.cat) + ' · ' + esc(f.conf) + ' · ' + esc(f.days) + '</div>' +
+          '<h3 style="margin:5px 0;font-size:15px">' + esc(f.title) + '</h3>' +
+          '<p style="margin:4px 0"><b>文件：</b>' + esc(f.files.join('；')) + '</p>' +
+          '<p style="margin:4px 0"><b>概述：</b>' + esc(f.summary) + '</p>' +
+          '<p style="margin:4px 0;white-space:pre-wrap"><b>证据：</b>' + esc(f.evidence) + '</p>' +
+          '<p style="margin:4px 0"><b>根因：</b>' + esc(f.root) + '</p>' +
+          '<ul style="margin:4px 0;padding-left:20px">' + f.fix.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' +
+          '<p style="margin:4px 0"><b>测试：</b>' + esc(f.test) + '</p></div>';
+      }).join('');
+  }
+  window.addEventListener('beforeprint', buildPrintAll);
+  byId('btn-print').addEventListener('click', function () { buildPrintAll(); window.print(); });
+  byId('drawer-print').addEventListener('click', function () { buildPrintAll(); window.print(); });
+  byId('btn-jump-search').addEventListener('click', function () {
+    byId('findings').scrollIntoView({ behavior: 'smooth' });
+    setTimeout(function () { byId('q').focus(); }, 260);
+  });
+
+  // Graceful image fallback (no inline handlers)
+  document.querySelectorAll('.shot-img').forEach(function (img) {
+    img.addEventListener('error', function () {
+      img.dataset.failed = '1';
+      img.style.display = 'none';
+      var fb = img.parentNode.querySelector('.shot-fallback');
+      if (fb) fb.style.display = 'flex';
+    });
+    img.addEventListener('load', function () { img.dataset.failed = '0'; });
+  });
+
+  // Open image lightbox via buttons
+  document.querySelectorAll('[data-zoom]').forEach(function (frame) {
+    frame.addEventListener('click', function () {
+      var img = frame.querySelector('img');
+      if (!img || img.dataset.failed === '1') return;
+      lbImg.src = img.currentSrc || img.src;
+      byId('lb-cap').textContent = frame.getAttribute('data-zoom');
+      lb.hidden = false; document.body.style.overflow = 'hidden';
+    });
+  });
+
+  // Hash deep link on load
+  if (location.hash && /^#[A-Z]+-\d+$/.test(location.hash)) {
+    var id = location.hash.slice(1);
+    if (idxOf(id) >= 0) setTimeout(function () { openFinding(id, false); }, 150);
+  }
+})();
+</script>
+</body>
+</html>

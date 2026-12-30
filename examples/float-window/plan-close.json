@@ -1,0 +1,14 @@
+{
+  "doc": "float-demo.as",
+  "ops": [
+    {
+      "op": "link.add",
+      "node": "n_2ip40jy43x",
+      "action": "float.close",
+      "float": {
+        "nodeId": "n_2ip4q4cdxp"
+      }
+    }
+  ],
+  "gate": true
+}

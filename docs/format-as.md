@@ -1,6 +1,8 @@
 # `.as` 工程文件格式 v1.0.0
 
-`.as` 是 Asoar 的正式工程文件：一个 UTF-8 编码、无 BOM、LF 换行、2 空格缩进的 JSON 文件。它同时是桌面端的“保存/打开”格式，也是 CLI 与 MCP 的读写格式。
+`.as` 是 Asoar 的正式工程文件：一个 UTF-8 编码、无 BOM、LF 换行的 JSON 文件（小工程 2 空格缩进，大工程紧凑单行——见第 7 条）。它同时是桌面端的“保存/打开”格式，也是 CLI 与 MCP 的读写格式。
+
+> **给 AI / 自动化脚本的提示**：本页只说明“文件外壳与读写规则”。要生成或修改**能被正常编辑、布局正确、可点击**的原型内容，请先读 [`ai-authoring.md`](ai-authoring.md)（打包版：`asoard guide` 或 MCP 资源 `asr://guide/authoring`），优先通过 MCP 工具或 `asoard run plan.json` 的 ops 修改，不要手写整份 `.as`。机器可读结构见 [`as.schema.json`](as.schema.json)。
 
 ## 1. 顶层结构
 
@@ -16,11 +18,24 @@
   "assets": {},
   "prototype": { "links": [], "variables": [], "varModes": [], "present": {} },
   "styles": {},
-  "meta": { "createdAt": "...", "updatedAt": "...", "appVersion": "0.2.3" }
+  "meta": { "createdAt": "...", "updatedAt": "...", "appVersion": "0.2.3" },
+  "export": {
+    "lastHtml": {
+      "path": "X:/OTC-项目/原型输出/收益凭证产品管理/收益凭证产品管理.html",
+      "dir": "X:/OTC-项目/原型输出/收益凭证产品管理",
+      "fileName": "收益凭证产品管理.html",
+      "exportedAt": "2026-12-29T18:20:31+08:00",
+      "options": { "shell": false, "hotspots": false, "watermark": false },
+      "bytes": 1519561,
+      "appVersion": "0.4.0"
+    }
+  }
 }
 ```
 
-除 `kind` 外，其余字段就是完整的 `AsoarDoc`。字段语义以 `src/model/types.ts` 为准；未知字段在读取时保留，写回时原样输出，便于向后兼容。
+除 `kind` 外，其余字段就是完整的 `AsoarDoc`。**AI 生成/修改前请读 [`ai-authoring.md`](ai-authoring.md)**；字段的机器可读定义见 [`as.schema.json`](as.schema.json)，完整 TypeScript 类型见 `src/model/types.ts`。未知字段在读取时保留，写回时原样输出，便于向后兼容。
+
+**导出位置记忆 `export.lastHtml`（第三十三轮，可选）**：`.as` 顶层记录**最后一次导出单文件 HTML 的本地目录与文件名**，供「覆盖导出 / 一键覆盖」使用——GUI 导出浮层、CLI `asoard export`、MCP `asr_export` 都会读它；导出成功后自动回写（不保留历史，只记最后一条；不修改 `meta.updatedAt`）。旧文件缺省即「未记录」，零迁移。`path` 为权威字段（绝对路径），`dir` / `fileName` 由 `path` 派生并保持三者一致；`options` 是上次实际生效的导出选项（`shell` / `hotspots` / `watermark`，可选 `presenter` / `startFrameId`），下一次覆盖导出默认沿用。`export` 或 `lastHtml` 缺失 / 不合法（相对路径、非 `.html` / `.htm`）一律按「未记录」处理。
 
 必填：
 
@@ -41,6 +56,7 @@
 4. 若目标已存在，先复制为 `<name>.as.bak`（只保留一份）。
 5. `rename` 临时文件到目标路径；失败则删除临时文件，原文件不变。
 6. 不写 BOM；Windows 与 macOS 使用同一字节序列。
+7. **缺省即默认（第二十九轮 O3）**：取默认值的节点字段**不落盘**——`rotation:0`、`visible:true`、`locked:false`、`opacity:1`、`fill:null`、`stroke:null`、`radius:0`、`shadow:"none"`（省约 22% 体积）；读取时自动补回，手写这些字段照旧合法。非默认值（`visible:false`、`radius:8`…）正常写出。**紧凑 / pretty 的统一判定（BUG-01，第三十一轮）**：共享函数 `shouldWriteCompact(doc, {existingCompact})`（`src/model/projectFile.ts`，桌面端与 CLI 共用）——① 磁盘上是紧凑单行 → 继续紧凑；② 节点数 ≥ `COMPACT_NODE_THRESHOLD`（200）→ 写紧凑单行；③ 否则 2 空格缩进。大工程优先体积与读写速度（实测 V5 950 KB → 580 KB，−39%）。
 
 ## 3. 打开与校验
 
@@ -90,6 +106,7 @@
 | `prototype.links[i]` | `then` | 动作队列的后续步骤，字段与连线同构（不含触发与转场） |
 | `prototype.links[i]` | `showhide` / `settext` / `setimage` / `transform` / `list` | 新增动作的参数 |
 | `nodes[x]`（group/frame） | `list` | 简化版列表数据集：`{ datasetId, templateId, rowGap, pageSize, sortKey, sortDir, filterKey, filterOp, filterValue }` |
+| 顶层 `export`（第三十三轮） | `export.lastHtml` | 上次导出单文件 HTML 的位置记忆：`{ path, dir, fileName, exportedAt, options, bytes?, appVersion? }`；见第 1 节，GUI 浮层 / CLI `--last` / MCP `{last:true}` 共用 |
 
 新增动作 id：`show` / `hide` / `toggle` / `settext` / `setimage` / `transform` / `list`；
 新增触发 id：`keydown` / `load`。

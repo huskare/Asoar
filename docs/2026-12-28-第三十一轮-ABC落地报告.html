@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar · 第三十一轮 · AI 操作 .as 的难度与速度：A/B/C 三批落地报告（2026-12-28）</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;--violet:#5b3fd6;--violetbg:#efeaff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1080px;margin:0 auto;padding:34px 24px 90px}
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero h1{margin:8px 0 10px;font-size:26px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:790px;font-size:14.5px;color:#cdd9ec}
+  .hero .tag{display:inline-block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9fc0ff}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:20px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute)}
+  .kpi.ok b{color:var(--ok)} .kpi.warn b{color:var(--warn)} .kpi.brand b{color:var(--brand)}
+  @media (max-width:860px){.kpis{grid-template-columns:1fr 1fr}}
+  h2{font-size:19px;margin:38px 0 8px;letter-spacing:-.01em}
+  h3{font-size:15px;margin:22px 0 6px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-top:12px}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:12px;font-size:13px}
+  th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--soft);font-weight:600;color:var(--ink2);white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.3px;background:var(--soft);
+    border:1px solid var(--line);border-radius:6px;padding:1px 5px}
+  .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .chip{display:inline-block;font-size:11.5px;line-height:1.6;padding:1px 8px;border-radius:999px;white-space:nowrap}
+  .ok{background:var(--okbg);color:var(--ok)} .warn{background:var(--warnbg);color:var(--warn)}
+  .bad{background:var(--badbg);color:var(--bad)} .info{background:var(--violetbg);color:var(--violet)}
+  .grey{background:var(--grey);color:var(--mute)}
+  ul{margin:6px 0 0;padding-left:20px} li{margin:3px 0}
+  .before{color:var(--bad);text-decoration:line-through;text-decoration-color:rgba(217,45,32,.45)}
+  .after{color:var(--ok);font-weight:600}
+  .foot{margin-top:34px;color:var(--mute);font-size:12.5px}
+  pre{background:#0f1524;color:#dfe7f7;border-radius:12px;padding:14px 16px;overflow:auto;font-size:12.3px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="hero">
+    <div class="tag">Asoar · 第三十一轮 · 落地报告</div>
+    <h1>AI 操作 .as 的难度与速度：A / B / C 三批全做</h1>
+    <p>针对 12-28 复测报告里的三批清单（<code style="background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2);color:#e5edff">docs/2026-12-28-AI操作as文件-难度与速度复测及优化空间.html</code>），
+      18 项一次收完；并按你的要求把 <code style="background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2);color:#e5edff">CLN产品档案V5.as</code> 同步修复（重新紧凑落盘），打包并覆盖更新到 <code style="background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2);color:#e5edff">…\Local\Asoar\current</code>。</p>
+    <div class="hint">实测：find 全量 7.80 s → 0.23 s · V5 950 KB → 580 KB · schema 11,733 错 → 0</div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi ok"><b>0.23 s</b><span>find --limit 0（1,612 条）· 原 7.80 s</span></div>
+    <div class="kpi ok"><b>0.27 s</b><span>diff --against last（507 处改动）· 原 6.95 s</span></div>
+    <div class="kpi brand"><b>580,364 B</b><span>V5.as 紧凑落盘 · 原 950,548 B（−39%）</span></div>
+    <div class="kpi brand"><b>0 错</b><span>V5 跑 as.schema.json · 原 11,733</span></div>
+  </div>
+
+  <h2>0 · 一句话</h2>
+  <div class="card">
+    速度上唯一的尾巴（<code>O(命中×N)</code> 索引重建）拔掉了；上下文入口做了三处瘦身（<code>guide --short</code> / <code>ops &lt;名字&gt;</code> / <code>inspect --brief</code> + <code>--node</code>）；
+    「改完怎么确认」补上了（<code>diff --against last</code>、<code>asr_diff</code> / <code>asr_undo</code>、<code>export --gate</code> 退出码 2、<code>fix --repair</code> 真的修悬空子引用）；
+    口径全部对齐（门禁 14 项、预设 54、动作 25、guide 章节补齐 §16–§18、schema 与现状一致）。
+  </div>
+
+  <h2>1 · 批次 A：速度 + 定位 + 报错</h2>
+  <table>
+    <tr><th>项</th><th>做了什么</th><th>实测</th></tr>
+    <tr>
+      <td><b>PERF-01</b><br/>索引穿参</td>
+      <td><code>query.ts</code> 的 <code>parentOf</code> / <code>ancestorsOfNode</code> / <code>frameOfNode</code> / <code>pathOf</code> / <code>shortPath</code> 收一个可选的 <code>TreeIndex</code>；<code>findNodes</code> / <code>nodeDetail</code> / <code>diffDocs</code> / <code>formatDiff</code> 各建一次索引透传（原来每个命中 / 每个变更节点都 <code>treeIndex(doc)</code> 重建一次）。</td>
+      <td class="num">find 全量 <span class="before">7.80 s</span> → <span class="after">0.23 s</span><br/>find text <span class="before">4.00 s</span> → <span class="after">0.24 s</span><br/>diff <span class="before">6.95 s</span> → <span class="after">0.27 s</span></td>
+    </tr>
+    <tr>
+      <td><b>N-01</b><br/>子树视角</td>
+      <td><code>asoard inspect &lt;file&gt; --node &lt;id&gt; [--depth N]</code>（<code>containerDetail</code>）：以任意容器为根（浮窗根 / 面板 / 表格），带 <code>path</code> / <code>parent</code> / <code>tags</code> / <code>totals</code>；<code>asr_inspect {node}</code> 同步。</td>
+      <td class="num">看 204 节点的 <code>G.dlg.genPick</code>：<br/><span class="before">53,240 B</span>（整帧）→ <span class="after">16,019 B</span>（--node --depth 4 --brief）</td>
+    </tr>
+    <tr>
+      <td><b>N-02</b><br/>对比上一版</td>
+      <td><code>asoard diff &lt;新.as&gt; --against last</code>（取 <code>.asoard/snapshots/</code> 最近一份留档）；<code>readDocLoose</code> 允许直接读快照 <code>.json</code>（不再被扩展名 <code>E_VALIDATE</code> 拦下）；MCP 新增 <code>asr_diff</code>。</td>
+      <td class="num">「改完和上一版比」从走不通 → <span class="after">0.27 s</span></td>
+    </tr>
+    <tr>
+      <td><b>N-03</b><br/>必填参数校验</td>
+      <td><code>runOp</code> 前按 <code>OP_SPECS</code> 校验必填（别名表对上 <code>op.a ?? op.b</code> 的写法），并识别未知字段给「你是不是想写 X」。</td>
+      <td>以前：<code>E_NOT_FOUND · 节点不存在：(空)</code><br/>现在：<code>E_ARGS · node.update 缺少必填参数 node（收到未知字段 id）</code>，hint <code>你是不是想写：id → node？</code></td>
+    </tr>
+  </table>
+
+  <h2>2 · 批次 B：体积 + 门禁 + schema</h2>
+  <table>
+    <tr><th>项</th><th>做了什么</th><th>效果</th></tr>
+    <tr>
+      <td><b>BUG-01</b><br/>紧凑落盘统一</td>
+      <td>共享判定 <code>shouldWriteCompact(doc,{existingCompact})</code>（<code>src/model/projectFile.ts</code>，阈值 <code>COMPACT_NODE_THRESHOLD=200</code>）：桌面端 <code>App.tsx</code> 与 CLI <code>writeDoc</code> 用同一条规则；另加 <code>asoard fix &lt;file&gt; --repack</code> 给旧文件立刻瘦身（语义不变）。</td>
+      <td class="num">V5.as <span class="before">950,548 B</span> → <span class="after">580,364 B</span>（−39%）</td>
+    </tr>
+    <tr>
+      <td><b>DOC-03</b><br/>schema 对齐</td>
+      <td><code>SceneNode.required</code> 去掉 8 个「缺省即默认」字段；<code>TextStyle</code> 只要求 <code>content</code>；表格列 <code>align</code> 不再必填；连线 <code>transition</code> 可省；w/h 上限 4000→20000；数据集 <code>source</code> 不锁枚举。</td>
+      <td class="num">V5 校验 <span class="before">11,733 错</span> → <span class="after">0 错</span></td>
+    </tr>
+    <tr>
+      <td><b>BUG-03</b><br/>门禁退出码</td>
+      <td><code>asoard export --gate</code> 查出阻断项 → 退出码 2（以前算了 <code>blocked</code> 仍 return 0）。</td>
+      <td>实测：有阻断的副本 <span class="after">exit 2</span>，干净的 V5 <span class="after">exit 0</span></td>
+    </tr>
+    <tr>
+      <td><b>BUG-04</b><br/>修悬空子引用</td>
+      <td><code>fix --repair</code> 顺手把 <code>children</code> 里指向已删节点的 id 清掉（<code>repaired.danglingChildren</code>）。</td>
+      <td>造一个假子引用 → <code>danglingChildren:1</code> 修掉</td>
+    </tr>
+    <tr>
+      <td><b>PERF-03</b><br/>空跑不写盘</td>
+      <td><code>fix --repair</code> 没东西可修 → <code>saved:false</code>，不动 mtime、不留档。</td>
+      <td>第二次跑：<code>note:「结构已一致，未写盘」</code></td>
+    </tr>
+    <tr>
+      <td><b>BUG-02</b><br/>报错码</td>
+      <td><code>inspect --frame</code> 不存在 → <code>E_NOT_FOUND</code> + 候选画板 id（原 <code>E_INTERNAL</code>）。</td>
+      <td>—</td>
+    </tr>
+  </table>
+
+  <h2>3 · 批次 C：上下文 + 确认 + 口径</h2>
+  <table>
+    <tr><th>项</th><th>做了什么</th><th>效果</th></tr>
+    <tr>
+      <td><b>AI-01</b><br/>自动工作区</td>
+      <td>没给 <code>--workspace</code> 且文件参数在别的目录 → 自动把工作区切到那（向上找 <code>.asoard</code> / <code>AGENTS.md</code>），stderr 提示一行。</td>
+      <td>在仓库里跑 <code>asoard inspect X:/…/V5.as</code> 不再 <code>E_PATH</code></td>
+    </tr>
+    <tr>
+      <td><b>AI-03</b><br/>上下文瘦身</td>
+      <td><code>asoard guide --short</code>（MCP <code>asr://guide/short</code>）= §0 铁律 + §1 工作流 + §10 交付清单；<code>asoard ops &lt;名字或前缀&gt;</code>。</td>
+      <td class="num">guide <span class="before">72,465 B</span> → <span class="after">13,172 B</span>（18%）<br/>ops 全量 42,876 B → <code>ops table</code> <span class="after">2,820 B</span></td>
+    </tr>
+    <tr>
+      <td><b>PERF-02</b><br/>--brief</td>
+      <td><code>inspect --brief</code>（CLI + <code>asr_inspect {brief:true}</code>）：只留 id/type/name/文案/摘要/显隐，去掉 x/y/w/h/fill/styleId/fontSize。</td>
+      <td class="num">整帧 <span class="before">53,240 B</span> → <span class="after">32,630 B</span>；弹框子树 16 KB</td>
+    </tr>
+    <tr>
+      <td><b>AI-04</b><br/>MCP 补 diff/undo</td>
+      <td><code>asr_diff {against:"last"|路径,limit}</code>、<code>asr_undo</code>（回退后自动重载会话）。</td>
+      <td>MCP 工具 <b>15 → 17</b> 个</td>
+    </tr>
+    <tr>
+      <td><b>N-05</b><br/>工程地图</td>
+      <td><code>asoard map &lt;file.as&gt; [--json]</code>：帧 / 浮窗 / 面板 / 表格 / 数据集 / 控件分型 / 连线分动作（id+名字+路径）。</td>
+      <td class="num"><span class="after">2,845 B</span>（原需求「≈3 KB」）</td>
+    </tr>
+    <tr>
+      <td><b>N-04</b><br/>工作区口径</td>
+      <td>AGENTS.md 的规模数字改为真实数字并注明「以 <code>asoard map</code> 为准」；工作区根放 <code>asoard.cmd</code>（不必进 PATH）；README 用脚本整份刷新（模板 <code>t=20261228-1</code>，18 条命令 / 17 个 MCP 工具）。</td>
+      <td class="num">AGENTS.md 23,811 B · README.md 15,679 B</td>
+    </tr>
+    <tr>
+      <td><b>DOC-01/02/04/05/06</b></td>
+      <td>门禁 14 项（guide §10 列全 + tools.ts）；预设 54（tools.ts / authoring.ts）；动作 25 种（guide §7.2 / asr_link）；<code>--states</code> 示例改「标签=步骤+步骤」；guide 章节补齐 §16/§17/§18（原 18/19/20 跳号）+ 新增 §18.8 本轮速查。</td>
+      <td><span class="chip ok">已对齐</span></td>
+    </tr>
+  </table>
+
+  <h2>4 · 同步修复 CLN产品档案V5.as</h2>
+  <div class="card">
+    <ul>
+      <li><b>结构体检</b>：<code>asoard fix V5.as --repair --dry</code> → parentId 不一致 0 / 游离 0 / 悬空子引用 0；<code>--prune</code> 悬空引用 0。</li>
+      <li><b>紧凑落盘</b>：<code>asoard fix V5.as --repack</code> → <b>950,548 B → 580,364 B</b>（旧版自动留档 <code>.asoard/snapshots/CLN产品档案V5.as.2026-12-28T05-48-15-921Z.json</code>，可 <code>asoard undo</code>）。</li>
+      <li><b>语义校验</b>：<code>asoard diff V5.as --against last</code> → <b>语义无差异</b>（节点 / 连线 / 数据集 / 样式 / 顶层全 0 变化）—— 只是格式变了。</li>
+      <li><b>门禁</b>：<code>asoard gate</code> → 13 PASS + 1 warn（<code>datasets：1 个数据集没人引用：CLN操作记录</code>，12-25 第七轮起就有的历史遗留），0 阻断。</li>
+      <li><b>能打开</b>：① 用打包后的 <code>win-unpacked\Asoar.exe</code> 与 <code>…\Local\Asoar\current\Asoar.exe</code> 分别带 <code>CLN产品档案V5.as</code> 启动，CDP 读到标题 <code>CLN产品档案V5.as — Asoar</code>、画布已渲染、状态行「已打开（与磁盘一致）」；② <code>asoard export</code> 重新生成 <code>CLN产品档案V5.html</code>（839,615 B）并用 <code>asoard shot</code> 截图复验列表页首屏正常。</li>
+    </ul>
+  </div>
+
+  <h2>5 · 打包与覆盖更新</h2>
+  <table>
+    <tr><th>项</th><th>结果</th></tr>
+    <tr><td>打包（<code>npm run dist:win</code>，<code>ASOAR_OUT=release-r31</code>；release 目录被占用的老坑）</td>
+        <td>EXE <b>105,849,259 B（100.9 MB）</b> + ZIP <b>136,971,471 B（130.6 MB）</b>，产物校验通过；<code>ProductVersion/FileVersion = 0.4.0</code></td></tr>
+    <tr><td>包内验证（app.asar）</td>
+        <td>renderer 含 <code>compact:zw(j.doc)</code>（shouldWriteCompact）；<code>asoard.cjs</code> 含 <code>--against</code> / <code>guide/short</code> / <code>repack</code> / <code>asoard map</code></td></tr>
+    <tr><td>归档</td><td>旧 0.4.0（12-25）→ <code>installer-build/archive/*-20261225-1511.*</code>；新包 → <code>installer-build/</code>（SHA256 与 release-r31 一致）</td></tr>
+    <tr><td>覆盖更新 <code>…\Local\Asoar\current</code></td>
+        <td>旧 → <code>current.bak-20261228-135543</code>；新 = ZIP 解压（<code>app.asar</code> / <code>Asoar.exe</code> 与 release-r31 哈希一致）；保留 <code>Asoar.exe - 快捷方式.lnk</code>；<code>install-source.txt</code> 指向新构建</td></tr>
+    <tr><td>部署后冒烟</td><td><code>current\Asoar.exe</code> 打开 V5.as → 标题 <code>CLN产品档案V5.as — Asoar</code>、canvas 渲染 OK</td></tr>
+  </table>
+
+  <h2>6 · 回归</h2>
+  <div class="card">
+    <ul>
+      <li><code>npm run typecheck</code> / <code>npm run build</code>（renderer + electron + cli）通过（构建时需把 TEMP 指到项目内，系统 %TEMP% 不可靠）。</li>
+      <li><code>verify:readme</code> 15/15 · <code>verify:r12:cli</code> 15/15 · <code>verify:r12:mcp</code> 10/10 · <code>verify:r25</code> 全通过 · <code>verify:version</code> 5/5 · <code>verify:as</code>（桌面 open/save）22/22。</li>
+      <li><code>verify:form</code> 仍红（12-25 审计已记「测试失真」，与本轮无关）。</li>
+      <li>MCP 探针：<code>asr_inspect {node, brief}</code>、<code>asr_diff {against:"last"}</code>、<code>asr_undo</code>、<code>asr://guide/short</code> 均按预期；<code>asr_batch</code> 的必填校验不会误伤别名 / 平铺写法（<code>control.set.patch</code> 等已放进白名单）。</li>
+    </ul>
+  </div>
+
+  <h2>7 · 本轮改动文件</h2>
+  <pre>src/cli/core/query.ts        PERF-01 索引穿参（5 个签名 + find/nodeDetail 透传）
+src/cli/core/diff.ts         PERF-01 透传 + formatDiff 复用一个 idx
+src/cli/core/ops.ts          N-03 必填校验（别名表 / 未知字段提示 / 白名单）
+src/cli/core/inspect.ts      N-01 containerDetail · PERF-02 brief · BUG-02 E_NOT_FOUND · N-05 docMap/formatMap
+src/cli/core/io.ts           BUG-01 shouldWriteCompact · N-02 readDocLoose/snapshotFiles/lastSnapshot
+src/cli/core/guide.ts        AI-03 短版规范（新增）
+src/cli/index.ts             AI-01 自动 workspace · --node/--brief/--against/--short/ops 过滤 · map · --repack · export --gate exit 2 · fix
+src/model/projectFile.ts     BUG-01 COMPACT_NODE_THRESHOLD / shouldWriteCompact
+src/ui/App.tsx               BUG-01 桌面端保存也用 shouldWriteCompact
+src/mcp/tools.ts             asr_diff / asr_undo · asr_inspect {node,brief} · asr://guide/short · 数量口径
+src/mcp/authoring.ts         预设 54 / 短版 / SERVER_INSTRUCTIONS 补 asr_diff·asr_undo·map
+src/shared/workspaceReadme.ts 模板 20261228-1：18 条命令 / 17 个 MCP 工具 / 新参数
+docs/as.schema.json          DOC-03 required 对齐（11,733 错 → 0）
+docs/ai-authoring.md         章节补齐 §16/§17/§18、门禁 14 项、动作 25 种、§18.8 速查
+docs/format-as.md            缩进口径（shouldWriteCompact）
+CHANGELOG.md                 第三十一轮条目
+scripts/verify-workspace-readme.cjs / verify-r12-mcp.cjs   断言同步
+X:\OTC-项目\原型-Asoar\      AGENTS.md（数字 + 以 map 为准）· README.md（脚本刷新）· asoard.cmd · 原型输出\CLN产品档案\V5.as / .html / -说明.md（§九）</pre>
+
+  <div class="foot">
+    Asoar · 第三十一轮 · 2026-12-28 · 实测环境：Windows（node v24）· 对象：CLN产品档案V5.as（580,364 B / 1,612 节点 / 97 连线 / gate 13 PASS + 1 warn）。
+  </div>
+</div>
+</body>
+</html>

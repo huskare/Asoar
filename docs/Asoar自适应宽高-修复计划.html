@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Asoar 自适应宽高 · 修复计划</title>
+<style>
+:root{
+  --bg:#f4f6fa; --card:#ffffff; --ink:#162033; --ink2:#46536b; --ink3:#7a879c;
+  --line:#e2e8f2; --line2:#eef2f8; --brand:#2f63e8; --brand-soft:#eaf0ff;
+  --ok:#0f8a5f; --ok-soft:#e7f6ef; --warn:#b4690e; --warn-soft:#fff4e5;
+  --danger:#c43c3c; --danger-soft:#fdeeee; --violet:#6a4bd8; --violet-soft:#f0ecff;
+  --radius:14px; --shadow:0 8px 28px rgba(22,32,51,.06);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  font-size:14px;line-height:1.7;-webkit-font-smoothing:antialiased}
+a{color:var(--brand);text-decoration:none}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px 80px}
+/* ===== 顶部 ===== */
+.hero{padding:54px 0 30px;position:relative;overflow:hidden}
+.hero:before{content:"";position:absolute;right:-160px;top:-180px;width:520px;height:520px;border-radius:50%;
+  background:radial-gradient(circle,rgba(47,99,232,.12),transparent 68%);pointer-events:none}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.08em;
+  color:var(--brand);background:var(--brand-soft);padding:5px 12px;border-radius:99px}
+.eyebrow i{width:6px;height:6px;border-radius:50%;background:var(--brand);display:block}
+h1{font-size:38px;line-height:1.25;margin:18px 0 10px;letter-spacing:-.02em}
+.hero p.lead{max-width:760px;font-size:15.5px;color:var(--ink2);margin:0}
+.meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.meta span{font-size:12.5px;color:var(--ink2);background:#fff;border:1px solid var(--line);
+  border-radius:99px;padding:5px 13px;display:inline-flex;align-items:center;gap:6px}
+.meta b{color:var(--ink);font-weight:600}
+/* ===== 导航 ===== */
+.nav{position:sticky;top:0;z-index:20;background:rgba(244,246,250,.88);backdrop-filter:blur(10px);
+  border-bottom:1px solid rgba(226,232,242,.9);margin-bottom:26px}
+.nav-in{max-width:1180px;margin:0 auto;padding:10px 28px;display:flex;gap:6px;overflow-x:auto}
+.nav a{white-space:nowrap;font-size:13px;color:var(--ink2);padding:6px 11px;border-radius:8px}
+.nav a:hover{background:#fff;color:var(--brand)}
+/* ===== 通用 ===== */
+section{scroll-margin-top:64px;margin-top:34px}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+.sec-num{font-size:12px;font-weight:800;color:var(--brand);letter-spacing:.08em;
+  font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.sec-head h2{font-size:21px;margin:0;letter-spacing:-.01em}
+.sec-head .sub{color:var(--ink3);font-size:13px;margin-left:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.pad{padding:22px 24px}
+.muted{color:var(--ink2)}
+.small{font-size:12.5px}
+.callout{display:flex;gap:12px;padding:16px 18px;border-radius:12px;border:1px solid #cddcff;
+  background:linear-gradient(135deg,#f3f7ff,#fbfdff);margin:18px 0}
+.callout .ico{flex:0 0 28px;height:28px;border-radius:8px;background:var(--brand);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.callout strong{display:block;margin-bottom:2px}
+.callout p{margin:0;color:var(--ink2);font-size:13.5px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:860px){.grid3,.grid2,.grid4{grid-template-columns:1fr 1fr}.hero h1{font-size:30px}}
+@media(max-width:560px){.grid3,.grid2,.grid4{grid-template-columns:1fr}.wrap{padding:0 16px 60px}}
+/* ===== 结论 ===== */
+.verdict{display:grid;grid-template-columns:1.25fr .75fr;gap:16px;align-items:stretch}
+@media(max-width:860px){.verdict{grid-template-columns:1fr}}
+.verdict-main{padding:24px 26px}
+.verdict-main h3{margin:0 0 8px;font-size:19px}
+.verdict-main p{margin:0;color:var(--ink2)}
+.verdict-main .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chip{font-size:12px;padding:4px 10px;border-radius:99px;background:#f2f5fb;color:var(--ink2);border:1px solid var(--line2)}
+.chip.blue{background:var(--brand-soft);color:var(--brand);border-color:#d5e1ff}
+.verdict-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{padding:15px 16px}
+.stat .num{font-size:24px;font-weight:750;letter-spacing:-.02em;line-height:1.2}
+.stat .lbl{font-size:12px;color:var(--ink3);margin-top:3px}
+.stat.ok .num{color:var(--ok)} .stat.warn .num{color:var(--warn)} .stat.blue .num{color:var(--brand)}
+/* ===== 现状卡 ===== */
+.cap{padding:18px 20px;position:relative}
+.cap .tag{display:inline-flex;font-size:11px;font-weight:700;border-radius:6px;padding:2px 8px;margin-bottom:10px}
+.tag.have{background:var(--ok-soft);color:var(--ok)} .tag.gap{background:var(--warn-soft);color:var(--warn)}
+.cap h4{margin:0 0 6px;font-size:15px}
+.cap p{margin:0;color:var(--ink2);font-size:13px}
+.cap .code{margin-top:10px;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--ink3);
+  background:#f7f9fc;border-radius:6px;padding:5px 8px;display:inline-block}
+/* ===== 表格 ===== */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:#fff}
+table.data{width:100%;border-collapse:collapse;min-width:760px;font-size:13px}
+table.data th{text-align:left;font-weight:650;color:var(--ink2);background:#f8fafd;padding:11px 14px;
+  border-bottom:1px solid var(--line);white-space:nowrap}
+table.data td{padding:13px 14px;border-bottom:1px solid var(--line2);vertical-align:top;color:var(--ink2)}
+table.data tr:last-child td{border-bottom:0}
+table.data td:first-child{color:var(--ink);font-weight:600;white-space:nowrap}
+table.data code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:#f3f6fb;
+  padding:1px 5px;border-radius:4px;color:#3f506d}
+.badge{display:inline-block;font-size:11px;font-weight:650;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.badge.no{background:var(--danger-soft);color:var(--danger)}
+.badge.mid{background:var(--warn-soft);color:var(--warn)}
+.badge.new{background:var(--brand-soft);color:var(--brand)}
+/* ===== 痛点 ===== */
+.pain{padding:16px 18px;background:#fff;border:1px solid var(--line);border-radius:12px}
+.pain b{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-bottom:5px}
+.pain b .dot{width:20px;height:20px;border-radius:6px;background:var(--warn-soft);color:var(--warn);
+  display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800}
+.pain p{margin:0;color:var(--ink2);font-size:12.8px}
+/* ===== 交互演示 ===== */
+.demo{padding:0;overflow:hidden}
+.demo-bar{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--line2);
+  background:#fbfcff}
+.demo-bar label{font-size:12.5px;color:var(--ink2);display:inline-flex;align-items:center;gap:8px}
+.demo-bar input[type=range]{accent-color:var(--brand);width:130px}
+.demo-bar .val{font-family:ui-monospace,Consolas,monospace;color:var(--brand);font-weight:700;min-width:48px}
+.demo-bar .spacer{flex:1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.seg button{border:0;background:#fff;padding:5px 11px;font-size:12px;color:var(--ink2);cursor:pointer;font-family:inherit}
+.seg button.on{background:var(--brand);color:#fff}
+.demo-body{display:grid;grid-template-columns:1.35fr .65fr;gap:0}
+@media(max-width:900px){.demo-body{grid-template-columns:1fr}}
+.stage{padding:22px;background:
+  radial-gradient(circle at 1px 1px,rgba(130,150,190,.14) 1px,transparent 0) 0 0/16px 16px,#f8fafd;min-height:360px}
+.stage-title{font-size:12px;color:var(--ink3);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.stage-title:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--brand)}
+.demo-block{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px;
+  box-shadow:0 2px 8px rgba(22,32,51,.03)}
+.demo-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.demo-field{display:flex;align-items:center;gap:8px;margin-top:14px}
+.demo-label{font-size:var(--demo-fs,13px);color:#3b475c;white-space:nowrap}
+.demo-btn{height:var(--demo-ctlh,32px);border-radius:var(--demo-radius,6px);background:#2f63e8;color:#fff;
+  border:0;font-size:var(--demo-fs,13px);font-weight:600;padding:0 14px;white-space:nowrap;
+  display:inline-flex;align-items:center;justify-content:center;overflow:hidden;text-overflow:ellipsis;
+  transition:width .2s ease,height .2s ease;box-sizing:border-box;font-family:inherit}
+.demo-btn.ghost{background:#fff;color:#2f63e8;border:1px solid #b9cbf5}
+.demo-btn.soft{background:#eef3ff;color:#2f4b9a}
+.demo-input-box{height:var(--demo-ctlh,32px);border:1px solid #cfd8e6;border-radius:var(--demo-radius,6px);
+  display:inline-flex;align-items:center;padding:0 10px;background:#fff;color:#9aa6b8;font-size:var(--demo-fs,13px);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:width .2s ease;box-sizing:border-box}
+.demo-input-box.filled{color:#1f2a3d}
+.demo-text-wrap{margin-top:12px;display:flex;gap:12px;align-items:flex-start}
+.demo-text{width:280px;max-width:100%;font-size:var(--demo-fs,13px);line-height:1.5;color:#253047;
+  border-left:3px solid #c9d7ff;padding-left:10px;word-break:break-word;overflow:hidden;transition:height .2s ease}
+.demo-measure{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--ink3);
+  background:#f2f5fb;border-radius:5px;padding:2px 6px;white-space:nowrap}
+.metric-strip{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.metric-strip .m{font-size:11.5px;color:var(--ink2);background:#f6f8fc;border:1px solid var(--line2);
+  border-radius:7px;padding:3px 8px}
+.metric-strip .m b{color:var(--ink);font-family:ui-monospace,Consolas,monospace}
+/* 模拟右栏 */
+.panel{margin:0;border-radius:0;border:0;border-left:1px solid var(--line2);background:#fff;padding:18px 18px 20px}
+.panel h4{margin:0 0 10px;font-size:13px;color:var(--ink2);font-weight:650}
+.pcard{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;background:#fff}
+.pcard .ptitle{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:650;margin-bottom:8px}
+.pcard .ptitle .style-ref{font-size:11px;font-weight:500;color:var(--brand);background:var(--brand-soft);
+  border-radius:5px;padding:1px 6px}
+.switch-row{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-top:1px dashed var(--line2)}
+.switch-row:first-of-type{border-top:0}
+.switch-row span{font-size:12.5px;color:var(--ink2)}
+.switch{position:relative;width:34px;height:19px;border-radius:99px;background:#ccd5e3;border:0;cursor:pointer;
+  transition:background .18s;flex:0 0 auto;padding:0}
+.switch:after{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff;
+  transition:transform .18s;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.switch.on{background:var(--brand)}
+.switch.on:after{transform:translateX(15px)}
+.readonly-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.readonly{border:1px solid var(--line2);background:#f8fafd;border-radius:7px;padding:6px 8px}
+.readonly .k{font-size:10.5px;color:var(--ink3)}
+.readonly .v{font-family:ui-monospace,Consolas,monospace;font-size:12px;font-weight:650;color:var(--ink)}
+.note-line{font-size:11.5px;color:var(--ink3);margin-top:9px;line-height:1.55}
+/* 表格演示 */
+.demo-table-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:10px}
+.demo-table-head strong{font-size:12.5px}
+.demo-table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:9px;background:#fff}
+table.demo-table{border-collapse:collapse;font-size:12px;width:100%}
+table.demo-table.fixed{table-layout:fixed}
+table.demo-table.fluid{table-layout:auto;width:max-content;min-width:100%}
+table.demo-table th,table.demo-table td{padding:9px 12px;border-bottom:1px solid var(--line2);
+  text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.demo-table th{background:#f8fafd;color:var(--ink2);font-weight:650}
+table.demo-table tr:last-child td{border-bottom:0}
+table.demo-table td.ellipsis{max-width:150px}
+/* ===== 方案图 ===== */
+.flow{display:grid;grid-template-columns:1fr 28px 1fr 28px 1fr;gap:0;align-items:stretch}
+@media(max-width:800px){.flow{grid-template-columns:1fr;gap:8px}.flow .arrow{transform:rotate(90deg);justify-self:center}}
+.flow-box{padding:16px 17px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.flow-box .ftag{font-size:10.5px;font-weight:800;letter-spacing:.08em;color:var(--brand);margin-bottom:5px}
+.flow-box h4{margin:0 0 6px;font-size:14px}
+.flow-box p{margin:0;font-size:12.5px;color:var(--ink2)}
+.flow-box ul{margin:8px 0 0;padding-left:16px;font-size:12px;color:var(--ink2)}
+.flow-box li{margin:2px 0}
+.arrow{display:flex;align-items:center;justify-content:center;color:#9db2dd;font-size:18px}
+/* ===== code ===== */
+pre.code{margin:0;background:#111a2b;color:#d5e1fa;border-radius:11px;padding:16px 18px;overflow-x:auto;
+  font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;line-height:1.65}
+pre.code .k{color:#8fb6ff} pre.code .s{color:#a9e3b4} pre.code .c{color:#7787a3} pre.code .n{color:#ffc98a}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:12px;color:var(--ink2)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+/* ===== 规则清单 ===== */
+.rule-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(max-width:760px){.rule-grid{grid-template-columns:1fr}}
+.rule{padding:14px 16px;border:1px solid var(--line);border-radius:11px;background:#fff}
+.rule b{font-size:13px;display:block;margin-bottom:4px}
+.rule p{margin:0;font-size:12.5px;color:var(--ink2)}
+.rule .rec{display:inline-block;font-size:10.5px;font-weight:700;color:var(--ok);background:var(--ok-soft);
+  border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+/* ===== 阶段 ===== */
+.phase{display:grid;grid-template-columns:64px 1fr;gap:16px;padding:18px 20px;border-bottom:1px solid var(--line2)}
+.phase:last-child{border-bottom:0}
+.phase .pno{font-family:ui-monospace,Consolas,monospace;font-size:12px;font-weight:800;color:var(--brand);
+  background:var(--brand-soft);height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center}
+.phase h4{margin:0 0 4px;font-size:14.5px}
+.phase p{margin:0 0 6px;font-size:12.8px;color:var(--ink2)}
+.phase .files{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#50617e;line-height:1.7}
+.phase .files code{background:#f4f7fc;border:1px solid var(--line2);border-radius:4px;padding:1px 5px;margin:0 2px 2px 0;display:inline-block}
+.phase .accept{font-size:12px;color:var(--ok);margin-top:7px}
+/* ===== 验收 ===== */
+.check-list{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px}
+@media(max-width:760px){.check-list{grid-template-columns:1fr}}
+.check{display:flex;gap:9px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line2);font-size:12.8px;color:var(--ink2)}
+.check .box{flex:0 0 16px;height:16px;border:1.5px solid #a9b8d0;border-radius:4px;margin-top:3px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px}
+.check.done .box{background:var(--ok);border-color:var(--ok)}
+.check.done .box:after{content:"✓"}
+.check b{color:var(--ink);font-weight:600}
+/* ===== 决策 ===== */
+.decision{padding:16px 18px;border:1px solid #f0d9b5;border-radius:12px;background:#fffdf8}
+.decision h4{margin:0 0 5px;font-size:13.5px;display:flex;align-items:center;gap:8px}
+.decision h4 .rec-badge{font-size:10.5px;background:var(--ok-soft);color:var(--ok);padding:1px 6px;border-radius:4px}
+.decision p{margin:0;font-size:12.5px;color:var(--ink2)}
+.footer{margin-top:42px;padding-top:18px;border-top:1px solid var(--line);color:var(--ink3);font-size:12px;
+  display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="nav-in">
+    <a href="#summary">结论</a>
+    <a href="#status">现状与缺口</a>
+    <a href="#demo">效果预览</a>
+    <a href="#solution">方案设计</a>
+    <a href="#matrix">组件覆盖</a>
+    <a href="#rules">联动规则</a>
+    <a href="#phases">实施阶段</a>
+    <a href="#accept">验收与决策</a>
+  </div>
+</div>
+
+<div class="wrap">
+  <header class="hero">
+    <span class="eyebrow"><i></i>ASOAR · 修复计划</span>
+    <h1>组件自适应宽度 / 高度</h1>
+    <p class="lead">给每个组件一套统一的「按内容尺寸」规则：按钮、输入框、文本、表格文案变长时自动撑开，单行组件不再折行；样式表调整字号或内边距后，所有开启自适应的组件自动跟随，不再逐个人工调宽。</p>
+    <div class="meta">
+      <span>日期 <b>2026-12-23</b></span>
+      <span>阶段 <b>计划评审 · 待确认</b></span>
+      <span>范围 <b>编辑器 / .as 模型 / 导出 / CLI</b></span>
+      <span>参考项目 <b>CLN产品档案V5.as</b></span>
+    </div>
+  </header>
+
+  <!-- ===== 结论 ===== -->
+  <section id="summary">
+    <div class="verdict">
+      <div class="card verdict-main">
+        <h3>不是从零加功能，而是把三套局部能力收拢成一套统一规则</h3>
+        <p>Asoar 已有文字度量、文本自动高度、按钮随文字宽度、表格智能列宽。缺的不是「能不能量」，而是<strong>统一入口、统一口径、样式联动和运行时自动重算</strong>。本次不重写渲染器，只在现有度量能力上增加一层「尺寸求解器」。</p>
+        <div class="chips">
+          <span class="chip blue">统一属性：自适应宽度 / 高度</span>
+          <span class="chip">组件度量器注册表</span>
+          <span class="chip">单行不换行</span>
+          <span class="chip">样式槽位变更批量重算</span>
+          <span class="chip">表格列宽 / 行高联动</span>
+          <span class="chip">旧文档零迁移</span>
+        </div>
+      </div>
+      <div class="verdict-stats">
+        <div class="card stat ok"><div class="num">3 项</div><div class="lbl">现有局部能力可复用</div></div>
+        <div class="card stat warn"><div class="num">0 套</div><div class="lbl">跨组件统一尺寸规则</div></div>
+        <div class="card stat blue"><div class="num">11 类</div><div class="lbl">基础控件纳入覆盖</div></div>
+        <div class="card stat"><div class="num">0</div><div class="lbl">未开启时旧文档几何变化</div></div>
+      </div>
+    </div>
+    <div class="callout">
+      <div class="ico">!</div>
+      <div>
+        <strong>关键结论</strong>
+        <p>当前「按钮随文字」已经存在，但藏在绑定样式后会折叠的「按钮兼容」区里，且只有按钮支持；「单行输入框 / 单行输入·文本 / 表格」都没有自动宽度，表格智能列宽还是一次性按钮。修复后右栏每一项组件都出现统一的「自适应」开关，<strong>样式表负责外观，尺寸自适应负责几何</strong>，两者解耦但联动。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 现状 ===== -->
+  <section id="status">
+    <div class="sec-head"><span class="sec-num">01</span><h2>现状与缺口</h2><span class="sub">基于当前 Asoar 源码核对</span></div>
+    <div class="grid3">
+      <div class="card cap">
+        <span class="tag have">已有 · 仅基础文本</span>
+        <h4>文本自动高度 <code>text.autoH</code></h4>
+        <p>开启后按度量撑高，但只增不减；没有自动宽度，文本默认 <code>white-space: pre-wrap</code> 仍会折行。入口只在文字属性面板。</p>
+        <span class="code">textMetrics.syncAutoHeight · 无 autoW</span>
+      </div>
+      <div class="card cap">
+        <span class="tag have">已有 · 仅按钮</span>
+        <h4>按钮宽度模式 <code>ctl.widthMode</code></h4>
+        <p>支持固定 / 随文字 / 撑满三态，随文字会按「文本宽 + 2×padX」计算；但只有按钮有，而且绑定样式后所在的兼容折叠区默认收起。</p>
+        <span class="code">fixed / auto / block · 仅 button</span>
+      </div>
+      <div class="card cap">
+        <span class="tag have">已有 · 手动一次性</span>
+        <h4>表格智能列宽</h4>
+        <p>已能按表头 + 全部数据行（含状态圆点、操作动作）量列宽，但只是面板上的一个「智能匹配」动作；数据变化、样式变化不会自动重算，行高固定。</p>
+        <span class="code">tableFormat.autoFitWidthsFor · 非响应式</span>
+      </div>
+    </div>
+
+    <div style="margin-top:16px" class="tbl-wrap">
+      <table class="data">
+        <thead><tr><th>组件</th><th>现在怎么处理宽度</th><th>文字变长后的表现</th><th>缺口</th></tr></thead>
+        <tbody>
+          <tr><td>基础文本 / 形状文字</td><td>固定 w，<code>pre-wrap</code> 自动折行；可开 <code>autoH</code></td><td>折成多行、高度不涨就溢出，右下角有溢出提示</td><td><span class="badge no">缺</span> 自动宽度与单行不换行</td></tr>
+          <tr><td>按钮（含图标按钮）</td><td>固定宽度或兼容区里的「随文字 / 撑满」</td><td>固定宽度时文字被压缩或裁切</td><td><span class="badge mid">局部</span> 入口深、只覆盖按钮、样式联动不完整</td></tr>
+          <tr><td>单行输入框</td><td>固定宽度，原生 <code>input</code> 不换行</td><td>placeholder 或值被省略号截断；带字段名时只量输入框会漏掉标签</td><td><span class="badge no">缺</span> 按内容撑宽，需计入标签 / 前后缀</td></tr>
+          <tr><td>单行输入·文本（带标签）</td><td>复合组件：标签 + 间距 + 输入框，各自固定</td><td>输入框变窄时截断，标签与输入框比例固定</td><td><span class="badge no">缺</span> 复合根整体撑宽，标签不移动</td></tr>
+          <tr><td>下拉 / 日期 / 数字</td><td>固定宽度</td><td>选项文字或日期格式被截断</td><td><span class="badge no">缺</span> 需计入箭头 / 图标 / 步进器占位</td></tr>
+          <tr><td>多行文本域</td><td>固定宽高，文字折行</td><td>内容多时滚动或裁切</td><td><span class="badge mid">部分</span> 只有基础文本的 autoH，文本域没有</td></tr>
+          <tr><td>单选 / 复选 / 开关 / 步进 / 评分 / 滑块</td><td>固定尺寸</td><td>选项文字长时截断或挤压</td><td><span class="badge no">缺</span> 需按固有尺寸 + 文案统一计算</td></tr>
+          <tr><td>表格</td><td>列宽手动 / 一次智能匹配；单元格 <code>nowrap + ellipsis</code></td><td>数据变长后省略号截断；行高固定 <code>rowh</code></td><td><span class="badge no">缺</span> 响应式列宽、行高自适应、超宽策略</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid2" style="margin-top:14px">
+      <div class="pain">
+        <b><span class="dot">1</span>口径分散，三类能力互不相通</b>
+        <p>文本用 <code>text.autoH</code>，按钮用 <code>ctl.widthMode</code>，表格用 <code>autoFitWidthsFor</code>。每个组件各自实现，导致有的只有高度、有的只有宽度、有的只是一次性按钮。</p>
+      </div>
+      <div class="pain">
+        <b><span class="dot">2</span>样式表改了，尺寸不会跟着重算</b>
+        <p>修改样式槽位的字号、字重、内边距后，只有走 <code>syncButtonVisual</code> 的按钮可能重算；其它组件、以及表格绑定 <code>styleTheme</code> 后，不会批量刷新几何。</p>
+      </div>
+      <div class="pain">
+        <b><span class="dot">3</span>单行 / 换行语义不统一</b>
+        <p>基础文本 <code>pre-wrap</code> 会折行，按钮和表格单元格 <code>nowrap</code>，输入框原生单行但 placeholder 裁切。用户说的「不分行」在模型层目前没有统一表达。</p>
+      </div>
+      <div class="pain">
+        <b><span class="dot">4</span>复合组件与边界情况没算进去</b>
+        <p>带字段名的输入框由「标签 + labelGap + 输入框」组成，只量输入框会漏宽度；表格状态列有圆点、操作列有多个动作；按钮可能带图标。还有超长文案、手动拖拽和开启自适应后的冲突。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 效果预览 ===== -->
+  <section id="demo">
+    <div class="sec-head"><span class="sec-num">02</span><h2>目标效果预览</h2><span class="sub">可交互示意：拖动字号 / 开关，看宽度与高度如何跟随</span></div>
+    <div class="card demo">
+      <div class="demo-bar">
+        <label>样式字号 <input id="fsRange" type="range" min="12" max="18" step="1" value="13"><span class="val" id="fsVal">13px</span></label>
+        <label>圆角 <input id="rdRange" type="range" min="0" max="16" step="1" value="6"><span class="val" id="rdVal">6px</span></label>
+        <span class="spacer"></span>
+        <label>文案长度
+          <span class="seg" id="textSeg">
+            <button data-len="short" class="on">短文案</button>
+            <button data-len="long">长文案</button>
+          </span>
+        </label>
+      </div>
+      <div class="demo-body">
+        <div class="stage">
+          <div class="stage-title">画布预览 · 模拟同一平台原型页面</div>
+          <div class="demo-block">
+            <div class="demo-row" id="btnRow"></div>
+            <div class="demo-field">
+              <span class="demo-label" id="fieldLabel">产品中文简称</span>
+              <span class="demo-input-box" id="demoInput">请输入简称</span>
+            </div>
+            <div class="metric-strip">
+              <span class="m">按钮宽 <b id="mBtnW">—</b></span>
+              <span class="m">输入框总宽 <b id="mInputW">—</b></span>
+              <span class="m">控件高 <b id="mCtlH">—</b></span>
+              <span class="m">数据来源：内容度量器的同一套口径</span>
+            </div>
+            <div class="demo-text-wrap">
+              <div>
+                <div class="small muted" style="margin-bottom:5px">基础文本（固定宽 280px，看高度）</div>
+                <div class="demo-text" id="demoText">集合资产管理计划存续期信息披露：本产品面向合格投资者非公开销售，投资范围包括固定收益类资产、现金及银行存款等。</div>
+              </div>
+              <span class="demo-measure" id="mTextH">高 —</span>
+            </div>
+          </div>
+          <div class="demo-block" style="margin-bottom:0">
+            <div class="demo-table-head">
+              <strong>表格：列宽随内容，单元格不分行</strong>
+              <button class="switch on" id="tblSwitch" aria-label="表格自适应宽度"></button>
+              <span class="small muted" id="tblState">自适应宽度：开（表格内部横向滚动，不折行）</span>
+            </div>
+            <div class="demo-table-scroll">
+              <table class="demo-table fixed" id="demoTable">
+                <thead><tr><th style="width:38%">产品名称</th><th style="width:18%">状态</th><th style="width:22%">产品代码</th><th style="width:22%">操作</th></tr></thead>
+                <tbody>
+                  <tr><td class="ellipsis" data-col="0">广发证券粤财稳健 1 号集合资产管理计划</td><td data-col="1">存续</td><td data-col="2">SXA102</td><td data-col="3">查看详情　编辑</td></tr>
+                  <tr><td class="ellipsis" data-col="0">CLN 收益凭证 2026 年第 3 期</td><td data-col="1">待交易</td><td data-col="2">SXA118</td><td data-col="3">查看详情　编辑</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <aside class="panel">
+          <h4>右栏 · 选中「主按钮」时的属性</h4>
+          <div class="pcard">
+            <div class="ptitle"><span>样式</span><span class="style-ref">样式表 · 主按钮</span></div>
+            <div class="small muted" style="font-size:11.5px">颜色 / 圆角 / 字号由样式表统一控制；改样式表时所有绑定组件联动。</div>
+          </div>
+          <div class="pcard" id="autoPanel">
+            <div class="ptitle"><span>尺寸与自适应</span><span class="style-ref">所有组件</span></div>
+            <div class="switch-row"><span>自适应宽度（按内容撑开，单行不换行）</span><button class="switch on" id="swW" aria-label="自适应宽度"></button></div>
+            <div class="switch-row"><span>自适应高度（按度量撑高）</span><button class="switch on" id="swH" aria-label="自适应高度"></button></div>
+            <div class="readonly-grid">
+              <div class="readonly"><div class="k">计算宽度 W</div><div class="v" id="roW">—</div></div>
+              <div class="readonly"><div class="k">计算高度 H</div><div class="v" id="roH">—</div></div>
+            </div>
+            <div class="note-line">开启后 W / H 为只读计算值；手动拖拽对应边会关闭该轴自适应并恢复固定尺寸。</div>
+          </div>
+          <div class="pcard" style="background:#fbfcff">
+            <div class="ptitle"><span>样式表联动示意</span></div>
+            <div class="small muted" style="font-size:12px;line-height:1.6">把上方「样式字号」从 13 调到 15：所有<strong>开启自适应宽度</strong>的按钮与输入框同步变宽；固定宽度组件保持不变，只改字号。</div>
+          </div>
+        </aside>
+      </div>
+    </div>
+    <p class="small muted" style="margin-top:8px">※ 以上为交互示意，尺寸由浏览器度量模拟；正式实现复用 <code>textMetrics.ts</code> 的 Canvas 度量口径，并与画布、预览、导出保持同一套数值。</p>
+  </section>
+
+  <!-- ===== 方案 ===== -->
+  <section id="solution">
+    <div class="sec-head"><span class="sec-num">03</span><h2>方案设计</h2><span class="sub">统一属性 + 组件度量器注册表 + 统一布局通道</span></div>
+
+    <div class="flow">
+      <div class="flow-box">
+        <div class="ftag">STEP 1 · 度量</div>
+        <h4>内容需要多大？</h4>
+        <p>按组件类别量内容，不直接写死公式在面板里。</p>
+        <ul>
+          <li>文本：<code>measureTextWidth</code> / 行数</li>
+          <li>按钮：图标 + 间距 + 文字 + padX</li>
+          <li>输入：标签 + 值/placeholder + 图标</li>
+          <li>表格：复用 <code>autoFitWidthsFor</code> 口径</li>
+        </ul>
+      </div>
+      <div class="arrow">→</div>
+      <div class="flow-box">
+        <div class="ftag">STEP 2 · 求解</div>
+        <h4>自适应求解器</h4>
+        <p>统一读取节点 <code>sizing</code> 开关，计算出目标宽高。</p>
+        <ul>
+          <li>宽度：<code>autoW</code> → 单行不换行宽度</li>
+          <li>高度：<code>autoH</code> → 按当前宽折行后的高度</li>
+          <li>上下限：可选 <code>maxW / maxH</code></li>
+          <li>只改自身，按左上角向右下扩展</li>
+        </ul>
+      </div>
+      <div class="arrow">→</div>
+      <div class="flow-box">
+        <div class="ftag">STEP 3 · 落盘</div>
+        <h4>统一写回与联动</h4>
+        <p>几何写回与样式、撤销、导出走同一条通道。</p>
+        <ul>
+          <li>同一次 store 事务，一步撤销</li>
+          <li>样式变更后批量重算受影响节点</li>
+          <li>表格重排 surface / 列 / 行 / 文字</li>
+          <li>.as 持久化 <code>sizing</code>，导出烘焙结果</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-top:16px">
+      <div class="card pad">
+        <h4 style="margin:0 0 6px;font-size:15px">数据模型：一个规范字段，兼容已有字段</h4>
+        <p class="small muted" style="margin:0 0 10px">节点根上新增可选 <code>sizing</code>，缺省即固定尺寸，旧文档零迁移。现有 <code>text.autoH</code> 与按钮 <code>ctl.widthMode = 'auto'</code> 作为兼容输入映射进来，不出现「两个开关各存一份」。</p>
+<pre class="code"><span class="c">// SceneNode 新增（缺省 = 固定尺寸）</span>
+<span class="k">sizing</span>?: {
+  <span class="k">autoW</span>?: <span class="k">boolean</span>;   <span class="c">// 宽度随内容，单行不换行</span>
+  <span class="k">autoH</span>?: <span class="k">boolean</span>;   <span class="c">// 高度随内容</span>
+  <span class="k">maxW</span>?: <span class="n">number</span>;    <span class="c">// 可选上限</span>
+  <span class="k">maxH</span>?: <span class="n">number</span>;
+  <span class="k">fit</span>?: <span class="s">'content'</span> | <span class="s">'fixed'</span>; <span class="c">// 关闭时恢复上次固定值</span>
+};
+
+<span class="c">// 兼容映射（只读旧值，不新增重复配置）</span>
+<span class="c">// text.autoH === true        → sizing.autoH</span>
+<span class="c">// ctl.widthMode === 'auto'   → sizing.autoW</span>
+<span class="c">// ctl.widthMode === 'block'  → 撑满，保留按钮三态</span></pre>
+        <div class="legend">
+          <span><i style="background:#8fb6ff"></i>新字段</span>
+          <span><i style="background:#a9e3b4"></i>枚举</span>
+          <span><i style="background:#7787a3"></i>旧字段映射</span>
+        </div>
+      </div>
+      <div class="card pad">
+        <h4 style="margin:0 0 6px;font-size:15px">尺寸公式（各组件一致口径）</h4>
+        <div class="small" style="color:var(--ink2);display:grid;gap:9px;margin-top:10px">
+          <div><span class="badge new">文本</span> W = 最宽一行 <code>measureTextWidth</code>；H = 行数 × 字号 × 行高</div>
+          <div><span class="badge new">按钮</span> W = 图标 + 图标间距 + 文字 + 2 × padX；H = 行高 + 上下内距；图标按钮取高度作方形</div>
+          <div><span class="badge new">单行输入</span> W = 标签 + labelGap + max(placeholder, value, 格式样板) + 左右内距 + 前后缀图标；H = 单行高度</div>
+          <div><span class="badge new">多行文本域</span> W = 最长硬换行行宽；H = 按当前宽度折行后的总高 + 上下内距</div>
+          <div><span class="badge new">表格</span> 列宽 = 表头/全数据/状态圆点/操作动作 + 2 × padX（复用现有函数，并按显示格式计算）</div>
+        </div>
+        <div class="callout" style="margin:14px 0 0;padding:11px 13px">
+          <div style="font-size:12.5px;color:var(--ink2)"><strong style="font-size:12.5px">样式与几何解耦：</strong>样式表继续负责字体、颜色、圆角、内边距等槽位；<code>sizing</code> 只属于组件实例，决定「尺寸听内容的还是听手动值」。改样式字号/内边距 → 自动重算；只改颜色/圆角 → 几何不动。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 组件覆盖 ===== -->
+  <section id="matrix">
+    <div class="sec-head"><span class="sec-num">04</span><h2>全组件覆盖矩阵</h2><span class="sub">所有组件都有入口；不适用的置灰并说明</span></div>
+    <div class="tbl-wrap">
+      <table class="data">
+        <thead><tr><th>组件 / 类别</th><th>自适应宽度口径</th><th>自适应高度口径</th><th>单行不换行策略</th><th>特殊处理</th></tr></thead>
+        <tbody>
+          <tr><td>基础文本 / 形状文字</td><td>最宽一行文字宽（含字距）</td><td>行数 × 字号 × 行高</td><td>开启 autoW 后取消自动折行</td><td>显式 <code>\n</code> 仍作为硬换行；autoW + autoH 同时开时先定宽再算硬换行行数</td></tr>
+          <tr><td>按钮 / 图标按钮</td><td>已有「文字 + 2×padX」扩展为图标 + 间距 + 文字 + padX</td><td>单行行高 + 上下内距</td><td>按钮天然不换行</td><td>保留「固定 / 随内容 / 撑满」三态；图标按钮自动取高度成方形</td></tr>
+          <tr><td>单行输入框</td><td>max(placeholder, value) 宽 + 左右内距 + 清除 / 前后缀图标</td><td>行高 + 上下内距（不低于最小点击高度）</td><td>原生单行，不换行</td><td>画布静态文案层同步为单行；空值时按 placeholder 撑宽</td></tr>
+          <tr><td>单行输入·文本（带字段名）</td><td>标签宽 + labelGap + 输入框内容宽</td><td>取复合根高度</td><td>标签与输入框均不换行</td><td>只扩输入框与根右边界，标签起点不动；复合根宽度 = 标签 + gap + 输入框</td></tr>
+          <tr><td>下拉 / 日期 / 数字 / 多选</td><td>内容 / 选项 / 日期格式宽 + 箭头、日历、步进器等后缀占位</td><td>单行高度</td><td>单行不换行</td><td>按输入类型区分后缀宽度；下拉选项可单独设最小宽</td></tr>
+          <tr><td>多行文本域</td><td>最长硬换行行宽</td><td>按当前宽度折行后的总高 + 上下内距</td><td>autoW 仅针对单行文本源；autoH 保留折行</td><td>两者同开时以宽度优先，再按该宽度求高</td></tr>
+          <tr><td>单选 / 复选组</td><td>圆点 + 间距 + 各选项文字 + 项间距之和</td><td>行数 × 行高 + 组内边距</td><td>行内排列时保持单行</td><td>沿用现有 direction（row / wrap / column）；自动宽不改变换行模式</td></tr>
+          <tr><td>开关 / 步进 / 评分 / 滑块</td><td>固有控件宽 + 关联文字</td><td>固有控件高 + 关联文字行高</td><td>文字不换行</td><td>非文本驱动，提供入口但按固有尺寸计算；仅随字号 / 样式变化</td></tr>
+          <tr><td>标签 + 控件组合（表单项）</td><td>标签宽 + 间距 + 控件宽</td><td>取组合根最大高度</td><td>标签与控件均不换行</td><td>与带字段名输入框同一套「内容项求和」方案</td></tr>
+          <tr><td>表格</td><td>每列取表头 + 全部数据行 + 状态圆点 + 操作动作宽 + 左右内距</td><td>行高 = max(单元格行高) + 上下内距</td><td>autoW 开启时单元格 <code>nowrap</code>，列宽贴合内容</td><td>表格根宽 = 各列宽之和；复用现有列宽上下限；锁定列 / 操作列按显示文本量；数据源变更触发重排</td></tr>
+          <tr><td>纯形状 / 图片（无文字）</td><td>不适用，开关置灰</td><td>不适用，开关置灰</td><td>—</td><td>提示「该组件没有可度量的文字内容」；不改变现有拖拽缩放</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout" style="margin-top:14px">
+      <div class="ico">≡</div>
+      <div>
+        <strong>表格超宽的处理：不偷偷折行</strong>
+        <p>列宽按内容撑开后，表格根宽 = 列宽总和。若超过画板或父容器，默认策略建议为<strong>表格保持单行、内部横向滚动（沿用锁定列）</strong>，同时在右栏提示超出宽度；也提供表格级备选「达到最大列宽后封顶换行 + 行高自适应」。最终默认策略见文末决策项。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 规则 ===== -->
+  <section id="rules">
+    <div class="sec-head"><span class="sec-num">05</span><h2>联动规则与边界</h2><span class="sub">避免「改了样式不生效」和「开着自适应却拖不动」</span></div>
+    <div class="rule-grid">
+      <div class="rule">
+        <b>样式表变更 → 批量重算</b>
+        <p>修改某个样式的字号、字重、字距、内边距等度量相关槽位后，按 <code>styleId</code> 找到所有引用节点，批量执行尺寸求解；新增/删除/解绑样式同样处理。一次操作合并成一条历史，不产生几十条撤销记录。</p>
+      </div>
+      <div class="rule">
+        <b>只重算受影响的组件</b>
+        <p>样式表建立 <code>styleId → nodes</code> 索引；只改颜色、圆角、描边等不影响尺寸的槽位，不触发几何写入。表格样式变更按其 <code>styleTheme</code> 走同一批处理通道，保证颜色与列宽/行高不脱节。</p>
+      </div>
+      <div class="rule">
+        <b>手动拖拽与自适应冲突</b>
+        <p>开启 autoW / autoH 后，计算值只读；用户拖动对应边时<strong>自动关闭该轴自适应</strong>并恢复为可编辑固定值，同时提示「已切换为固定宽/高」。开关关闭时恢复开启前的固定值，避免尺寸丢失。</p>
+      </div>
+      <div class="rule">
+        <b>只改自身，不重排邻居</b>
+        <p>自适应按左上角锚点向右 / 向下扩展，不自动挪动同级组件，也不改变父容器尺寸。若超出父级或画板，画布给溢出角标，不强行挤压。后续如需「右侧组件跟着移动」，另做自动布局，本次不混入。</p>
+      </div>
+      <div class="rule">
+        <b>内容触发的所有入口</b>
+        <p>画布内联编辑、右栏文案、placeholder / value、表格数据导入 / 粘贴 / 编辑、数据集切换行、<code>{{字段}}</code> 解析结果变化、样式变更、预设插入，都调用同一个 <code>resolveAutoSize</code>，不依赖某个面板单独触发。</p>
+      </div>
+      <div class="rule">
+        <b>旧文档与撤销 / 加载</b>
+        <p><code>sizing</code> 缺省为固定尺寸，未开启的节点几何一个像素不动；旧 <code>text.autoH</code> / 按钮 <code>auto</code> 读取时兼容。尺寸计算作为所在事务的一部分写入历史，撤销一次回到修改前；打开文档时对已开启自适应的节点按当前字体环境复核，字体加载完成后再刷新一次。</p>
+      </div>
+      <div class="rule">
+        <b>上限与极端长文本</b>
+        <p>单行组件默认不设硬上限（不偷偷折行）；右栏提供可选「最大宽度 / 最大高度」。表格沿用现有列宽上下限常量并按显示格式（状态圆点、操作动作、金额小数位）计算，不按原始字符串估算。</p>
+      </div>
+      <div class="rule">
+        <b>预览与导出一致性</b>
+        <p>基础文本开启 autoW 时导出改为单行不换行样式；按钮、输入框、表格的最终几何在保存前烘焙到节点坐标。预览中若通过数据集 / 输入改变文案，导出运行时对带 auto 标记的节点做轻量重算，避免只改数据后截断。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 实施 ===== -->
+  <section id="phases">
+    <div class="sec-head"><span class="sec-num">06</span><h2>实施阶段</h2><span class="sub">先模型与度量，再全组件覆盖，最后 UI 与导出收口</span></div>
+    <div class="card">
+      <div class="phase">
+        <div class="pno">P1</div>
+        <div>
+          <h4>尺寸基础层：统一字段与度量 API</h4>
+          <p>扩展 <code>textMetrics.ts</code>：新增单行宽度、按钮图标+文字宽度、输入框含标签/后缀宽度、多行高度公式；新增 <code>autoSize.ts</code> 作为组件度量器注册表与 <code>resolveAutoSize(node)</code>。在 <code>SceneNode</code> 增加 <code>sizing</code>，建立旧字段兼容读取。</p>
+          <div class="files"><code>src/model/textMetrics.ts</code><code>src/model/autoSize.ts</code><code>src/model/types.ts</code><code>src/model/projectFile.ts</code></div>
+          <div class="accept">验收：同一文案在画布 / 预览 / 导出三处宽度误差 ≤ 1px；不带 sizing 的旧文档字节级不变。</div>
+        </div>
+      </div>
+      <div class="phase">
+        <div class="pno">P2</div>
+        <div>
+          <h4>Store 联动与全组件重算</h4>
+          <p>在 <code>applyPatch</code>、<code>applyControlPatch</code>、<code>syncControlVisual</code>、<code>updateText</code>、<code>bindStyle</code>、样式槽位更新、表格数据变更处接入统一求解；样式变更走 <code>styleId → nodes</code> 批量重算并合并事务。表格自动列宽/行高接入 <code>layoutTable</code>。</p>
+          <div class="files"><code>src/model/store.ts</code><code>src/model/control.ts</code><code>src/model/table.ts</code><code>src/model/tableFormat.ts</code></div>
+          <div class="accept">验收：改样式字号后，所有开启 autoW 的按钮/输入框同步变宽，未开启的保持原宽；一次撤销全部恢复。</div>
+        </div>
+      </div>
+      <div class="phase">
+        <div class="pno">P3</div>
+        <div>
+          <h4>右栏统一「尺寸与自适应」卡片</h4>
+          <p>所有组件属性顶部增加同一张卡片：自适应宽度、自适应高度、计算 W/H 只读值、可选最大宽高；按钮保留三态但不重复出现两套开关；表格面板的智能列宽升级为持续自适应开关；画布给自动模式角标与超界提示；预设可声明默认开启自适应。</p>
+          <div class="files"><code>src/ui/Inspector.tsx</code><code>src/ui/TablePanel.tsx</code><code>src/ui/TextEditor.tsx</code><code>src/styles/app.css</code></div>
+          <div class="accept">验收：任意组件选中后都能看到该卡片；拖拽自动模式边会关闭对应开关并保留原固定值。</div>
+        </div>
+      </div>
+      <div class="phase">
+        <div class="pno">P4</div>
+        <div>
+          <h4>导出、运行时与 CLI / MCP 同步</h4>
+          <p>导出文本在 autoW 时使用单行样式；按钮与输入框按最终几何输出；预览数据集切换和输入改动时对 auto 节点做轻量重算；<code>docs/as.schema.json</code>、<code>docs/ai-authoring.md</code>、<code>src/mcp/authoring.ts</code> 与 CLI ops 增加 sizing 读写；门禁检查重复/非法 sizing 组合。</p>
+          <div class="files"><code>src/export/exporter.ts</code><code>src/cli/core/ops.ts</code><code>src/mcp/authoring.ts</code><code>docs/ai-authoring.md</code><code>docs/as.schema.json</code></div>
+          <div class="accept">验收：导出 HTML 中按钮/输入框不截断；CLI 生成的 .as 能正确绑定并渲染自适应开关。</div>
+        </div>
+      </div>
+      <div class="phase">
+        <div class="pno">P5</div>
+        <div>
+          <h4>回归验证与 V5 副本试运行</h4>
+          <p>补单元测试与端到端用例：CJK / 英文 / 数字 / 字距 / 长词、复合输入标签、表格状态圆点与操作列、样式批量更新、撤销恢复。先复制 V5 副本，对按钮 / 输入框 / 表格抽样开启，确认无重叠、无样式回退、无旧节点位移，再交付安装包。</p>
+          <div class="files"><code>自测脚本：.verify/tmp/check-autosize.mjs</code><code>npm run typecheck</code><code>npm run build</code><code>npm run dist:win</code></div>
+          <div class="accept">验收：V5 副本抽样 10 个按钮、5 个输入框、1 张表格全部通过；700+ 节点批量重算在 1 帧内完成。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 验收与决策 ===== -->
+  <section id="accept">
+    <div class="sec-head"><span class="sec-num">07</span><h2>验收清单与待确认项</h2><span class="sub">确认后即按推荐值开工</span></div>
+    <div class="grid2">
+      <div class="card pad">
+        <h4 style="margin:0 0 8px;font-size:15px">验收清单</h4>
+        <div class="check-list" style="grid-template-columns:1fr">
+          <div class="check done"><span class="box"></span><span><b>所有组件</b>右栏均有「自适应宽度 / 自适应高度」入口；无文字组件置灰并说明原因。</span></div>
+          <div class="check done"><span class="box"></span><span>按钮文案 10 个字时自动变宽、不折行；图标按钮取方形；「撑满」行为不变。</span></div>
+          <div class="check done"><span class="box"></span><span>单行输入框的 placeholder / value / 带字段名复合组件均能完整显示，不截断。</span></div>
+          <div class="check done"><span class="box"></span><span>表格数据变长后列宽自动跟随，单元格保持单行；超宽按确认策略处理。</span></div>
+          <div class="check done"><span class="box"></span><span>修改样式表字号 / 内边距后，所有开启自适应的绑定组件同步变化，一次撤销恢复。</span></div>
+          <div class="check done"><span class="box"></span><span>关闭自适应恢复原固定值；手动拖拽自动关闭对应轴；旧文档未开启节点几何 0 变化。</span></div>
+          <div class="check done"><span class="box"></span><span>画布、预览、导出 HTML 三处尺寸一致；CLI 与 MCP 可读写 sizing。</span></div>
+        </div>
+      </div>
+      <div style="display:grid;gap:12px;align-content:start">
+        <div class="decision">
+          <h4>① 表格超宽时默认怎么处理？<span class="rec-badge">建议 A</span></h4>
+          <p><strong>A. 保持单行 + 表格内部横向滚动</strong>（锁定列继续生效，不违反「不分行」）；<strong>B. 列宽封顶后换行 + 行高自适应</strong>（不出现横向滚动，但文字折行）。可做成表格级选项，只定默认值。</p>
+        </div>
+        <div class="decision">
+          <h4>② 自适应是否随内容缩短而收缩？<span class="rec-badge">建议：是</span></h4>
+          <p>开启自适应的轴按内容精确贴合（可增可缩）；手动拉大后自动解除该轴自适应，避免与用户操作打架。现有 <code>autoH</code>「只增不减」将统一到新规则。</p>
+        </div>
+        <div class="decision">
+          <h4>③ 新建组件默认是否开启自适应？<span class="rec-badge">建议：预设分层</span></h4>
+          <p>按钮、单行输入框、带标签输入框的组件库预设默认开启 autoW；文本、表格默认关闭，由用户在属性里开启。避免已有页面批量插入时布局突变。</p>
+        </div>
+      </div>
+    </div>
+    <div class="callout" style="margin-top:16px">
+      <div class="ico">✓</div>
+      <div>
+        <strong>确认方式</strong>
+        <p>请确认以上方案与 3 个决策项（可直接回复「按建议执行」）。确认后先改 Asoar 软件并跑验收，再复制 <code>CLN产品档案V5.as</code> 的副本做抽样开启；不改动 V5 原件，不迁移其它平台的原型。</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="footer">
+    <span>Asoar · 组件自适应宽高修复计划</span>
+    <span>2026-12-23 · 计划评审稿，尚未修改源码</span>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var state = { autoW: true, autoH: true, fs: 13, radius: 6, textLen: "short", tableAuto: true };
+
+  var $ = function(id){ return document.getElementById(id); };
+  var fsRange = $("fsRange"), rdRange = $("rdRange"), fsVal = $("fsVal"), rdVal = $("rdVal");
+  var swW = $("swW"), swH = $("swH");
+  var btnRow = $("btnRow"), demoInput = $("demoInput"), fieldLabel = $("fieldLabel");
+  var demoText = $("demoText"), tblSwitch = $("tblSwitch"), demoTable = $("demoTable");
+  var mBtnW = $("mBtnW"), mInputW = $("mInputW"), mCtlH = $("mCtlH"), mTextH = $("mTextH");
+  var roW = $("roW"), roH = $("roH"), tblState = $("tblState");
+
+  // 用 canvas 模拟与 textMetrics 相同的字体度量口径
+  var cvs = document.createElement("canvas");
+  var ctx = cvs.getContext("2d");
+  function measure(text, size, weight){
+    ctx.font = (weight || 600) + " " + size + "px 'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif";
+    return Math.ceil(ctx.measureText(text).width);
+  }
+
+  var btnDefs = [
+    { cls: "demo-btn", label: "查询" },
+    { cls: "demo-btn ghost", label: "重置" },
+    { cls: "demo-btn soft", label: "批量导入产品档案" }
+  ];
+  var btnEls = [];
+  btnDefs.forEach(function(d){
+    var b = document.createElement("button");
+    b.className = d.cls;
+    b.type = "button";
+    b.textContent = d.label;
+    btnRow.appendChild(b);
+    btnEls.push(b);
+  });
+
+  function applyControls(){
+    var rootStyle = document.documentElement.style;
+    rootStyle.setProperty("--demo-fs", state.fs + "px");
+    rootStyle.setProperty("--demo-radius", state.radius + "px");
+    var ctlH = Math.max(28, Math.round(state.fs * 1.35 + 14));
+    rootStyle.setProperty("--demo-ctlh", ctlH + "px");
+
+    var longest = 0;
+    btnEls.forEach(function(b, i){
+      var baseLabel = state.textLen === "short" ? btnDefs[i].label : ["批量查询产品档案", "重置全部筛选条件", "批量导入产品档案及协议"][i];
+      // 按钮本身文案随“文案长度”切换，但第一轮展示原始短文案更直观：统一长/短示例
+      if (state.textLen === "long") {
+        b.textContent = ["查询产品档案", "重置全部筛选条件", "批量导入产品档案及协议"][i];
+      } else {
+        b.textContent = btnDefs[i].label;
+      }
+      var tw = measure(b.textContent, state.fs, 600);
+      var pad = 14;
+      var fixedW = i === 0 ? 88 : (i === 1 ? 88 : 132);
+      var w = state.autoW ? tw + pad * 2 + 2 : fixedW;
+      b.style.width = w + "px";
+      longest = Math.max(longest, w);
+    });
+
+    var placeholder = state.textLen === "long" ? "请输入产品中文简称或统一社会信用代码" : "请输入简称";
+    demoInput.textContent = placeholder;
+    var labelW = measure(fieldLabel.textContent, state.fs, 400);
+    var phW = measure(placeholder, state.fs, 400);
+    var boxW = state.autoW ? Math.max(160, phW + 22) : 190;
+    demoInput.style.width = boxW + "px";
+    fieldLabel.style.fontSize = state.fs + "px";
+    var totalInputW = Math.round(labelW + 8 + boxW);
+
+    // 文本高度：用真实折行高度测量
+    demoText.style.height = "auto";
+    var naturalH = demoText.scrollHeight;
+    var lineH = Math.round(state.fs * 1.5);
+    var h = state.autoH ? naturalH : lineH;
+    demoText.style.height = h + "px";
+
+    swW.classList.toggle("on", state.autoW);
+    swW.setAttribute("aria-pressed", String(state.autoW));
+    swH.classList.toggle("on", state.autoH);
+    swH.setAttribute("aria-pressed", String(state.autoH));
+
+    mBtnW.textContent = longest + " px";
+    mInputW.textContent = totalInputW + " px";
+    mCtlH.textContent = ctlH + " px";
+    mTextH.textContent = "高 " + h + " px";
+
+    // 右栏只读值（展示最后一个按钮：批量导入）
+    var lastBtn = btnEls[2];
+    roW.textContent = Math.round(parseFloat(lastBtn.style.width)) + " px" + (state.autoW ? "" : "（固定）");
+    roH.textContent = ctlH + " px" + (state.autoH ? "" : "（固定）");
+
+    // 表格
+    demoTable.className = "demo-table " + (state.tableAuto ? "fluid" : "fixed");
+    tblSwitch.classList.toggle("on", state.tableAuto);
+    tblState.textContent = state.tableAuto
+      ? "自适应宽度：开（列宽贴合内容，表格内部横向滚动，不折行）"
+      : "自适应宽度：关（固定列宽，超长文案省略号截断）";
+    if (!state.tableAuto) {
+      var widths = ["38%", "18%", "22%", "22%"];
+      demoTable.querySelectorAll("thead th").forEach(function(th, i){ th.style.width = widths[i]; });
+    } else {
+      demoTable.querySelectorAll("thead th").forEach(function(th){ th.style.width = "auto"; });
+    }
+  }
+
+  fsRange.addEventListener("input", function(){
+    state.fs = parseInt(fsRange.value, 10);
+    fsVal.textContent = state.fs + "px";
+    applyControls();
+  });
+  rdRange.addEventListener("input", function(){
+    state.radius = parseInt(rdRange.value, 10);
+    rdVal.textContent = state.radius + "px";
+    applyControls();
+  });
+  swW.addEventListener("click", function(){ state.autoW = !state.autoW; applyControls(); });
+  swH.addEventListener("click", function(){ state.autoH = !state.autoH; applyControls(); });
+  tblSwitch.addEventListener("click", function(){ state.tableAuto = !state.tableAuto; applyControls(); });
+  document.querySelectorAll("#textSeg button").forEach(function(b){
+    b.addEventListener("click", function(){
+      document.querySelectorAll("#textSeg button").forEach(function(x){ x.classList.remove("on"); });
+      b.classList.add("on");
+      state.textLen = b.getAttribute("data-len");
+      applyControls();
+    });
+  });
+
+  // 防止初始布局抖动：等字体就绪后再算一遍
+  applyControls();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(applyControls);
+})();
+</script>
+</body>
+</html>

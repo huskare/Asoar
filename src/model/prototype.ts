@@ -59,7 +59,7 @@ export const triggerLabel = (t: string): string => TRIGGERS.find((x) => x.id ===
 
 /* ------------------------------ 操作 ------------------------------ */
 
-export type PrototypeAction = 'navigate' | 'back' | 'url' | 'scroll' | 'none' | 'variant' | 'scrollin' | 'setvar' | 'setvarmode' | 'cond' | 'openmodal' | 'switchmodal' | 'closemodal' | 'setstate' | 'submit' | 'show' | 'hide' | 'toggle' | 'settext' | 'setimage' | 'transform' | 'list';
+export type PrototypeAction = 'navigate' | 'back' | 'url' | 'scroll' | 'none' | 'variant' | 'scrollin' | 'setvar' | 'setvarmode' | 'cond' | 'openmodal' | 'switchmodal' | 'closemodal' | 'setstate' | 'submit' | 'show' | 'hide' | 'toggle' | 'settext' | 'setimage' | 'transform' | 'list' | 'float.open' | 'float.close' | 'float.toggle';
 
 export interface ActionSpec {
   id: PrototypeAction;
@@ -95,6 +95,10 @@ export const ACTIONS: ActionSpec[] = [
   { id: 'setimage', label: '设置图像', hint: '把指定图像图层换成另一张图（文档内 / 外链）', p2: true },
   { id: 'transform', label: '变换', hint: '移动 / 旋转 / 大小 / 透明度 / 层级，一次配齐', p2: true },
   { id: 'list', label: '列表数据集', hint: '对绑定了数据集的列表排序 / 过滤 / 翻页 / 每页条数', p2: true },
+  /* ---------------- 第十六轮：浮窗 ---------------- */
+  { id: 'float.open', label: '打开浮窗', hint: '把指定浮窗抬成浮层；默认隐藏的浮窗靠它出现', p2: true },
+  { id: 'float.close', label: '关闭浮窗', hint: '关掉指定浮窗（或最上层浮窗）', p2: true },
+  { id: 'float.toggle', label: '切换浮窗', hint: '浮窗开着就关、关着就开', p2: true },
 ];
 
 export const ACTIONS_P2 = ACTIONS.filter((a) => a.p2);
@@ -393,6 +397,12 @@ function describeOne(doc: AsoarDoc, link: PrototypeStep, t: string): string {
       `每页 ${la?.size ?? 0} 条`;
     return `${t} · ${lname ? '「' + lname + '」' : '（未选列表）'} ${op}`;
   }
+  if (link.action === 'float.open' || link.action === 'float.close' || link.action === 'float.toggle') {
+    const fid = link.float?.nodeId;
+    const name = fid ? doc.nodes[fid]?.name : '';
+    const verb = link.action === 'float.open' ? '打开浮窗' : link.action === 'float.close' ? '关闭浮窗' : '切换浮窗';
+    return `${t} · ${verb}${name ? '「' + name + '」' : '（未选浮窗）'}`;
+  }
   const target = link.targetFrameId ? doc.nodes[link.targetFrameId]?.name : '';
   return `${t} · ${when}${target || '未设置目标'}`;
 }
@@ -680,6 +690,12 @@ function checkStepParams(
       void lname;
     }
   }
+  if (step.action === 'float.open' || step.action === 'float.close' || step.action === 'float.toggle') {
+    const fid = step.float?.nodeId;
+    if (!fid) out.push({ linkId, issue: 'missing-param', message: `${label}：还没选要操作的浮窗` });
+    else if (!nodeOf(fid)) out.push({ linkId, issue: 'dangling-target', message: `${label}：浮窗节点已删除` });
+    else if (!nodeOf(fid)!.float) out.push({ linkId, issue: 'missing-param', message: `${label}：目标不是浮窗（缺少 float 声明）` });
+  }
   if (step.action === 'navigate' && prefix && !step.targetFrameId) {
     out.push({ linkId, issue: 'missing-param', message: `${label}：还没选目标帧` });
   }
@@ -707,7 +723,7 @@ export function diagnoseLinks(doc: AsoarDoc): LinkDiagnostic[] {
       out.push({ linkId: link.id, issue: 'dangling-target', message: '热区节点已删除' });
       continue;
     }
-    const tk = `${link.sourceNodeId}|${link.trigger}`;
+    const tk = `${link.sourceNodeId}|${link.trigger}|${link.tableAction ?? ''}`;
     const list = byTrigger.get(tk);
     if (list) list.push(link);
     else byTrigger.set(tk, [link]);
@@ -811,7 +827,7 @@ export function diagnoseLinks(doc: AsoarDoc): LinkDiagnostic[] {
     if (sourceFrame && sourceFrame.id === target.id) {
       out.push({ linkId: link.id, issue: 'self-loop', message: `「${source.name}」指向自己所在的帧` });
     }
-    const key = `${link.sourceNodeId}|${link.targetFrameId}|${link.trigger}`;
+    const key = `${link.sourceNodeId}|${link.targetFrameId}|${link.trigger}|${link.tableAction ?? ''}`;
     if (seen.has(key)) out.push({ linkId: link.id, issue: 'duplicate', message: '同一热区重复配置了相同交互' });
     seen.add(key);
   }
@@ -885,6 +901,12 @@ export function hotspotNodeIds(doc: AsoarDoc, link: PrototypeLink): NodeId[] {
   const source = doc.nodes[link.sourceNodeId];
   if (!source) return [];
   if (source.type === 'frame') return [source.id];
+  // 表格操作链接（tableAction）：热区是表格根上按动作名渲染出来的那段文字，
+  // 由画布/导出按动作名命中，不能下沉到全部单元格——否则整张表都会变成可点热区。
+  if (source.table && link.tableAction) return [source.id];
+  // 第二十三轮：button 控件根由导出后的原生 <button> 接管，连线留在根上，
+  // 不下沉到会被隐藏的静态「按钮底 / 按钮文字」子层。
+  if (source.type === 'group' && source.control?.kind === 'button') return [source.id];
   if (source.type === 'group') return descendantsOf(doc, source.id).map((d) => d.id);
   return [source.id];
 }

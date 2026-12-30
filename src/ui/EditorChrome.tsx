@@ -17,6 +17,7 @@ export function TopBar({
   onShowHint,
   onSave,
   onSaveAs,
+  onAi,
 }: {
   store: EditorStore;
   onBack: () => void;
@@ -25,6 +26,8 @@ export function TopBar({
   onShowHint: () => void;
   onSave: () => void;
   onSaveAs: () => void;
+  /** 第二十四轮：开关右栏「✦ AI」页签。 */
+  onAi: () => void;
 }): JSX.Element {
   useStoreVersion(store);
   const [editing, setEditing] = useState(false);
@@ -60,16 +63,32 @@ export function TopBar({
             }}
           />
         ) : (
-          <span className="nm" onClick={() => setEditing(true)} title="点击重命名文档">
+          <span
+            className="nm"
+            role="button"
+            tabIndex={0}
+            onClick={() => setEditing(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setEditing(true);
+              }
+            }}
+            title="点击重命名文档（Enter / 空格）"
+          >
             {store.doc.name}
           </span>
         )}
-        <span className={`save-state${store.fileDirty ? ' saving' : ''}`}>
-          {store.fileDirty
-            ? '未保存到文件'
-            : store.filePath
-              ? `${fileName} · 已保存 ${clockTime(store.savedAt || Date.now())}`
-              : '仅本地草稿'}
+        <span className={`save-state${store.fileDirty ? ' saving' : ''}${store.storageError ? ' failed' : ''}`}>
+          {store.storageError
+            ? '本地草稿写入失败 · 请保存到 .as 文件'
+            : store.fileDirty
+              ? '未保存到文件'
+              : store.filePath
+                ? store.savedAt > 0
+                  ? `${fileName} · 已保存 ${clockTime(store.savedAt)}`
+                  : `${fileName} · 已打开（与磁盘一致）`
+                : '仅本地草稿'}
         </span>
       </div>
 
@@ -85,6 +104,16 @@ export function TopBar({
         </button>
         <button type="button" className="icon-btn" disabled={!store.canRedo()} onClick={() => store.redo()} title="重做">
           <Icon name="redo" size={15} />
+        </button>
+        <span className="divider" />
+        <button
+          type="button"
+          className={`tb-ai${store.aiPanelOpen ? ' on' : ''}`}
+          data-ai-toggle="1"
+          onClick={onAi}
+          title="AI 助手：选中对象 / 框选区域，让 AI 改表格、按钮、文字（Ctrl+K）"
+        >
+          <em className="ai-glint">✦</em> AI
         </button>
         <span className="divider" />
         <button type="button" className="tb-help" title="显示快捷键提示（?）" onClick={onShowHint}>
@@ -115,6 +144,8 @@ const TOOLS: Array<{ id: Tool; icon: IconName; label: string; key: string }> = [
   { id: 'line', icon: 'line', label: '折线', key: 'L' },
   { id: 'text', icon: 'text', label: '文本', key: 'T' },
   { id: 'hand', icon: 'hand', label: '抓手', key: 'H' },
+  // 第二十四轮：AI 框选——拖一个虚线框，把区域内的对象交给 AI 面板改。
+  { id: 'ai-region', icon: 'star', label: 'AI 框选', key: 'A' },
 ];
 
 export function ToolPill({ store }: { store: EditorStore }): JSX.Element {
@@ -191,6 +222,38 @@ export function StatusBar({ store }: { store: EditorStore }): JSX.Element {
       <span className="st-grp st-right mono">
         {total} 个对象 · 网格 24px
         {store.gridVisible ? '' : '（已隐藏）'}
+        {/* 第二十五轮 R10：画布上把滚动帧 / 滚动容器展开看全（仅视图）。 */}
+        <button
+          type="button"
+          className={`st-tool${store.unfoldScroll ? ' on' : ''}`}
+          data-unfold-scroll="1"
+          aria-pressed={store.unfoldScroll}
+          onClick={() => store.toggleUnfoldScroll()}
+          title="画布上展开滚动区：滚动帧 / 滚动容器不再被裁掉，能看到溢出的内容（仅视图，不改文档）"
+        >
+          {store.unfoldScroll ? '滚动区：已展开' : '展开滚动区'}
+        </button>
+        {/* 第二十五轮 R13：隐藏层幽灵显示（仅视图）。 */}
+        <button
+          type="button"
+          className={`st-tool${store.ghostHidden ? ' on' : ''}`}
+          data-ghost-hidden="1"
+          aria-pressed={store.ghostHidden}
+          onClick={() => store.toggleGhostHidden()}
+          title="把隐藏层用 35% 透明 + 虚线框画在画布上（仅视图，不改文档）"
+        >
+          {store.ghostHidden ? '隐藏层：已显形' : '显示隐藏层'}
+        </button>
+        {/* 第二十五轮：整理与体检（悬空引用 / 伪母版 / 重名 / 近似色 / 孤儿数据集）。 */}
+        <button
+          type="button"
+          className="st-tool"
+          data-tidy-open="1"
+          onClick={() => window.dispatchEvent(new CustomEvent('asoar:open-tidy'))}
+          title="整理与体检：悬空引用、伪母版、重名图层、近似色、孤儿数据集"
+        >
+          整理与体检
+        </button>
       </span>
     </footer>
   );

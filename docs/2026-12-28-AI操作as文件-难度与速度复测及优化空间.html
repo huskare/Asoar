@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar · AI 操作 .as：难度与速度复测 + 还能优化什么（2026-12-28）</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;--violet:#5b3fd6;--violetbg:#efeaff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1080px;margin:0 auto;padding:34px 24px 90px}
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,170,255,.24),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9db4dd}
+  .hero h1{margin:10px 0 12px;font-size:26px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:780px;font-size:14.5px;color:#cdd9ec}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute)}
+  .kpi.bad b{color:var(--bad)} .kpi.warn b{color:var(--warn)} .kpi.ok b{color:var(--ok)}
+  @media (max-width:860px){.kpis{grid-template-columns:1fr 1fr}}
+
+  h2{font-size:19px;margin:38px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:12.5px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  h3{font-size:15px;margin:26px 0 4px}
+  .lead{color:var(--mute);margin:0 0 14px;font-size:13.5px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+  p{margin:8px 0}
+  .card p:first-child{margin-top:0} .card p:last-child{margin-bottom:0}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  tr:last-child td{border-bottom:none}
+  td.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;
+    background:#f2f5fb;border:1px solid #e4eaf4;border-radius:5px;padding:1px 5px;color:#2a3a58}
+
+  .pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}
+  .p0{background:var(--badbg);color:var(--bad)}
+  .p1{background:var(--brand);color:#fff}
+  .p2{background:var(--grey);color:#4b5563}
+  .ok{background:var(--okbg);color:var(--ok)}
+  .warn{background:var(--warnbg);color:var(--warn)}
+  .vio{background:var(--violetbg);color:var(--violet)}
+
+  .bars{display:grid;gap:10px;margin-top:6px}
+  .bar-row{display:grid;grid-template-columns:250px 1fr 92px;gap:12px;align-items:center;font-size:12.5px}
+  .bar-row .lb{color:var(--ink2)}
+  .bar-row .lb small{display:block;color:var(--mute2);font-size:11.5px;line-height:1.4}
+  .bar-row .track{height:12px;border-radius:999px;background:#e9edf5;overflow:hidden}
+  .bar-row .fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#5b7fe8,#3E6BE0)}
+  .bar-row.w .fill{background:linear-gradient(90deg,#e0a24a,#b45309)}
+  .bar-row.r .fill{background:linear-gradient(90deg,#e86a5f,#d92d20)}
+  .bar-row .vv{text-align:right;font-variant-numeric:tabular-nums}
+  @media (max-width:760px){.bar-row{grid-template-columns:1fr;gap:4px}.bar-row .vv{text-align:left}}
+
+  .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  @media (max-width:860px){.grid2{grid-template-columns:1fr}}
+  .box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .box b.t{display:block;font-size:14px;margin-bottom:4px}
+  .box p{margin:6px 0;font-size:13px;color:var(--ink2)}
+  .quote{background:#fbfcfe;border-left:3px solid var(--line);padding:8px 12px;border-radius:8px;
+    font-size:12.5px;color:var(--mute);margin:8px 0}
+  ul{margin:8px 0;padding-left:20px} li{margin:4px 0}
+  footer{margin-top:34px;color:var(--mute);font-size:12.5px;line-height:1.9}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hero">
+    <div class="eyebrow">Asoar · 只读分析（未改业务代码）</div>
+    <h1>AI 操作 .as 的难度与速度：12-28 复测 + 还有哪些优化空间</h1>
+    <p>对象：Asoar 0.4.0 + 真实在用的 <code>CLN产品档案V5.as</code>（950,548 B / 1,612 节点 / 97 连线 / gate 14/14 全绿）。
+       方法：CLI 逐条计时、源码行号核对、JSON Schema 实跑。所有数字为 2026-12-28 13:29–13:32 实测。</p>
+    <div class="hint">一句话：CPU 侧只有一处「O(命中×N)」的尾巴；真正的成本在 token 和「改完怎么确认」这一圈。</div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi bad"><b>7.8 s</b><span><code>find --limit 0</code>（1,612 条）—— 唯一 P1，仍在</span></div>
+    <div class="kpi bad"><b>6.95 s</b><span><code>diff</code> 507 处改动 —— 同源问题</span></div>
+    <div class="kpi warn"><b>53 KB</b><span>看一帧的默认输出 ≈ 17k token</span></div>
+    <div class="kpi warn"><b>11,733</b><span>V5 跑 <code>as.schema.json</code> 的校验错（仍在）</span></div>
+  </div>
+
+  <h2><span class="no">0</span>先说结论</h2>
+  <div class="card">
+    <p><b>速度上没问题（除了 2 条命令）。</b>冷启动 0.21 s、inspect 大纲 0.25 s、gate 0.27 s、node 0.19 s、run 1 条 op 0.86 s、export+PNG 2.15 s。
+      慢的只有 <code>find</code> 全量（7.8 s）和 <code>diff</code> 多处改动（6.95 s），根因是同一个：<b>每个命中都重建一次全文档索引</b>，一处改动就能修。</p>
+    <p><b>难度上不是「看不懂」，是「看太贵、确认太绕」。</b>规范 68 KB、op 表 43 KB、看一帧 53 KB、整份 .as 950 KB（≈250k token，绝不能读）；
+      「改完和上一版比」这条路实测走不通（快照是 <code>.json</code>，被 <code>diff</code> 拒绝）；想看一个 204 节点的弹框只能拉 713 节点的整帧。</p>
+    <p><b>12-25 审计的 17 项：今天逐条复查，17/17 仍未修。</b>另外今天新发现 6 条（N-01…N-06），
+      其中 3 条是这轮上手时我自己踩到的：<code>E_PATH</code>、op 字段名写错报「节点不存在：(空)」、快照不能 diff。</p>
+  </div>
+
+  <h2><span class="no">1</span>今天实测：快在哪、慢在哪</h2>
+  <p class="lead">在 <code>X:\OTC-项目\原型-Asoar\原型输出\CLN产品档案</code> 下，<code>node dist-electron/asoard.cjs …</code>，取单次实测（含 node 冷启动 ≈0.2 s）。</p>
+  <div class="card">
+    <table>
+      <thead><tr><th>命令 / 动作</th><th>量</th><th class="r">耗时</th><th>输出</th><th>判定</th></tr></thead>
+      <tbody>
+        <tr><td><code>inspect</code>（大纲）</td><td>3 帧 / 1,612 节点</td><td class="r">0.25 s</td><td>736 字符</td><td><span class="pill ok">好</span></td></tr>
+        <tr><td><code>gate</code></td><td>14 项全绿</td><td class="r">0.27 s</td><td>—</td><td><span class="pill ok">好</span></td></tr>
+        <tr><td><code>node</code> &lt;浮窗 id&gt;</td><td>子树 204 节点</td><td class="r">0.19 s</td><td>2.7 KB（只有名字，无细节）</td><td><span class="pill ok">好</span></td></tr>
+        <tr><td><code>find --text 产品</code></td><td>55 条</td><td class="r">0.46 s</td><td>16.8 KB（--json）</td><td><span class="pill ok">好</span></td></tr>
+        <tr><td><code>run</code> plan（1 op，含保存+快照）</td><td>1 op</td><td class="r">0.86 s</td><td>—</td><td><span class="pill ok">好</span></td></tr>
+        <tr><td><code>export --html --png</code></td><td>840 KB HTML + 413 KB PNG</td><td class="r">2.15 s</td><td>—</td><td><span class="pill ok">好</span>（Electron 冷启 ~2 s 占 93%）</td></tr>
+        <tr><td><code>find --type text --limit 0</code></td><td>825 条</td><td class="r">4.0 s</td><td>—</td><td><span class="pill warn">偏慢</span></td></tr>
+        <tr><td><code>find --limit 0</code></td><td>1,612 条</td><td class="r">7.8 s</td><td>219 KB</td><td><span class="pill p0">慢</span> O(命中×N)</td></tr>
+        <tr><td><code>diff</code> 旧版 → 现在（507 处改动）</td><td>507 改 / +209 / −272</td><td class="r">6.95 s</td><td>—</td><td><span class="pill p0">慢</span> 同源</td></tr>
+        <tr><td><code>diff</code> 同文件</td><td>0 改动</td><td class="r">0.34 s</td><td>—</td><td><span class="pill ok">好</span></td></tr>
+        <tr><td><code>inspect --frame</code>（默认 depth 2）</td><td>713 节点的「文件生成」帧</td><td class="r">0.25 s</td><td><b>53,240 字符 ≈ 17k token</b></td><td><span class="pill warn">看一次很贵</span></td></tr>
+        <tr><td><code>asoard guide</code>（规范全文）</td><td>—</td><td class="r">—</td><td><b>68,104 字符 ≈ 20k token</b></td><td><span class="pill warn">入场费</span></td></tr>
+        <tr><td><code>asoard ops --json</code></td><td>43 个 op</td><td class="r">—</td><td><b>42,876 字符 ≈ 12k token</b></td><td><span class="pill warn">查一次很贵</span></td></tr>
+        <tr><td>整份 <code>V5.as</code></td><td>950,548 B / 41,069 行</td><td class="r">—</td><td>≈250k token</td><td><span class="pill p0">禁读</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>慢的那两条，长什么样</h3>
+  <div class="card">
+    <div class="bars">
+      <div class="bar-row r"><div class="lb">find --limit 0<small>1,612 条命中</small></div><div class="track"><div class="fill" style="width:100%"></div></div><div class="vv">7.80 s</div></div>
+      <div class="bar-row r"><div class="lb">diff（507 处改动）<small>每个增删改节点都算路径</small></div><div class="track"><div class="fill" style="width:89%"></div></div><div class="vv">6.95 s</div></div>
+      <div class="bar-row w"><div class="lb">find --type text --limit 0<small>825 条命中</small></div><div class="track"><div class="fill" style="width:51%"></div></div><div class="vv">4.00 s</div></div>
+      <div class="bar-row"><div class="lb">find --text 产品<small>55 条命中</small></div><div class="track"><div class="fill" style="width:6%"></div></div><div class="vv">0.46 s</div></div>
+      <div class="bar-row"><div class="lb">gate / inspect 大纲 / node<small>读档成本 ≈ 0.25 s</small></div><div class="track"><div class="fill" style="width:3.5%"></div></div><div class="vv">0.19–0.27 s</div></div>
+    </div>
+    <div class="quote">
+      根因（<code>src/cli/core/query.ts</code>）：<code>parentOf()</code> / <code>ancestorsOfNode()</code> / <code>pathOf()</code> 每次调用都 <code>treeIndex(doc)</code> 重建一次全文档索引（1,662 节点 ≈ 1.8 ms/次，<code>pathOf</code> ≈ 3.8 ms/次），
+      而 <code>findNodes</code> 对<b>每个命中</b>都调 <code>pathOf</code>，<code>diff</code> 对每个变更节点同样。
+      修法：把 <code>idx</code> 当可选参数穿下去（4 个签名 + 6 处调用），预期 7.8 s → &lt;0.5 s。
+    </div>
+  </div>
+
+  <h2><span class="no">2</span>对 AI 来说「难」在哪：三本账</h2>
+  <div class="grid2">
+    <div class="box">
+      <b class="t">① 上下文账（最贵）</b>
+      <p>入场读规范 20k token、查 op 12k、看一帧 17k。一次「给弹框加个字段」的任务，光看懂就要 30–50k token，
+         而真正的增量只有几行 JSON。</p>
+      <p>缺三样东西：<code>guide --short</code>（§0+§1 ≈ 1/6）、<code>ops &lt;名字&gt;</code> 单条过滤、<code>inspect --brief</code>（省掉 x/y/w/h/fill/styleId ≈ 70%）。</p>
+    </div>
+    <div class="box">
+      <b class="t">② 定位账（缺子树视角）</b>
+      <p>要看弹框 <code>G.dlg.genPick</code>（子树 204 节点）：<code>node</code> 只给 children 名字；要细节只能 <code>inspect --frame</code> 拉整帧 713 节点（53 KB）。</p>
+      <p>也就是<b>看 204 个节点要付 713 个节点的钱（4 倍）</b>。缺 <code>asoard inspect &lt;file&gt; --node &lt;id&gt; [--depth]</code>。</p>
+    </div>
+    <div class="box">
+      <b class="t">③ 确认账（改完怎么证明没改坏）</b>
+      <p>gate 0.27 s + export PNG 2.15 s + 读图（≈1.5k token/张）是顺的；但「和上一版比」走不通：
+         <code>asoard diff &lt;快照.json&gt; &lt;file.as&gt;</code> 直接 <code>E_VALIDATE</code>（只认 <code>.as</code>/<code>.asr.json</code>）。</p>
+      <p>MCP 侧 15 个工具里没有 diff、也没有 undo；AI 用 MCP 改完只能整份导出肉眼比。</p>
+    </div>
+    <div class="box">
+      <b class="t">④ 口径账（最容易误导）</b>
+      <p>工作区 <code>AGENTS.md</code> 还写「1,662 节点 / 101 连线 / 158 控件(97/58/3) / 6 浮窗 / 601 KB」，
+         实际是 <b>1,612 / 97 / 157(98/56/3) / 7 浮窗（多了 <code>D.dlg.addCust</code>） / 950,548 B</b>。</p>
+      <p>另有：gate 项数 9 vs 10 vs 14、预设 49 vs 54、动作 22 vs 25、<code>--states</code> 示例写反、guide 缺 §16/§17、schema 还要求 8 个已省掉的默认字段（11,733 错）。</p>
+    </div>
+  </div>
+
+  <h2><span class="no">3</span>今天新发现的 6 条（不在 12-25 的 17 项里）</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:74px">编号</th><th>问题 / 证据</th><th>修法</th></tr></thead>
+      <tbody>
+        <tr><td><span class="pill p1">N-01</span></td>
+          <td><b>inspect 没有「子树视角」</b>：只能 <code>--frame</code>；看 204 节点的弹框要拉 713 节点整帧（53 KB）。</td>
+          <td>加 <code>--node &lt;id&gt; [--depth]</code>（复用 frameDetail 的渲染，根换成任意容器），并给 <code>--brief</code>。</td></tr>
+        <tr><td><span class="pill p1">N-02</span></td>
+          <td><b>diff 拿不到「上一版」</b>：快照在 <code>.asoard/snapshots/*.json</code>，<code>asoard diff</code> 实测报
+              <code>E_VALIDATE · 原型文件必须用 .as 或 .asr.json 结尾</code>。</td>
+          <td>加 <code>asoard diff &lt;file&gt; --against last</code>（取最新快照）；或允许读 <code>.asoard/snapshots</code> 下的 .json。</td></tr>
+        <tr><td><span class="pill p1">N-03</span></td>
+          <td><b>op 字段名写错，报错不是「缺参数」</b>：<code>node.update</code> 的必填叫 <code>node</code>，我写成 <code>id</code>，
+              实测返回 <code>E_NOT_FOUND · 节点不存在：(空)</code> + 三个画板候选（误导方向）。</td>
+          <td>op 执行前做必填校验：缺 <code>node</code> → <code>E_ARGS</code>「node.update 需要 node（节点 id 或句柄）」。</td></tr>
+        <tr><td><span class="pill p2">N-04</span></td>
+          <td><b>工作区数字再次过期</b>（见 ④）：AGENTS.md 的规模行 + 控制台数量 + 浮窗清单都落后于 V5.as 现状。</td>
+          <td>该行改成「以 <code>asoard map</code> 输出为准」，或交给程序刷新（README 已经能自动刷新）。</td></tr>
+        <tr><td><span class="pill p2">N-05</span></td>
+          <td><b>没有「工程地图」</b>：AI 每轮起手要 outline + 3~5 次 find + 读 AGENTS.md 才建立心智模型（每次 0.3 s 起步 + 几千 token）。</td>
+          <td>加 <code>asoard map &lt;file&gt;</code>：一屏给出 帧 / 浮窗 / 面板 / 表格 / 数据集 / 控件 / 连线 的 id+名字+路径索引（≈3 KB）。</td></tr>
+        <tr><td><span class="pill p2">N-06</span></td>
+          <td><b>文件又胖回 950 KB</b>：紧凑编码实测只要 <b>580,363 B</b>（−39%），说明桌面端保存仍写 pretty（BUG-01 未修）；schema 11,733 错也仍在（DOC-03 未修）。</td>
+          <td>把 compact 判定提到共享层、App/CLI 共用；schema 的 <code>required</code> 删掉 8 个默认字段。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">4</span>12-25 的 17 项：逐条复查，17/17 仍在</h2>
+  <p class="lead">抽查方式：本次实测 + 源码行号 + grep，逐条对过。</p>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:74px">编号</th><th>项</th><th>今天的状态</th></tr></thead>
+      <tbody>
+        <tr><td><span class="pill p0">PERF-01</span></td><td>find / diff 路径解析重建索引</td><td>仍在：实测 7.8 s / 6.95 s（<code>query.ts</code> 6 处 <code>treeIndex(doc)</code>）</td></tr>
+        <tr><td><span class="pill p2">PERF-02</span></td><td>inspect --frame 默认 53 KB 无兜底</td><td>仍在：实测 53,240 字符</td></tr>
+        <tr><td><span class="pill p2">PERF-03</span></td><td>fix --repair 空跑也重写+留档</td><td>仍在（修复分支末尾无条件保存）</td></tr>
+        <tr><td><span class="pill p2">BUG-01</span></td><td>桌面端保存反胖 63%</td><td>仍在：950,548 B（紧凑 580,363 B）</td></tr>
+        <tr><td><span class="pill p2">BUG-02</span></td><td>inspect --frame 不存在 → E_INTERNAL</td><td>仍在：实测 <code>E_INTERNAL · 帧不存在：nope</code></td></tr>
+        <tr><td><span class="pill p2">BUG-03</span></td><td>门禁阻断退出码仍 0（export --gate）</td><td>仍在（算出 blocked，仍 return 0）</td></tr>
+        <tr><td><span class="pill p2">BUG-04</span></td><td>fix --repair 不修 danglingChildren</td><td>仍在（只改 parentId）</td></tr>
+        <tr><td><span class="pill p2">DOC-01</span></td><td>门禁项数 9 / 10 / 14</td><td>仍在（tools.ts 写 9 项、guide §10 写 10、实际 14）</td></tr>
+        <tr><td><span class="pill p2">DOC-02</span></td><td>预设数 49 vs 54</td><td>仍在（tools.ts 173/542、authoring.ts 246）</td></tr>
+        <tr><td><span class="pill p2">DOC-03</span></td><td>schema 仍要求 8 个默认字段</td><td>仍在：V5 校验 11,733 错</td></tr>
+        <tr><td><span class="pill p2">DOC-04</span></td><td>--states 示例写反</td><td>仍在（help / README 写 <code>d=label+id</code>，实现是 <code>label=step+step</code>）</td></tr>
+        <tr><td><span class="pill p2">DOC-05</span></td><td>动作数 22 vs 25</td><td>仍在（guide §7.2 标题）</td></tr>
+        <tr><td><span class="pill p2">DOC-06</span></td><td>guide 章节跳号（缺 §16/§17）</td><td>仍在</td></tr>
+        <tr><td><span class="pill p2">AI-01</span></td><td>默认 workspace=cwd，换个目录就 E_PATH</td><td>仍在：本轮我又踩到两次</td></tr>
+        <tr><td><span class="pill p2">AI-02</span></td><td>asoard 不在 PATH + AGENTS 数字过期</td><td>仍在（<code>where asoard</code> 无结果；数字见 N-04）</td></tr>
+        <tr><td><span class="pill p2">AI-03</span></td><td>guide 43k 字 + ops 42 KB，无精简版</td><td>仍在（guide 现 68,104 字符）</td></tr>
+        <tr><td><span class="pill p2">AI-04</span></td><td>MCP 无 diff / undo</td><td>仍在（tools/list 15 个，无 asr_diff / asr_undo）</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">5</span>优化建议：三批，先做「每次调用都受益」的</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:64px">批次</th><th>包含</th><th>工作量</th><th>效果</th></tr></thead>
+      <tbody>
+        <tr><td><span class="pill p1">A</span></td>
+          <td>PERF-01（idx 穿参）· N-01（<code>inspect --node</code>）· N-02（<code>diff --against last</code>）· N-03（必填参数校验报错）</td>
+          <td>半天</td>
+          <td>find 7.8 s → &lt;0.5 s；看弹框 53 KB → ≈13 KB；「改完对比上一版」可用</td></tr>
+        <tr><td><span class="pill p1">B</span></td>
+          <td>BUG-01（App/CLI 统一 compact）· DOC-03（schema 去 8 个 required）· BUG-03（blocked → 退出码 2）· BUG-04 · PERF-03</td>
+          <td>1–2 天</td>
+          <td>文件 950 KB → 580 KB；schema 校验 11,733 → 接近 0；门禁能当脚本用</td></tr>
+        <tr><td><span class="pill p2">C</span></td>
+          <td>AI-01（自动 workspace）· AI-03（<code>guide --short</code> / <code>ops &lt;名字&gt;</code>）· PERF-02（<code>--brief</code>）· AI-04（asr_diff / asr_undo）· N-05（<code>asoard map</code>）· N-04（AGENTS 数字）· 其余文档口径</td>
+          <td>1 天</td>
+          <td>AI 上手 token 减半、少踩 400、起手一眼看懂工程</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:12px">如果只做一件事：<b>PERF-01</b>。它是唯一的 P1，改动集中在一个文件（<code>src/cli/core/query.ts</code> 4 个函数），
+      而它是「AI 一次全量 find 就等 8 秒」的直接原因。</p>
+  </div>
+
+  <h2><span class="no">6</span>复现命令（今天实际跑过的）</h2>
+  <div class="card">
+    <div class="quote" style="line-height:2">
+cd "X:/OTC-项目/原型-Asoar/原型输出/CLN产品档案"<br>
+A=X:/Python/APK/projects/Asoar/dist-electron/asoard.cjs<br>
+time node $A find CLN产品档案V5.as --limit 0 &nbsp;&nbsp;# 7.80 s<br>
+time node $A find CLN产品档案V5.as --type text --limit 0 &nbsp;&nbsp;# 4.00 s<br>
+time node $A diff &lt;旧版.as&gt; CLN产品档案V5.as --limit 3 &nbsp;&nbsp;# 6.95 s（507 处改动）<br>
+node $A inspect CLN产品档案V5.as --frame n_5a4x2qmfxu | wc -c &nbsp;&nbsp;# 53,240<br>
+node $A diff .asoard/snapshots/CLN产品档案V5.as.2026-12-25T06-26-34-467Z.json CLN产品档案V5.as &nbsp;&nbsp;# E_VALIDATE<br>
+node $A guide | wc -c &nbsp;&nbsp;# 68,104 &nbsp;·&nbsp; node $A ops --json | wc -c &nbsp;&nbsp;# 42,876<br>
+python -c "json.load(open('CLN产品档案V5.as'))" &nbsp;# 紧凑化 580,363 B（现 950,548 B）<br>
+# schema：jsonschema Draft202012Validator(as.schema.json) → 11,733 errors
+    </div>
+    <p style="color:var(--mute);font-size:12.5px">口径：耗时为单次实测（含 node 冷启动 ≈0.2 s），机器同前次审计；token 为粗估（中文 ≈1 字 1 token，JSON/英文 ≈3.5 字符 1 token）。
+      本次分析为只读，V5.as 未被修改（mtime 仍为 12-25 17:11），临时副本与快照已清理。</p>
+  </div>
+
+  <footer>
+    Asoar 分析 · 2026-12-28 · 只读复测 · 上一份：docs/2026-12-25-第三十轮前置-AI适配与性能深度审计.html
+  </footer>
+</div>
+</body>
+</html>

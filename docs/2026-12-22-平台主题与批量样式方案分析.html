@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar · 平台主题与批量样式一致性 · 现状分析与方案</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1100px;margin:0 auto;padding:34px 24px 90px}
+
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,170,255,.24),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9db4dd}
+  .hero h1{margin:10px 0 12px;font-size:28px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:790px;font-size:14.5px;color:#cdd9ec}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute);line-height:1.55;display:block}
+  @media (max-width:860px){.kpis{grid-template-columns:1fr 1fr}}
+
+  h2{font-size:19px;margin:40px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:12.5px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  .lead{color:var(--mute);margin:0 0 14px;font-size:13.5px}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+  .card + .card{margin-top:12px}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  tr:last-child td{border-bottom:none}
+  td.c,th.c{text-align:center}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;
+    background:#f2f5fb;border:1px solid #e4eaf4;border-radius:5px;padding:1px 5px;color:#2a3a58}
+  .yes{color:var(--ok);font-weight:700}
+  .no{color:var(--bad);font-weight:700}
+  .na{color:var(--mute2)}
+
+  pre{margin:0;padding:16px 18px;background:#0f172a;color:#dbe6fb;border-radius:12px;overflow:auto;
+    font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre}
+  .pre-cap{font-size:12px;color:var(--mute);margin:14px 0 6px}
+
+  .tree{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  @media (max-width:860px){.tree{grid-template-columns:1fr}}
+  .pane{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .pane h4{margin:0 0 8px;font-size:13px;color:var(--mute);font-weight:600}
+  .pane ul{margin:0;padding-left:18px}
+  .pane li{font-size:12.5px;margin:3px 0}
+  .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:1px}
+  .tag.ok{background:var(--okbg);color:var(--ok)}
+  .tag.warn{background:var(--warnbg);color:var(--warn)}
+  .tag.no{background:var(--badbg);color:var(--bad)}
+  .tag.blue{background:#eef3fe;color:var(--brand2)}
+
+  .facts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:900px){.facts{grid-template-columns:1fr}}
+  .fact{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .fact h4{margin:0 0 6px;font-size:13.5px}
+  .fact h4 .n{display:inline-flex;width:20px;height:20px;border-radius:6px;background:#eef3fe;color:var(--brand2);
+    font-size:11px;font-weight:700;align-items:center;justify-content:center;margin-right:7px;vertical-align:1px}
+  .fact p{margin:0;font-size:12.5px;color:#374151}
+  .fact p + p{margin-top:6px}
+
+  .flow{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px}
+  @media (max-width:960px){.flow{grid-template-columns:1fr 1fr}}
+  .step{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .step b{display:block;font-size:13px}
+  .step span{display:block;font-size:12px;color:var(--mute);margin-top:3px}
+  .step .n{display:inline-flex;width:20px;height:20px;border-radius:6px;background:#eef3fe;color:var(--brand2);
+    font-size:11px;font-weight:700;align-items:center;justify-content:center;margin-right:6px}
+
+  .swatches{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .sw{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:10px;padding:6px 9px;background:#fff;font-size:11.5px}
+  .sw i{width:18px;height:18px;border-radius:5px;border:1px solid rgba(0,0,0,.12);display:inline-block}
+  .sw b{font-weight:600;font-family:ui-monospace,Menlo,Consolas,monospace}
+
+  .diff{border-left:3px solid var(--warn);background:var(--warnbg);border-radius:8px;padding:10px 14px;
+    font-size:12.5px;color:#5b3a10;margin:12px 0 0}
+  .rec{border-left:3px solid var(--brand);background:#eef4ff;border-radius:8px;padding:12px 16px;
+    font-size:13px;color:#1e2d4f;margin:12px 0 0}
+
+  .q{border-top:1px solid var(--line);padding:13px 0 2px}
+  .q:first-child{border-top:none;padding-top:0}
+  .qh{font-weight:600;font-size:14px}
+  .qn{display:inline-flex;width:20px;height:20px;border-radius:6px;background:#eef3fe;color:var(--brand2);
+    font-size:11px;font-weight:700;align-items:center;justify-content:center;margin-right:7px;vertical-align:1px}
+  .q p{margin:4px 0 0;color:var(--mute);font-size:12.5px}
+
+  footer{color:var(--mute);font-size:12px;text-align:center;margin-top:34px;line-height:1.9}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">Asoar · 平台主题 / 批量样式一致性 · 现状分析与方案（只读分析 · 未改代码）</div>
+    <h1>Asoar 有「主题」的零件，但还没有「平台主题」这一层</h1>
+    <p>结论先说：文档里确实有<strong>样式令牌、命名样式、表格主题</strong>，还有一个 <code>asr-theme/1</code> 主题包；
+      但它们只到「单个 <code>.as</code> 内」和「GUI 手动导入导出」：主题包只装令牌 / 样式库 / 表格主题三项，
+      <strong>预设、按钮、表格插入时不读令牌</strong>，<strong>CLI / MCP / AI 规范里没有任何 theme 或 token 入口</strong>，
+      <strong>gate 也不校验主题</strong>。所以同一平台上百个 <code>.as</code>，今天只能靠「复制母版 + 人肉规范」维持一致。
+      下面把现状、两份真实工程的实证和两条可走路线写清楚。</p>
+    <div class="hint">核对依据：Asoar v0.3.1 源码 + asoard 实跑（12 条命令 / 30 个 op / 54 个预设）+ CLN产品档案V4.as 与 收益凭证产品簿记.as 实测解析</div>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><b>24 个内置令牌</b><span>16 色 + 3 字号 + 3 圆角 + 2 阴影，存在每个 .as 的 <code>styles</code></span></div>
+    <div class="kpi"><b>9 套表格主题</b><span>只有 <code>table-system</code> 跟随令牌，其余 8 套是固定取值表</span></div>
+    <div class="kpi"><b>1 个主题包格式</b><span><code>asr-theme/1</code>，只存在于样式管理面板的导入 / 导出按钮</span></div>
+    <div class="kpi"><b>0 个主题 / 令牌入口</b><span>30 个 CLI op 与 14 个 MCP 工具里没有 theme / token / style</span></div>
+    <div class="kpi"><b>1 个令牌</b><span>CLN V4 的 <code>doc.styles</code> 只有 <code>brand:#2D87F8</code>，无样式库</span></div>
+    <div class="kpi"><b>36 个游离色</b><span>CLN V4 的 <code>stray-style</code> 体检结果，仅 warn，gate 仍 exit 0</span></div>
+    <div class="kpi"><b>3 张表全是 table-line</b><span>固定色，不随品牌令牌漂移（两份工程共 17 张表都如此）</span></div>
+    <div class="kpi"><b>0 自定义令牌 / 0 控件</b><span>收益凭证产品簿记：默认蓝 #3E6BE0、20 帧 1920×1120</span></div>
+  </div>
+
+  <h2><span class="no">1</span>先回答你的问题：有，但只到「文档级」</h2>
+  <p class="lead">严格说，Asoar 现在有「文档级样式系统 + 可搬运的主题包雏形」；没有「平台主题」——没有工作区 / 平台级主题、没有多平台管理、没有生成时注入、没有主题校验。</p>
+  <div class="card">
+    <table>
+      <thead>
+        <tr><th style="width:13%">层</th><th style="width:24%">在 Asoar 里叫什么 / 在哪</th><th style="width:9%">粒度</th><th style="width:15%">谁能用</th><th style="width:14%">能跨 .as 吗</th><th style="width:25%">现实局限</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>样式令牌</b></td>
+          <td><code>doc.styles</code>（24 个内置 id：<code>brand</code> / <code>ink</code> / <code>surface</code> / 6 个表格角色色 / 3 字号 / 3 圆角 / 2 阴影）</td>
+          <td>单文档</td>
+          <td>GUI 样式管理面板；CLI / MCP 无</td>
+          <td class="na">仅通过主题包</td>
+          <td>是「字面量 + 旧值→新值横扫」，不是引用；只存与默认不同的项；改值只命中等于旧值的节点</td>
+        </tr>
+        <tr>
+          <td><b>命名样式库</b></td>
+          <td><code>doc.componentStyles</code>（默认 5 个按钮种子，套用走整棵子树补丁）</td>
+          <td>单文档</td>
+          <td>GUI 样式面板</td>
+          <td class="na">仅通过主题包</td>
+          <td>CLN V4 与簿记都未落盘（0 条）；表格禁用按钮类样式，改为表格主题</td>
+        </tr>
+        <tr>
+          <td><b>表格主题</b></td>
+          <td>每张表的 <code>table.themeId</code>（9 套：table-line / zebra / plain / card / dark / finance / compact / mobile / system）</td>
+          <td>单张表</td>
+          <td>GUI；CLI / MCP 有 <code>table.theme</code></td>
+          <td class="na">主题包带 1 个 tableThemeId</td>
+          <td>8 套固定色；只有 <code>table-system</code> 的颜色读表格角色令牌；插入时默认 <code>table-line</code></td>
+        </tr>
+        <tr>
+          <td><b>主题包</b></td>
+          <td><code>.asr-theme.json</code>（<code>asr-theme/1</code>：tokens + componentStyles + tableThemeId）</td>
+          <td>可搬运快照</td>
+          <td>仅 GUI 样式管理面板的「导出 / 导入」</td>
+          <td class="yes">✓ 文件</td>
+          <td>只装 3 样东西；不带布局、骨架、模板、规则；导入不重绘已有节点；AI 作者规范未收录</td>
+        </tr>
+        <tr>
+          <td><b>布局规范（不是主题）</b></td>
+          <td><code>docs/ai-authoring.md</code> §6 + 工作区 <code>AGENTS.md</code></td>
+          <td>文档约定</td>
+          <td>给 AI 读</td>
+          <td class="na">手写复制</td>
+          <td>写死默认令牌（<code>brand #3E6BE0</code>…）；不可执行、不可校验；未提文档级令牌 / 主题包</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">2</span>为什么现有主题包撑不起「平台主题」：7 个关键事实</h2>
+  <p class="lead">每一条都对照过源码，并在临时探针文档上实跑验证。</p>
+  <div class="facts">
+    <div class="fact">
+      <h4><span class="n">1</span>令牌不是引用，是字面量 + 旧值横扫</h4>
+      <p>节点里存的是写死的 <code>#2D87F8</code>。改令牌时 <code>setStyleToken</code> 只替换「等于旧值」的填充 / 描边 / 文字色 / 字号 / 圆角 / 阴影，再把新值记进 <code>doc.styles</code>。</p>
+      <p>适合「整份工程换一次色」，不适合「声明式继承」：任何不在旧值集合里的字面量都会漏掉。</p>
+    </div>
+    <div class="fact">
+      <h4><span class="n">2</span>导入主题包不会重绘已有节点</h4>
+      <p><code>applyThemePack</code> 只做三件事：写 <code>doc.styles</code>、合并 <code>componentStyles</code>、把所有表格刷成包里的 <code>tableThemeId</code>（并重刷 <code>table-system</code> 表）。</p>
+      <p>它没有节点横扫。适合「新建空文档先导入」，不适合「历史工程一键换平台皮」。</p>
+    </div>
+    <div class="fact">
+      <h4><span class="n">3</span>预设组件不读令牌（探针实测）</h4>
+      <p>临时文档设 <code>doc.styles = {"brand":"#2D87F8"}</code> 后执行 <code>preset.insert</code>：</p>
+      <p>· <code>btn-primary</code> → 按钮底 <code>#3E6BE0</code>（预设硬编码 <code>BRAND</code>），且按钮控件捕获的 <code>btnBase.fill</code> 也是 <code>#3E6BE0</code>；<br>· <code>table</code> → <code>table-line</code> 固定色。<br>54 个预设共用一套硬编码色板（presets.ts 的 <code>PRESET_PALETTE</code>）。</p>
+    </div>
+    <div class="fact">
+      <h4><span class="n">4</span>按钮控件的 <code>btnBase</code> 优先于令牌</h4>
+      <p><code>control.convert</code> 把原按钮的 fill / stroke / color / fontSize / weight / h / radius 捕获进 <code>btnBase</code>，<code>buttonLookOf</code> 先用 <code>btnBase</code> 再退回 <code>buttonPalette(令牌)</code>。</p>
+      <p>CLN 的 62 个按钮全是转换来的：primary <code>#2D87F8</code>、ghost <code>#F7F7F7/#DDDDDD</code>、secondary <code>#FFFFFF/#E3E8F0</code>…… 改变体 / 尺寸才会丢掉对应 <code>btnBase</code> 去读令牌。</p>
+    </div>
+    <div class="fact">
+      <h4><span class="n">5</span>CLI / MCP / AI 规范里没有主题入口</h4>
+      <p>30 个 op、14 个 MCP 工具里没有 token / theme / style 相关；<code>asoard new</code> 没有 <code>--theme</code>；<code>asoard guide</code> 与 MCP instructions 仍写死「用令牌色 brand #3E6BE0 / ink #141A26 / …」。</p>
+      <p>AI 用 CLI / MCP 生成新 <code>.as</code> 时，既读不到平台品牌色，也无法设置 <code>doc.styles</code>（只能手改 JSON，违反「不手写 .as」铁律）。</p>
+    </div>
+    <div class="fact">
+      <h4><span class="n">6</span>门禁不校验「像不像这个平台」</h4>
+      <p>gate 的 <code>stray-style</code> 只对比「当前文档令牌 + 预设固定色板 + 白 / 透明」，且仅 warn。预设默认色板永远合法：平台品牌哪怕是 <code>#2D87F8</code>，<code>#3E6BE0</code> 也不会报。</p>
+      <p>字号、圆角、表格主题、页面骨架都不检查。CLN V4 实测 36 个游离色、1 个孤儿数据集，gate 仍 exit 0。</p>
+    </div>
+    <div class="fact">
+      <h4><span class="n">7</span>主题包只有 3 个字段，装不下「平台皮肤」</h4>
+      <p>CLN 的真实平台口径大量在令牌之外：顶栏 50px <code>#F7F7F7</code>、副标题带 60px <code>#FBFBFB</code>、41px 页签 + 2px <code>#2E8BFF</code> 下划线、表单标签 200 + 输入 420、34px 直角 <code>#DEDEDE</code> 输入框、弹窗圆角 2 + 3×18 蓝竖条、36px / 圆角 2 按钮……</p>
+      <p>这些目前只写在《CLN产品档案V4-说明.md》的文字里。另外 <code>themePackFromDoc</code> 只导「与默认值不同」的令牌：CLN 导出的主题包实际上只有 <code>{"brand":"#2D87F8"}</code> + <code>tableThemeId:"table-line"</code>。</p>
+    </div>
+  </div>
+
+  <h2><span class="no">3</span>现状实证：两份已有工程已经是「两套皮」</h2>
+  <p class="lead">现在 Asoar 里连「这个 .as 属于哪个平台」都没有字段记录；直接解析两份工程即可看出差异。</p>
+
+  <div class="tree">
+    <div class="pane">
+      <h4>CLN产品档案V4.as <span class="tag blue">OTC 运营管理平台</span></h4>
+      <ul>
+        <li>由 V3 复制改造，视觉对齐原版 Axure；3 帧网页页面模式（2940×812 / 1884×2496 / 2672×2487）</li>
+        <li>1709 节点 · 225 组 · 924 文本 · <b>166 个真控件</b>（input 96 / button 62 / checkbox 8）</li>
+        <li>3 张表全 <code>table-line</code>（12 / 15 / 4 列，行高 46 / 46 / 42）· 4 个数据集</li>
+        <li><code>doc.styles</code> 仅 1 项：<code>brand:#2D87F8</code>；<code>componentStyles</code> 无；主组件 0</li>
+        <li>颜色混用：<code>#2D87F8</code>×59、<code>#2E8BFF</code>×9、<code>#3E6BE0</code>（文本×4）三套蓝并存；Element 系灰阶 <code>#303133</code> / <code>#606266</code> / <code>#555555</code> / <code>#333333</code></li>
+        <li>62 个按钮全带 <code>btnBase</code> 原色（primary #2D87F8、ghost #F7F7F7、secondary #FFFFFF）</li>
+        <li>gate：阻断全过；stray-style <b>warn 36</b>；数据集 warn 1（CLN操作记录 未被引用）</li>
+      </ul>
+    </div>
+    <div class="pane">
+      <h4>收益凭证产品簿记.as <span class="tag warn">TITANS 交易管理</span></h4>
+      <ul>
+        <li>脚本生成 20 帧，全部 1920×1120 固定画板（列表 5 态 + 详情 3 态 + 新增 + 11 个弹框）</li>
+        <li>2505 节点 · <b>0 个控件</b> · 16 个组件（14 张表 + 2 个分页器）· 94 条连线 · 12 个数据集</li>
+        <li>14 张表全 <code>table-line</code>（6–19 列，行高 28–72）</li>
+        <li><code>doc.styles</code> 为空 <code>{}</code>；全部用默认令牌（品牌 <code>#3E6BE0</code> ×54）；<code>componentStyles</code> 无</li>
+        <li>字号：11×691、11.5×404、12×336、12.5×136（半像素字号多）；圆角：6×212、8×186、0×54、10×49</li>
+        <li>文字色几乎全是令牌（#141A26 / #6B7789 / #9AA5B8 / #E5484D / #6B7688）</li>
+        <li>gate：阻断全过；stray-style 通过；数据集 warn 3</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <table>
+      <thead><tr><th style="width:16%">维度</th><th style="width:30%">CLN 产品档案 V4</th><th style="width:30%">收益凭证产品簿记</th><th style="width:24%">说明</th></tr></thead>
+      <tbody>
+        <tr><td>画板与模式</td><td>3 帧，网页页面模式，2940 / 1884 / 2672 宽</td><td>20 帧，1920×1120 固定帧</td><td>页面骨架、宽度体系完全不同</td></tr>
+        <tr><td>品牌与令牌</td><td><code>brand:#2D87F8</code>（自定义）</td><td>默认 <code>#3E6BE0</code>（未写 styles）</td><td>最直观的「平台皮」差异</td></tr>
+        <tr><td>控件 / 按钮</td><td>166 控件；62 按钮控件（btnBase 原色，圆角 0–2，高 28–36）</td><td>0 控件；静态底框 + 文字</td><td>一代工程 vs 已控件化工程</td></tr>
+        <tr><td>表格主题</td><td>3 张全 table-line</td><td>14 张全 table-line</td><td>都不跟随令牌，改 brand 不会动表格</td></tr>
+        <tr><td>字号分布</td><td>13×456 / 12×272 / 14×164 / 16×10 / 18×4</td><td>11×691 / 11.5×404 / 12×336 / 12.5×136 / 10×107</td><td>CLN 偏 12–14，簿记偏 10–12.5</td></tr>
+        <tr><td>圆角分布</td><td>0×194 / 2×133 / 8×25 / 10×4</td><td>6×212 / 8×186 / 0×54 / 10×49</td><td>CLN 直角 / 2px，簿记 6 / 8px</td></tr>
+        <tr><td>游离色</td><td>36 个（对齐 Axure 原版色值）</td><td>0 个（全部令牌 / 预设色板）</td><td>不是谁对谁错，是两套口径</td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:12px;font-size:12px;color:var(--mute)">CLN V4 填充色 Top（色块 + 出现次数）</div>
+    <div class="swatches">
+      <span class="sw"><i style="background:#FFFFFF"></i><b>#FFFFFF</b>×202</span>
+      <span class="sw"><i style="background:#2D87F8"></i><b>#2D87F8</b>×59</span>
+      <span class="sw"><i style="background:#F7F7F7"></i><b>#F7F7F7</b>×27</span>
+      <span class="sw"><i style="background:#E8EEFB"></i><b>#E8EEFB</b>×18</span>
+      <span class="sw"><i style="background:#EBEEF5"></i><b>#EBEEF5</b>×11</span>
+      <span class="sw"><i style="background:#2E8BFF"></i><b>#2E8BFF</b>×9</span>
+      <span class="sw"><i style="background:#E5E7EB"></i><b>#E5E7EB</b>×9</span>
+      <span class="sw"><i style="background:#E3E8F0"></i><b>#E3E8F0</b>×6</span>
+      <span class="sw"><i style="background:#F7F8FA"></i><b>#F7F8FA</b>×6</span>
+      <span class="sw"><i style="background:#DEDEDE"></i><b>#DEDEDE</b>×4</span>
+      <span class="sw"><i style="background:#FBFBFB"></i><b>#FBFBFB</b>×2</span>
+      <span class="sw"><i style="background:#3E6BE0"></i><b>#3E6BE0</b>（文本×4）</span>
+      <span class="sw"><i style="background:#606266"></i><b>#606266</b>（文字×84）</span>
+      <span class="sw"><i style="background:#555555"></i><b>#555555</b>（文字×69）</span>
+      <span class="sw"><i style="background:#333333"></i><b>#333333</b>（文字×68）</span>
+      <span class="sw"><i style="background:#FB4C4C"></i><b>#FB4C4C</b>（文字×59）</span>
+    </div>
+  </div>
+
+  <h2><span class="no">4</span>目标：一个「平台主题」应该装下 5 层</h2>
+  <p class="lead">只靠 24 个令牌描述不了「平台样式」。CLN 的做法已经证明：平台皮肤 = 令牌 + 组件规格 + 页面骨架 + 可复用片段 + 验收规则。</p>
+  <div class="flow">
+    <div class="step"><b><span class="n">A</span>视觉令牌</b><span>现有 24 个令牌 + 平台扩展色板（CLN 的 #2E8BFF / #F7F7F7 / #FBFBFB / #DEDEDE / #DCDFE6 / #EBEEF5 / #FB4C4C …）</span></div>
+    <div class="step"><b><span class="n">B</span>组件规格</b><span>按钮 36 高 / 圆角 2 / 13px；主 #2D87F8、次 #F7F7F7 + #DEDEDE；输入框 34 高直角；行内标签 200 + 间距 8 + 控件 420；弹窗圆角 2 + 3×18 蓝竖条；页签 41 高 + 2px 下划线</span></div>
+    <div class="step"><b><span class="n">C</span>页面骨架</b><span>列表 2940 / 详情 1884 / 文件生成 2672，page 模式；顶栏 50 #F7F7F7、副标题带 60 #FBFBFB、底栏 pinViewport、内容边线</span></div>
+    <div class="step"><b><span class="n">D</span>可复用片段</b><span>侧栏、顶栏、筛选区、A~G 卡片 / 两列表单、表格、弹窗、删除确认、Toast、空态；今天全在 CLN 的 225 个 group 里，跨文件拿不走</span></div>
+    <div class="step"><b><span class="n">E</span>验收规则</b><span>允许色板、字号 / 圆角白名单、表格主题白名单、按钮 / 输入框规格、页面骨架检查——可执行、可在 gate 拦截</span></div>
+  </div>
+
+  <h2><span class="no">5</span>三条路线对比与推荐</h2>
+  <div class="card">
+    <table>
+      <thead>
+        <tr><th style="width:13%">维度</th><th style="width:27%">方案 0 · 母版派生<br><span style="font-weight:400">0 改造，今天可用</span></th><th style="width:34%">方案 1 · 平台主题包 + 工具链<br><span style="font-weight:400">推荐 · 中等改造</span></th><th style="width:26%">方案 2 · 平台成为一等公民<br><span style="font-weight:400">长期 · 重改造</span></th></tr>
+      </thead>
+      <tbody>
+        <tr><td>做法</td><td>每个平台维护一份 <code>母版.as</code> + <code>平台规范.md</code> + GUI 导出的主题包；新原型复制母版改名；AI 在母版上填充</td><td>把主题包升级为「平台主题」（+ 骨架 / 片段 / 规则 / 版本）+ <code>theme.*</code> op + <code>new --theme</code> + 预设插入读令牌 + gate 主题检查 + AI 规范章节</td><td>工作区多平台管理、跨文件组件库、平台管理 UI、模板市场</td></tr>
+        <tr><td>Asoar 改动</td><td class="yes">无</td><td class="na">中（约 1–2 轮迭代）</td><td class="no">大（数据模型 + UI）</td></tr>
+        <tr><td>现在可用</td><td class="yes">✓</td><td class="no">✗ 需先开发</td><td class="no">✗</td></tr>
+        <tr><td>一致性保障</td><td>靠人：复制对了就对；AI 插入预设仍会带出 #3E6BE0；交付前需人工扫色</td><td>工具强制：插入即套主题 + gate 拦截 + AI 按主题令牌生成</td><td>同方案 1 + 资产跨文件复用</td></tr>
+        <tr><td>上百个 .as 批量</td><td>逐个复制；平台改版要重刷所有派生工程（几乎不可行）</td><td><code>theme sync &lt;dir&gt;</code> 批量同步；改 1 个 JSON 全平台生效</td><td>同左 + 共享组件库版本管理</td></tr>
+        <tr><td>适合</td><td>立刻起跑、原型 &lt; 20 个</td><td>上百个原型、多平台并行（你的场景）</td><td>多团队、长期平台化</td></tr>
+        <tr><td>主要风险</td><td>样式漂移、返工；平台升级后旧工程跟不上</td><td>需要一轮开发；主题包 schema 要设计</td><td>成本高、周期长、团队要配合</td></tr>
+      </tbody>
+    </table>
+    <div class="rec"><b>建议：</b>P0 用方案 0 立刻把 CLN V4 沉淀成「OTC 运营管理平台」的第一套平台资产（规范 + 主题包 + 母版 + 示例页）；同时把方案 1 的 4 个 P0 改动排进 Asoar 下一轮迭代——否则方案 0 里的 AI 生成仍绕不开默认蓝 #3E6BE0。方案 2 后置。</div>
+  </div>
+
+  <h2><span class="no">6</span>方案 0 落地包：今天就能建起来的平台资产目录</h2>
+  <p class="lead">不动 Asoar 代码，先在原型工作区把「平台」当成一等目录来管理；后续方案 1 直接复用这套文件结构。</p>
+  <div class="pre-cap">建议目录结构（在 <code>X:\OTC-项目\原型-Asoar</code> 下新增 <code>平台\</code>，与 <code>原型输出\</code> 平级）</div>
+  <pre>X:\OTC-项目\原型-Asoar\
+├─ AGENTS.md                          # 增一条：进平台目录先读平台规范
+├─ 原型输出\
+│  ├─ CLN产品档案\CLN产品档案V4.as
+│  └─ 收益凭证产品簿记\收益凭证产品簿记.as
+└─ 平台\
+   ├─ OTC运营管理平台\
+   │  ├─ 平台规范.md                  # 令牌表 + 扩展色板 + 组件规格 + 页面骨架 + 禁用项
+   │  ├─ 平台主题.asr-theme.json      # GUI 样式管理面板导出（asr-theme/1）
+   │  ├─ 母版.as                      # 从 CLN V4 抽壳：3 类页面骨架 + 公共壳 + 空表格 / 空表单 / 弹窗 / Toast
+   │  └─ 示例页.as                    # 1 个标准样例，给 AI 当少样本参照
+   └─ TITANS交易管理\
+      ├─ 平台规范.md                  # 从 收益凭证产品簿记 的色板 / 规格 / 1920×1120 骨架抽取
+      ├─ 平台主题.asr-theme.json
+      ├─ 母版.as
+      └─ 示例页.as</pre>
+
+  <div class="card" style="margin-top:12px">
+    <table>
+      <thead><tr><th style="width:5%" class="c">步</th><th style="width:24%">动作</th><th style="width:71%">要点</th></tr></thead>
+      <tbody>
+        <tr><td class="c"><b>1</b></td><td>在 GUI 补齐 CLN V4 的令牌并导出主题包</td><td>样式管理面板里把品牌色确认为 <code>#2D87F8</code>，补齐 brandSoft / 正文 / 次要字 / 线条 / 底色 / 6 个表格角色令牌 / 字号 / 圆角（现在只存了 1 个 brand），导出 <code>平台主题.asr-theme.json</code>。</td></tr>
+        <tr><td class="c"><b>2</b></td><td>复制 CLN V4 → <code>母版.as</code>，清成壳</td><td>保留：侧栏 / 顶栏 / 副标题带 / 筛选区 / 表格 / 两列表单 / 弹窗 / Toast 壳 + 3 种画板尺寸（2940 / 1884 / 2672）；清掉 CLN 业务字段、行数据、CLN 专属文案、4 个业务数据集（只留空表头结构）。</td></tr>
+        <tr><td class="c"><b>3</b></td><td>写 <code>平台规范.md</code></td><td>把《CLN产品档案V4-说明.md》§13（弹窗口径）与 §17（详情页原版取样）的数值整理成四段：令牌 → 组件规格 → 页面骨架 → 禁用清单（例如：禁止 #3E6BE0 默认蓝、禁止 8px 以上圆角卡片、按钮禁止 0 圆角以外的变体…）。</td></tr>
+        <tr><td class="c"><b>4</b></td><td>更新工作区 <code>AGENTS.md</code> 约定</td><td>新增三条：① 新原型放进 <code>原型输出\&lt;需求名&gt;\</code>，并按平台从 <code>平台\&lt;平台名&gt;\母版.as</code> 复制起稿；② 生成前先读该平台 <code>平台规范.md</code>；③ 交付前 gate + 导出 PNG 读图 + 对照平台规范核色板。</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="diff"><b>方案 0 的现实边界：</b>① CLI / MCP 无法设置 <code>doc.styles</code>，AI 只能按规范里的色值手工填色，预设插入仍会带出 <code>#3E6BE0</code>；② 主题包导入不重绘已有节点，GUI 导入只对「之后用控件变体 / 系统主题表格」生效；③ 母版是「复制整份工程」，平台改版时已产出的工程不会自动跟随。→ 所以方案 0 是止血，不是终局。</div>
+
+  <h2><span class="no">7</span>方案 1：Asoar 侧需要补的 6 件事（建议下一轮迭代）</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:7%">优先级</th><th style="width:30%">改动</th><th style="width:33%">作用</th><th style="width:30%">主要落点</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="tag no">P0</span></td>
+          <td><b>1. <code>theme.*</code> op（CLI + MCP <code>asr_theme</code>）</b><br><code>theme.inspect</code> / <code>theme.export</code> / <code>theme.apply</code>；<code>asoard new --theme &lt;json&gt;</code></td>
+          <td>AI 能读主题、能把主题写入文档、新建即带主题，不再手改 JSON</td>
+          <td><code>src/cli/core/ops.ts</code>、<code>src/mcp/tools.ts</code> / <code>authoring.ts</code>、<code>session.ts</code> / <code>io.ts</code></td>
+        </tr>
+        <tr>
+          <td><span class="tag no">P0</span></td>
+          <td><b>2. <code>theme.apply</code> 完整语义</b><br>写 tokens + 按「预设默认色板 / 旧令牌值 → 新令牌值」横扫全文档节点字面量 + 重写 <code>componentStyles</code> + 刷表格（含 <code>btnBase</code> 重映射）</td>
+          <td>历史工程也能一键换平台皮；不再出现「容器换了、按钮没换」的半套</td>
+          <td><code>store.applyThemePack</code> 扩展；复用 <code>tokenPatch</code> 横扫逻辑</td>
+        </tr>
+        <tr>
+          <td><span class="tag no">P0</span></td>
+          <td><b>3. 预设 / 控件「插入即套主题」</b><br><code>materializePreset</code> 后按 <code>doc.styles</code> 重映射预设色板；预设表格的默认主题由主题决定（不再固定 table-line）；新预设按钮不把预设色写进 <code>btnBase</code></td>
+          <td>堵住 #3E6BE0 默认蓝泄漏的根因，让「先选主题 → 全程预设」真的成立</td>
+          <td><code>src/model/presets.ts</code>（materializePreset）、<code>control.ts</code>（controlFromGroup / buttonLookOf）、<code>store.insertPreset</code></td>
+        </tr>
+        <tr>
+          <td><span class="tag no">P0</span></td>
+          <td><b>4. gate 增加 <code>theme</code> 检查项</b><br>游离色按「主题令牌 + 平台色板」判定；字号 / 圆角白名单；表格主题白名单；预设默认色泄漏检测；严重级别可由主题声明（block / warn）</td>
+          <td>上百个 <code>.as</code> 可以自动验收，「跑偏」在交付前被拦下</td>
+          <td><code>src/export/exporter.ts</code> 的 <code>runGate</code>（在 stray-style 旁新增）</td>
+        </tr>
+        <tr>
+          <td><span class="tag blue">P1</span></td>
+          <td><b>5. 主题包 v2（<code>asr-theme/2</code>）+ 批量命令</b><br>增加 <code>palette</code> / <code>layout</code>（骨架、尺寸、表单栅格）/ <code>snippets</code>（母版片段）/ <code>rules</code> / <code>version</code>；新增 <code>asoard theme sync &lt;dir&gt;</code>、<code>theme check &lt;dir&gt;</code>；文档记 <code>doc.theme = {id,name,version}</code></td>
+          <td>主题从「色板快照」升级为「平台规范」；平台改版批量刷新已有工程；能看到每个 .as 属于哪个平台</td>
+          <td><code>src/model/styles.ts</code>（ThemePack）、settings / workspace、CLI、GUI 样式面板</td>
+        </tr>
+        <tr>
+          <td><span class="tag blue">P1</span></td>
+          <td><b>6. 规范与 MCP 文案接入主题</b><br><code>docs/ai-authoring.md</code>、<code>authoring.ts</code>、<code>tools.ts</code> 增加「平台主题」章节：先 <code>theme.inspect</code> 拿令牌 / 规格，再生成；示例不再写死 #3E6BE0</td>
+          <td>AI 不再默认套用 Asoar 默认色；规范成为「主题驱动」</td>
+          <td><code>docs/ai-authoring.md</code>、<code>docs/as.schema.json</code>、<code>src/mcp/authoring.ts</code>、<code>src/mcp/tools.ts</code></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="rec"><b>最关键的其实是 2 + 3 + 4：</b>让「先主题、后生成、再验收」闭环成立。少了它们，主题包仍然只是 GUI 里的一份 JSON；有了它们，每个平台一个主题文件就能管住上百个 <code>.as</code>。</div>
+  </div>
+
+  <div class="pre-cap">主题包 v2 示意（前 4 个字段与当前 <code>asr-theme/1</code> 兼容；字段名以后续设计为准）</div>
+  <pre>{
+  "schema": "asr-theme/2",
+  "id": "otc-ops",
+  "name": "OTC 运营管理平台",
+  "version": "1.0.0",
+  "tokens": {
+    "brand": "#2D87F8", "brandSoft": "#EEF5FF", "ink": "#141A26",
+    "line": "#E3E8F0", "surface": "#F4F6FA",
+    "tableHeaderBg": "#F7F7F7", "tableBorder": "#EBEEF5",
+    "textBody": 13, "radiusControl": 2, "radiusCard": 2
+  },
+  "palette": ["#2E8BFF", "#F7F7F7", "#FBFBFB", "#DEDEDE", "#DCDFE6", "#E5E6EB", "#EBEEF5",
+              "#333333", "#555555", "#606266", "#909399", "#FB4C4C"],
+  "componentStyles": [
+    { "id": "btn-primary", "name": "Primary / 主按钮", "group": "按钮",
+      "patch": { "fill": "#2D87F8", "textColor": "#FFFFFF", "radius": 2, "shadow": "none" } }
+  ],
+  "tableThemeId": "table-line",
+  "layout": {
+    "frames": { "list": { "w": 2940, "h": 812, "page": { "mode": "page", "align": "left" } } },
+    "header": { "h": 50, "fill": "#F7F7F7" },
+    "subheader": { "h": 60, "fill": "#FBFBFB" },
+    "form": { "labelW": 200, "gap": 8, "controlW": 420, "controlH": 34 },
+    "button": { "h": 36, "radius": 2, "fontSize": 13 }
+  },
+  "snippets": ["chrome/side-nav", "chrome/top-bar", "form/two-col-grid", "modal/confirm", "toast"],
+  "rules": {
+    "strayStyle": "block",
+    "forbidPresetPalette": true,
+    "allowedFontSizes": [10, 11, 12, 13, 14, 16, 18],
+    "allowedRadii": [0, 2, 6, 8, 10],
+    "tableThemes": ["table-line"]
+  }
+}</pre>
+
+  <h2><span class="no">8</span>路线图与需要你拍板的 4 件事</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:10%">阶段</th><th style="width:52%">内容</th><th style="width:38%">产出</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tag no">P0 · 本周</span></td><td>建立「OTC 运营管理平台」平台资产 v1：平台规范.md + 主题包（GUI 导出）+ 母版.as + 示例页.as；AGENTS.md 增约定；有需要时顺手给「TITANS 交易管理」抽一份</td><td>可在下一个原型上立刻试用的「复制母版起稿」流程</td></tr>
+        <tr><td><span class="tag warn">P1 · 下一轮</span></td><td>Asoar 侧 4 个 P0 改动：<code>theme.*</code> op / <code>new --theme</code>、<code>theme.apply</code> 完整语义、预设插入读令牌、gate <code>theme</code> 检查；同步 ai-authoring.md / MCP 文案</td><td>AI 可「按平台主题」批量生成并自动验收</td></tr>
+        <tr><td><span class="tag blue">P2 · 之后</span></td><td>主题包 v2（layout / snippets / rules / version）、<code>theme sync</code> / <code>theme check</code> 批量命令、跨文件组件库</td><td>平台改版一次生效；上百个 .as 可统一升级</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <div class="q">
+      <div class="qh"><span class="qn">1</span>平台怎么划分？</div>
+      <p><code>CLN产品档案</code> 与 <code>收益凭证产品簿记</code> 是否算同一个平台？从画板、品牌色、控件与字号看，它们已经是两套皮（#2D87F8 vs #3E6BE0；2940 网页模式 vs 1920×1120 固定帧）。若算同平台，需要先定以哪套为准。</p>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">2</span>现有两份工程要不要回补成平台资产？</div>
+      <p>是否现在就从 CLN V4 抽 <code>母版.as</code> + 主题包，并从簿记抽「TITANS 交易管理」那一套？（P0 工作量估计半天到一天，不动现有交付物）</p>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">3</span>Asoar 是否按方案 1 改代码？</div>
+      <p>还是先只用「工作流约定（方案 0）」撑几批？如果改，建议把「theme.* op + 预设读令牌 + gate 主题项」做成同一轮，避免只做文件搬运却没有生成时注入。</p>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">4</span>主题升级策略：冻结还是同步？</div>
+      <p>平台主题改版后，已交付的 <code>.as</code> 是保持当时版本（冻结，新原型用新主题），还是用 <code>theme sync</code> 批量跟进？这会决定主题包是否要带版本号和变更记录。</p>
+    </div>
+  </div>
+
+  <footer>
+    数据来源：<code>src/model/styles.ts</code> · <code>tableThemes.ts</code> · <code>store.ts</code>（setStyleToken / applyThemePack）· <code>presets.ts</code> · <code>control.ts</code> · <code>src/cli/core/ops.ts</code> · <code>src/cli/index.ts</code> · <code>src/export/exporter.ts</code>（runGate）· <code>docs/ai-authoring.md</code> · <code>src/mcp/tools.ts</code><br>
+    实跑：<code>asoard gate</code>（CLN V4 / 收益凭证产品簿记）· 临时探针 <code>plan.json</code>（brand=#2D87F8 + preset.insert btn-primary/table）· 解析两份 <code>.as</code><br>
+    本报告为只读分析，未修改任何工程文件或 Asoar 源码 · 2026-12-22
+  </footer>
+</div>
+</body>
+</html>

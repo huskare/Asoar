@@ -17,7 +17,9 @@ function fillCss(fill: FillValue | undefined): string {
   return `linear-gradient(${fill.angle}deg, ${fill.from}, ${fill.to})`;
 }
 
-function ScaledSpec({ spec, scale }: { spec: PresetComponent['root']; scale: number }): JSX.Element {
+function ScaledSpec({ spec, scale }: { spec: PresetComponent['root']; scale: number }): JSX.Element | null {
+  // 预设里标了 visible:false 的层（如行内输入框的下拉箭头）缩略图也不画，和画布一致。
+  if (spec.visible === false) return null;
   const { type, x, y, w, h } = spec;
   const base: React.CSSProperties = {
     position: 'absolute',
@@ -113,7 +115,7 @@ function ScaledSpec({ spec, scale }: { spec: PresetComponent['root']; scale: num
   );
 }
 
-/** 固定画框宽高，内部按等比缩放，保证 40 项缩略图尺寸一致、不抖动。 */
+/** 固定画框宽高，内部按等比缩放，保证各预设缩略图尺寸一致、不抖动。 */
 export function PresetThumb({ preset, width = 96, height = 56 }: { preset: PresetComponent; width?: number; height?: number }): JSX.Element {
   const scale = Math.min(width / Math.max(1, preset.w), height / Math.max(1, preset.h));
   const w = Math.max(1, preset.w * scale);

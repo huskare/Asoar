@@ -6,6 +6,13 @@ import type { SceneNode } from '../model/types';
 import { curveMid, describeLink, linkCurve, linkTargetFrame } from '../model/prototype';
 import { contextOf, displayText, resolveTemplate } from '../model/textResolve';
 import { overflowOf } from '../model/textMetrics';
+import { inputPlaceholderIds } from '../model/control';
+import { hiddenByPanel } from '../model/panel';
+import { checkboxCellStyle, checkboxOptionsOf, columnFormat, formatTableCell, statusCellStyle, tableCellInfo } from '../model/tableFormat';
+import { isAutoSingleLineText } from '../model/autoSize';
+
+const escHtml = (s: string): string =>
+  String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /**
  * DOM 内容层：只承载文本、图片、帧标签与连线标签。
@@ -22,6 +29,8 @@ export class ContentLayer {
   private frameBoxes = new Map<string, { box: HTMLDivElement; tag: HTMLDivElement; name: HTMLSpanElement; dim: HTMLSpanElement; start: HTMLSpanElement }>();
   private nodeEls = new Map<string, HTMLElement>();
   private linkLabels = new Map<string, HTMLDivElement>();
+  /** 单行输入的占位文案层：这些层只显示一行，超出用省略号。 */
+  private inputPlaceholders = new Set<string>();
   private onFrameTagClick: (id: string) => void;
   private editingId: string | null = null;
 
@@ -53,6 +62,7 @@ export class ContentLayer {
 
   sync(store: EditorStore): void {
     const vp = store.viewport;
+    this.inputPlaceholders = inputPlaceholderIds(store.doc);
     this.world.style.transform = `translate(${-vp.x * vp.zoom}px, ${-vp.y * vp.zoom}px) scale(${vp.zoom})`;
 
     const frames = store.pageFrames();
@@ -62,6 +72,10 @@ export class ContentLayer {
     for (const [id, entry] of this.frameBoxes) {
       if (!liveFrames.has(id)) {
         entry.box.remove();
+        // 帧标签与 box 是并列挂在 world 下的兄弟节点，必须一起移除；
+        // 只删 box 会让旧页/旧文档的帧标签永久留在画布上，并保留旧缩放的 1/zoom 变换，
+        // 表现为同一个画板上叠出 N 个大小不一的「画板提示」。
+        entry.tag.remove();
         this.frameBoxes.delete(id);
       }
     }
@@ -69,6 +83,9 @@ export class ContentLayer {
     const liveNodes = new Set<string>();
 
     for (const frame of frames) {
+      // 隐藏的画板要整帧隐藏：renderer 已经跳过不可见帧，DOM 内容层也必须同步，
+      // 否则画板背景和标签消失了，里面的文字/图片还留在画布上。
+      if (!frame.visible) continue;
       let entry = this.frameBoxes.get(frame.id);
       if (!entry) {
         const box = document.createElement('div');
@@ -94,8 +111,10 @@ export class ContentLayer {
 
       const { box, tag } = entry;
       // 第十五轮：网页页面是无限画布，不做裁剪（内容永远属于这页）。
+      // 第二十五轮 R10：画布打开「展开滚动区」后，滚动帧也不再裁剪（显示滚出可视区的部分）。
       const pageMode = isPageFrame(frame);
-      box.style.cssText = `position:absolute;left:${frame.x}px;top:${frame.y}px;width:${frame.w}px;height:${frame.h}px;overflow:${pageMode ? 'visible' : 'hidden'};border-radius:${Math.max(0, frame.radius)}px;pointer-events:none;`;
+      const unfold = store.unfoldScroll === true;
+      box.style.cssText = `position:absolute;left:${frame.x}px;top:${frame.y}px;width:${frame.w}px;height:${frame.h}px;overflow:${pageMode || unfold ? 'visible' : 'hidden'};border-radius:${Math.max(0, frame.radius)}px;pointer-events:none;`;
       box.dataset.page = pageMode ? '1' : '';
       tag.style.cssText = `position:absolute;left:${frame.x}px;top:${frame.y - 8}px;transform:translateY(-100%) scale(${1 / vp.zoom});transform-origin:left bottom;pointer-events:auto;`;
       tag.style.display = frame.visible ? '' : 'none';
@@ -116,16 +135,31 @@ export class ContentLayer {
           child.x + child.w <= frame.x + frame.w + 0.5 &&
           child.y + child.h <= frame.y + frame.h + 0.5;
         if (inside) continue;
-        for (const n of descendantsOf(store.doc, child.id, true)) if (n.visible) looseIds.add(n.id);
+        for (const n of descendantsOf(store.doc, child.id, true)) {
+          if (n.visible && !hiddenByPanel(store.doc, n.id)) looseIds.add(n.id);
+        }
       }
 
-      for (const node of frameContent(store.doc, frame.id)) {
+      /* 第二十五轮 R13：幽灵模式下把隐藏层的文字 / 图片也画出来（35% 透明 + 虚线框，不可选）。 */
+      const ghost = store.ghostHidden === true;
+      for (const node of frameContent(store.doc, frame.id, ghost)) {
+        // 第十一轮：动态面板只有激活状态参与渲染。CanvasKit 图元层已过滤，
+        // DOM 内容层（文本/图片）必须同步过滤，否则三个状态的文字会叠在一起。
+        if (hiddenByPanel(store.doc, node.id)) continue;
         if (node.type !== 'text' && node.type !== 'image') continue;
+        if (!node.visible && !ghost) continue;
         liveNodes.add(node.id);
         // S1：越界节点的文本/图片放进不受画板 clipping 约束的容器，坐标按世界原点算。
         const isLoose = looseIds.has(node.id);
         const el = this.ensureNodeEl(node, isLoose ? this.loose : box);
         this.paintNode(el, node, isLoose ? 0 : frame.x, isLoose ? 0 : frame.y, store);
+        if (!node.visible) {
+          /* 幽灵态：半透明 + 虚线框，不参与点选。 */
+          el.style.opacity = String(Math.max(0.12, node.opacity ?? 1) * 0.35);
+          el.style.outline = '1px dashed #94A3B8';
+        } else if (el.style.outline) {
+          el.style.outline = '';
+        }
         if (node.type === 'image' && node.image) {
           const asset = store.doc.assets[node.image.assetId];
           const img = el as HTMLImageElement;
@@ -161,6 +195,11 @@ export class ContentLayer {
     const base = nodeStyle(node, frameX, frameY);
     if (node.type === 'text' && node.text) {
       const t = node.text;
+      // 单行输入的占位文案：画布与导出/预览同一口径，超长只显示一行 + 省略号，
+      // 不能沿用在普通文本上的 pre-wrap，否则会换行溢出输入框。
+      const singleLine = this.inputPlaceholders.has(node.id) || isAutoSingleLineText(node);
+      // 表格单元格：与导出同一口径（单行省略、状态圆点、金额/日期格式化、操作列多色动作）。
+      const cell = tableCellInfo(store.doc, node.id);
       el.style.cssText = cssText({
         ...base,
         fontFamily: t.fontFamily ?? DEFAULT_FONT,
@@ -171,8 +210,9 @@ export class ContentLayer {
         letterSpacing: t.letterSpacing,
         color: t.color,
         textAlign: t.align,
-        whiteSpace: 'pre-wrap',
-        wordBreak: 'break-word',
+        whiteSpace: singleLine || cell ? 'nowrap' : 'pre-wrap',
+        wordBreak: singleLine || cell ? 'normal' : 'break-word',
+        ...(singleLine || cell ? { overflow: 'hidden', textOverflow: 'ellipsis' } : {}),
         margin: 0,
         padding: 0,
         pointerEvents: 'none',
@@ -180,8 +220,50 @@ export class ContentLayer {
       // 第六轮 T5：画布显示解析后的真值（{{字段}} → 广州华信）；
       // 只有正在编辑的这个节点显示模板原文，避免误以为模板被覆盖掉了。
       const resolving = t.content.indexOf('{{') >= 0;
-      const shown = this.editingId === node.id ? t.content : displayText(store.doc, node);
-      if (el.textContent !== shown) el.textContent = shown;
+      let shown = this.editingId === node.id ? t.content : displayText(store.doc, node);
+      let cellInner: string | null = null;
+      delete el.dataset.tdot;
+      delete el.dataset.tchk;
+      el.style.removeProperty('--tchk-color');
+      if (cell && this.editingId !== node.id) {
+        const col = cell.col;
+        const fmt = columnFormat(col);
+        if (cell.isHeader && fmt === 'checkbox') {
+          // 表头全选框：画布只画静态框（导出/预览里可点）；原表头文字照常显示在框右侧。
+          if (checkboxOptionsOf(col).selectAll) el.dataset.tchk = 'all';
+        } else if (!cell.isHeader) {
+          if (fmt === 'status') {
+            const st = statusCellStyle(col, t.content, t.color);
+            if (st.dot) el.dataset.tdot = '1';
+            else delete el.dataset.tdot;
+          } else if (fmt === 'action') {
+            const acts = col.actions ?? [];
+            if (acts.length) {
+              const gap = col.gap ?? 14;
+              const sep = `<span style="display:inline-block;width:${gap}px"></span>`;
+              cellInner = acts
+                .map((a) => `<span style="color:${escHtml(a.color || col.color || t.color)}">${escHtml(a.name)}</span>`)
+                .join(sep);
+              shown = '';
+            }
+          } else if (fmt === 'checkbox') {
+            // 与导出一致：原文命中 checkedValues → 勾选；缺省只显示框，showLabel 才带原文。
+            const opt = checkboxOptionsOf(col);
+            const cb = checkboxCellStyle(col, t.content, t.color);
+            el.dataset.tchk = cb.checked ? '1' : '0';
+            el.style.setProperty('--tchk-color', cb.color);
+            shown = opt.showLabel ? displayText(store.doc, node) : '';
+            if (opt.showLabel) el.style.color = cb.labelColor;
+          } else {
+            shown = formatTableCell(col, t.content);
+          }
+        }
+      }
+      if (cellInner !== null) {
+        if (el.innerHTML !== cellInner) el.innerHTML = cellInner;
+      } else if (el.textContent !== shown) {
+        el.textContent = shown;
+      }
       // 未定义字段：右上角红点 + 悬停提示（不静默吞掉原文）。
       if (resolving && this.editingId !== node.id) {
         const res = resolveTemplate(t.content, contextOf(store.doc, node));
@@ -197,7 +279,8 @@ export class ContentLayer {
         el.removeAttribute('title');
       }
       // 第六轮 T0：装不下时右下角小三角（autoH 已撑高时不会出现）。
-      if (overflowOf(node) > 0.5) el.dataset.overflow = '1';
+      // 单行占位文案靠省略号表达截断，不再画“装不下”三角。
+      if (!singleLine && overflowOf(node) > 0.5) el.dataset.overflow = '1';
       else delete el.dataset.overflow;
       el.style.visibility = node.id === this.editingId ? 'hidden' : '';
     } else if (node.type === 'image' && node.image) {

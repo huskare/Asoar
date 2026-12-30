@@ -90,29 +90,43 @@ async function main() {
     init.result?.serverInfo,
   );
 
-  // M03 tools/list：14 个，全部带 outputSchema
+  // M03 tools/list：17 个（第二十九轮 + asr_find；第三十一轮 + asr_diff / asr_undo），全部带 outputSchema
   const tl = await mcp.rpc('tools/list', {});
   const tools = tl.result?.tools ?? [];
   const withOut = tools.filter((t) => t.outputSchema && t.inputSchema);
-  check('M03 14 工具 + outputSchema', tools.length === 14 && withOut.length === 14 && tl.result?.ttlMs > 0, { count: tools.length, withSchema: withOut.length });
+  check('M03 17 工具 + outputSchema', tools.length === 17 && withOut.length === 17 && tl.result?.ttlMs > 0 && tools.some((t) => t.name === 'asr_find') && tools.some((t) => t.name === 'asr_diff') && tools.some((t) => t.name === 'asr_undo'), { count: tools.length, withSchema: withOut.length });
 
-  // M04 resources：4 个；read schema/op 拿到 16 种 op
+  // M04 resources：含 AI 作者规范（markdown）；read schema/op 拿到 16 种 op
   const rl = await mcp.rpc('resources/list', {});
   const rd = await mcp.rpc('resources/read', { uri: 'asr://schema/op' });
+  const rg = await mcp.rpc('resources/read', { uri: 'asr://guide/authoring' });
   let ops = [];
   try {
     ops = JSON.parse(rd.result?.contents?.[0]?.text ?? '{}').ops ?? [];
   } catch {
     /* 保持空 */
   }
-  check('M04 资源与 op 规范', (rl.result?.resources?.length ?? 0) === 4 && ops.length === 16, { resources: rl.result?.resources?.length, ops: ops.length });
+  const guideText = rg.result?.contents?.[0]?.text ?? '';
+  check(
+    'M04 资源与 op 规范',
+    (rl.result?.resources?.length ?? 0) === 7 &&
+      rl.result.resources.some((r) => r.uri === 'asr://guide/authoring') &&
+      rl.result.resources.some((r) => r.uri === 'asr://guide/short') &&
+      rg.result?.contents?.[0]?.mimeType === 'text/markdown' &&
+      guideText.length > 5000 &&
+      ops.length >= 16,
+    { resources: rl.result?.resources?.length, ops: ops.length, guide: guideText.length },
+  );
 
-  // M05 prompts：3 个；build-flow 带需求占位
+  // M05 prompts：含 authoring-guide；build-flow 带需求占位与规范指引
   const pl = await mcp.rpc('prompts/list', {});
   const pg = await mcp.rpc('prompts/get', { name: 'build-flow', arguments: { 需求: '报销审批' } });
   check(
     'M05 prompts',
-    (pl.result?.prompts?.length ?? 0) === 3 && /报销审批/.test(pg.result?.messages?.[0]?.content?.text ?? ''),
+    (pl.result?.prompts?.length ?? 0) === 4 &&
+      pl.result.prompts.some((p) => p.name === 'authoring-guide') &&
+      /报销审批/.test(pg.result?.messages?.[0]?.content?.text ?? '') &&
+      /asr:\/\/guide\/authoring/.test(pg.result?.messages?.[0]?.content?.text ?? ''),
     { count: pl.result?.prompts?.length },
   );
 

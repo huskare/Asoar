@@ -17,6 +17,7 @@ const result = await esbuild.build({
   target: ['node20'],
   minify: false,
   sourcemap: false,
+  loader: { '.md': 'text' },
   banner: { js: '/* asoard · Asoar CLI + MCP server (generated) */' },
   logLevel: 'warning',
 });

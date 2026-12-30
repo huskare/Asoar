@@ -1,12 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AsoarDoc } from '../../model/types';
+import type { AsoarDoc, ExportRecord } from '../../model/types';
 import { createBlankDoc } from '../../model/doc';
 import { EditorStore } from '../../model/store';
 import { exportHtml, runGate, type GateItem } from '../../export/exporter';
 import { AsrError } from './errors';
 import { readDoc, writeDoc, withLock, statOf, audit, hashDoc, snapshot } from './io';
 import { asDocPath, ensureInside } from './paths';
+import { APP_VERSION } from '../../shared/version';
+import {
+  isoLocalNow,
+  makeExportRecord,
+  readExportRecord,
+  writeExportRecord,
+  type ExportOptionsSnapshot,
+} from '../../model/exportRecord';
 
 export class Session {
   workspace: string;
@@ -37,7 +45,7 @@ export class Session {
       frame.w = opts.w ?? frame.w;
       frame.h = opts.h ?? frame.h;
     }
-    doc.meta.appVersion = '0.2.3';
+    doc.meta.appVersion = APP_VERSION;
     const s = new Session(workspace, file, doc, false);
     s.save(true);
     return s;
@@ -90,12 +98,14 @@ export class Session {
     return res;
   }
 
-  exportHtml(out: string, opts: { presenter?: boolean; hotspots?: boolean; shell?: boolean } = {}): { file: string; bytes: number } {
+  exportHtml(out: string, opts: { presenter?: boolean; hotspots?: boolean; shell?: boolean; startFrameId?: string } = {}): { file: string; bytes: number } {
     const html = exportHtml(this.doc, {
       shell: opts.shell !== false,
       hotspots: opts.hotspots !== false,
       watermark: false,
       presenter: opts.presenter === true,
+      // 第二十九轮：导出可指定从哪一帧开始（看弹框 / 第三帧的状态时不必改文档的 startFrameId）
+      ...(opts.startFrameId ? { startFrameId: opts.startFrameId } : {}),
     });
     const abs = ensureInside(this.workspace, out);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
@@ -103,12 +113,52 @@ export class Session {
     return { file: out, bytes: Buffer.byteLength(html) };
   }
 
-  html(opts: { presenter?: boolean; hotspots?: boolean; shell?: boolean } = {}): string {
+  /**
+   * 第三十三轮：覆盖导出 —— 直接写回文档记录的上次位置（绝对路径，允许在工作区之外）。
+   * 只接受 .html / .htm；目录必须已存在（不自动建目录，方案 D6）。
+   */
+  exportHtmlAbs(
+    abs: string,
+    opts: { presenter?: boolean; hotspots?: boolean; shell?: boolean; startFrameId?: string } = {},
+  ): { file: string; bytes: number } {
+    if (!/\.html?$/i.test(abs)) {
+      throw new AsrError('E_VALIDATE', `覆盖目标必须是 .html / .htm：${abs}`);
+    }
+    const dir = path.dirname(abs);
+    if (!fs.existsSync(dir)) {
+      throw new AsrError('E_NOT_FOUND', `上次导出目录不存在：${dir}`, {
+        hint: '目录被删 / 换了电脑时不能覆盖；改用 --html <新路径> 重新导出',
+      });
+    }
+    const html = this.html({
+      presenter: opts.presenter === true,
+      hotspots: opts.hotspots !== false,
+      shell: opts.shell !== false,
+      ...(opts.startFrameId ? { startFrameId: opts.startFrameId } : {}),
+    });
+    fs.writeFileSync(abs, html, 'utf8');
+    return { file: abs, bytes: Buffer.byteLength(html) };
+  }
+
+  /** 第三十三轮：文档里记录的「上次导出」（export.lastHtml）；没有 / 不合法 → null。 */
+  lastExport(): ExportRecord | null {
+    return readExportRecord(this.doc);
+  }
+
+  /** 第三十三轮：记下本次导出（地址 + 实际生效的选项 + 字节数），只改内存文档；落盘由调用方 save()。 */
+  recordExport(input: { path: string; options: ExportOptionsSnapshot; bytes?: number }): ExportRecord | null {
+    const rec = makeExportRecord({ ...input, exportedAt: isoLocalNow(), appVersion: APP_VERSION });
+    if (!rec) return null;
+    return writeExportRecord(this.doc, rec);
+  }
+
+  html(opts: { presenter?: boolean; hotspots?: boolean; shell?: boolean; startFrameId?: string } = {}): string {
     return exportHtml(this.doc, {
       shell: opts.shell !== false,
       hotspots: opts.hotspots !== false,
       watermark: false,
       presenter: opts.presenter === true,
+      ...(opts.startFrameId ? { startFrameId: opts.startFrameId } : {}),
     });
   }
 

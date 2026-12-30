@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Asoar 全量深度检查报告 · 2026-12-23</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1100px;margin:0 auto;padding:34px 24px 140px}
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,170,255,.24),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9db4dd}
+  .hero h1{margin:10px 0 12px;font-size:28px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:760px;font-size:14.5px;color:#cdd9ec}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+  .meta{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+  .meta span{font-size:11.5px;color:#bccce6;border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:2px 10px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute)}
+  .kpi.bad b{color:var(--bad)}.kpi.warn b{color:var(--warn)}.kpi.ok b{color:var(--ok)}
+  h2{font-size:19px;margin:40px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:12.5px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  h3{font-size:15px;margin:22px 0 8px;letter-spacing:-.01em}
+  .lead{color:var(--mute);margin:0 0 14px;font-size:13.5px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+  .card + .card{margin-top:12px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  tr:last-child td{border-bottom:none}
+  td.c,th.c{text-align:center}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;
+    background:#f2f5fb;border:1px solid #e4eaf4;border-radius:5px;padding:1px 5px;color:#2a3a58}
+  .chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 9px;white-space:nowrap}
+  .chip.ok{background:var(--okbg);color:var(--ok)}
+  .chip.bad{background:var(--badbg);color:var(--bad)}
+  .chip.warn{background:var(--warnbg);color:var(--warn)}
+  .chip.na{background:#e8eefb;color:var(--brand2)}
+  .chip.grey{background:var(--grey);color:var(--mute)}
+  .legend{font-size:12px;color:var(--mute);margin:10px 2px 0}
+  .legend b{margin-right:4px}
+  .pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .pcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .pcard h4{margin:0 0 4px;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .pcard h4 .idx{font-size:11px;font-weight:700;color:var(--brand2);background:#eef3fe;border:1px solid #d7e3fb;border-radius:7px;padding:1px 7px}
+  .pcard p{margin:4px 0 0;font-size:12.5px;color:#4b5563;line-height:1.7}
+  .pcard .ids{margin-top:8px;display:flex;flex-wrap:wrap;gap:5px}
+  .idc{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;border:1px solid var(--line);background:var(--soft);color:var(--mute)}
+  .idc.bad{background:var(--badbg);color:var(--bad);border-color:#f7cfcb}
+  .idc.warn{background:var(--warnbg);color:var(--warn);border-color:#f2dcb8}
+  .grp{display:flex;align-items:center;gap:10px;margin:26px 0 10px}
+  .grp .tag{font-size:11px;font-weight:700;letter-spacing:.06em;padding:3px 10px;border-radius:999px}
+  .grp.p0 .tag{background:var(--badbg);color:var(--bad)}
+  .grp.p1 .tag{background:var(--warnbg);color:var(--warn)}
+  .grp.p2 .tag{background:#e8eefb;color:var(--brand2)}
+  .grp h3{margin:0;font-size:15px;letter-spacing:-.01em}
+  .grp span.sub{font-size:12px;color:var(--mute)}
+  .item{position:relative;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px 14px;margin-top:10px;transition:border-color .15s, box-shadow .15s}
+  .item.sel{border-color:#9db8f4;box-shadow:0 0 0 3px #e6eefc}
+  .item .top{display:flex;align-items:flex-start;gap:10px}
+  .item .cid{flex:0 0 auto;font-size:11px;font-weight:700;color:var(--brand2);background:#eef3fe;
+    border:1px solid #d7e3fb;border-radius:7px;padding:1px 7px;margin-top:3px;letter-spacing:.02em}
+  .item h4{margin:0;font-size:14.5px;line-height:1.5;letter-spacing:-.01em;flex:1}
+  .pick{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);
+    border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--soft);cursor:pointer;user-select:none}
+  .pick input{accent-color:var(--brand);margin:0}
+  .item.sel .pick{color:var(--brand2);border-color:#b9cdf6;background:#eef4ff;font-weight:600}
+  .item dl{margin:10px 0 0;display:grid;grid-template-columns:70px 1fr;gap:5px 10px;font-size:13px}
+  .item dt{color:var(--mute);font-size:12px;padding-top:1px}
+  .item dd{margin:0;color:var(--ink2)}
+  .item dd.ev{color:var(--mute);font-size:12.5px}
+  .item .meta{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+  .mchip{font-size:11.5px;border:1px solid var(--line);background:var(--soft);color:var(--mute);border-radius:7px;padding:1px 8px}
+  .mchip b{color:var(--ink2);font-weight:600}
+  .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .plan{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+  .plan.rec{border-color:#9db8f4;background:linear-gradient(180deg,#f5f9ff,#fff)}
+  .plan h4{margin:0 0 2px;font-size:14.5px}
+  .plan .pbadge{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;display:inline-block;margin-bottom:6px}
+  .plan:nth-child(1) .pbadge{background:var(--badbg);color:var(--bad)}
+  .plan:nth-child(2) .pbadge{background:var(--warnbg);color:var(--warn)}
+  .plan:nth-child(3) .pbadge{background:#e8eefb;color:var(--brand2)}
+  .plan p{margin:0 0 8px;font-size:12.5px;color:var(--mute);line-height:1.65}
+  .plan ul{margin:0;padding-left:18px;font-size:12.5px;color:var(--ink2);line-height:1.8}
+  .plan .eff{margin-top:10px;font-size:12px;color:var(--mute)}
+  .plan .eff b{color:var(--ink2)}
+  .howto{margin:14px 0 0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 18px;font-size:12.5px;color:var(--mute);line-height:1.9}
+  .howto b{color:var(--ink2)}
+  .note{background:#fff;border:1px dashed #cfd9ec;border-radius:12px;padding:11px 15px;font-size:12.5px;color:var(--mute);line-height:1.8}
+  .note b{color:var(--ink2)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 16px;margin-top:10px}
+  summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ink2)}
+  details pre{margin:10px 0 0;background:#0f172a;color:#d6e2f7;border-radius:10px;padding:12px 14px;font-size:11.5px;line-height:1.65;overflow:auto}
+  footer{margin-top:44px;font-size:12px;color:var(--mute2);text-align:center}
+  .selbar{position:fixed;right:18px;bottom:18px;background:#101a2e;color:#dbe5f7;
+    border-radius:14px;padding:8px 12px;font-size:12.5px;display:flex;gap:10px;align-items:center;
+    box-shadow:0 12px 30px rgba(15,25,50,.28);max-width:min(460px,calc(100vw - 36px))}
+  .selbar #selids{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:250px}
+  .selbar b{color:#fff}
+  .selbar button{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#e7eefc;
+    font-size:12px;border-radius:999px;padding:4px 12px;cursor:pointer}
+  .selbar button:hover{background:rgba(255,255,255,.16)}
+  @media (max-width:880px){
+    .kpis,.plans,.pgrid,.two{grid-template-columns:1fr}
+    .item dl{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ============================ HERO ============================ -->
+  <header class="hero">
+    <div class="eyebrow">Asoar · Audit Report · 只出报告 / 未改代码</div>
+    <h1>组件、页面、缺陷与体验 · 全量深度检查报告</h1>
+    <p>对 Asoar 0.3.1（含未提交的第 23–25 轮与编辑器内 AI 助手）做了一次「页面 × 组件」双轴体检：
+      通读 4.7 万行源码、复跑 23 套既有验证脚本、另加 1 个真窗口探针把 9 组怀疑逐一复现。
+      结论是：主干能力很稳，问题集中在<b>弹窗与全局态的交叉、几处死按钮、以及 4 套已漂移的验证脚本</b>。</p>
+    <div class="hint">请先在下面「确认区」勾选要修的项（或直接告诉我批次 A / B / C），确认后我再动手改代码。</div>
+    <div class="meta">
+      <span>检查日期 2026-12-23</span>
+      <span>版本 0.3.1 + 未提交改动</span>
+      <span>范围 src/ · electron/ · scripts/</span>
+      <span>源码 47,146 行</span>
+      <span>未改任何源码</span>
+    </div>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><b>12</b><span>页面 / 弹窗逐一检查</span></div>
+    <div class="kpi"><b>9</b><span>组件 / 能力域检查</span></div>
+    <div class="kpi"><b>23 + 1</b><span>验证套件复跑 + 新探针</span></div>
+    <div class="kpi bad"><b>9 · 10 · 4</b><span>P1 / P2 / P3 问题数</span></div>
+  </div>
+
+  <!-- ============================ 方法 ============================ -->
+  <h2><span class="no">1</span>这次怎么查的</h2>
+  <p class="lead">三条线交叉验证：读代码、跑既有回归、写探针把怀疑落到真窗口里复现。</p>
+  <div class="card">
+    <table>
+      <tr><th style="width:150px">手段</th><th>做了什么</th><th style="width:210px">覆盖</th></tr>
+      <tr>
+        <td><b>源码审读</b></td>
+        <td>按「页面（工作台 / 画布 / 左栏 / 右栏 / 预览 / 导出 / 设置 / 新建 / 体检 / AI / 快捷键 / 引导）」
+          ×「组件（预设、10 类控件、按钮、表格、数据集/列表、面板/浮窗、样式令牌、交互动作、导出运行时）」
+          逐文件读；UI 层 12 个 tsx + CanvasView + store 关键路径 + electron 主进程/IPC。</td>
+        <td><code>src/ui/*</code> <code>canvas/*</code> <code>model/*</code> <code>export/exporter.ts</code> <code>electron/*</code></td>
+      </tr>
+      <tr>
+        <td><b>既有验证复跑</b></td>
+        <td>23 套验证脚本（p1–p4 四批）全部真跑：CLI / MCP / 编辑器 / UX / 快捷键 / 表单 / 表格 / 粘贴 / AI /
+          r11 面板 / r14 运行时 / r15 页面模式 / r17 浮窗 / r25 体检 / README 同步 / r9 变量 / 样式入口 / 文案不越界 等。</td>
+        <td>共 23 套，约 400+ 条断言</td>
+      </tr>
+      <tr>
+        <td><b>新增探针</b></td>
+        <td><code>.verify/audit-probe.cjs</code>：真实 Electron 窗口里逐条验证 9 个怀疑（收藏按钮、缩放菜单、Esc、弹窗快捷键、
+          焦点、Switch 可读名、切页脏标、预览帮助键）。</td>
+        <td>8 项复现成功 / 1 项行为正常</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- ============================ 自动回归 ============================ -->
+  <h2><span class="no">2</span>自动化回归一览（23 套）</h2>
+  <p class="lead">不是「都绿了」：5 套里有 6 条红。逐条对过源码与脚本，<b>全部是脚本没跟着第 23–25 轮的改动更新</b>，不是产品回归——但红着不修就会盖住真回归。</p>
+  <div class="card" style="padding:6px 6px 2px">
+    <table>
+      <tr><th style="width:205px">套件</th><th class="c" style="width:110px">结果</th><th>说明</th></tr>
+      <tr><td><code>verify:editor</code></td><td class="c"><span class="chip ok">通过</span></td><td>建文档 / 缩放平移 / 原型连线 / 预览打开，ok:true</td></tr>
+      <tr><td><code>verify:features</code></td><td class="c"><span class="chip ok">通过</span></td><td>多页面、组件创建与实例、删除与撤销，ok:true</td></tr>
+      <tr><td><code>verify:r12:cli</code></td><td class="c"><span class="chip ok">15 / 15</span></td><td>新建 / 越权拒绝 / 并发锁 / 原子写 / 审计 / 门禁 / 字节一致导出</td></tr>
+      <tr><td><code>verify:r12:mcp</code></td><td class="c"><span class="chip ok">10 / 10</span></td><td>协议发现、14 工具、6 资源、4 提示词、只读拒写</td></tr>
+      <tr><td><code>verify:shortcuts</code></td><td class="c"><span class="chip ok">18 / 18</span></td><td>复制粘贴剪切撤销、编组、网格、导出预览、无控制台报错</td></tr>
+      <tr><td><code>verify:ux</code></td><td class="c"><span class="chip ok">23 / 23</span></td><td>预设建帧、右栏分区折叠、拖拽读数、右栏尺寸识别</td></tr>
+      <tr><td><code>verify:ai:ui</code></td><td class="c"><span class="chip ok">36 / 36</span></td><td>入口 / 范围 chip / 设置测试连接 / 计划卡 / 应用 + 单条撤销 / 框选 / 右键</td></tr>
+      <tr><td><code>verify:form:ui</code></td><td class="c"><span class="chip ok">通过</span></td><td>控件 Inspector、导出运行时、无报错</td></tr>
+      <tr><td><code>verify:paste:ui</code></td><td class="c"><span class="chip ok">24 / 24</span></td><td>表格粘贴、跨页复制粘贴、同页跨帧粘贴</td></tr>
+      <tr><td><code>verify:table</code></td><td class="c"><span class="chip bad">23 / 25</span></td><td><b>2 条红</b>：T0 还在找旧的 <code>[data-table-style] .style-item</code> 下拉（已改成「样式」行绑定）；样式条目也从 5 条按钮样式变成“样式1–4”</td></tr>
+      <tr><td><code>verify:ui2</code></td><td class="c"><span class="chip ok">21 / 21</span></td><td>外壳、取色器、阴影、文字浮条、预设、预览截图</td></tr>
+      <tr><td><code>verify:ui3</code></td><td class="c"><span class="chip bad">18 / 20</span></td><td><b>2 条红</b>：S3_cards 断言 49 个预设（现 54）；S3_search 搜「按钮」断言 5 条（现 10 条）</td></tr>
+      <tr><td><code>verify:r14:run</code></td><td class="c"><span class="chip ok">通过</span></td><td>8 个运行时探针全 ok（结果写在 <code>.verify/r14-nav/run14.log</code>，stdout 无输出）</td></tr>
+      <tr><td><code>verify:r15:run</code></td><td class="c"><span class="chip ok">5 / 5</span></td><td>页面模式导出探针</td></tr>
+      <tr><td><code>verify:r17:run</code></td><td class="c"><span class="chip ok">20 / 20</span></td><td>网页模式浮窗 fixed 居中、遮罩、锁滚动、resize、Esc</td></tr>
+      <tr><td><code>verify:r25:run</code></td><td class="c"><span class="chip bad">52 / 53</span></td><td><b>1 条红</b>：R3 断言「命中点 closest('.asr-ctl')」，但点落在控件内部子层（输入框底 rect）上，DOM 顺序实际正确</td></tr>
+      <tr><td><code>verify:r25:ui</code></td><td class="c"><span class="chip ok">30 / 30</span></td><td>整理与体检、批量替换、清理悬空引用、重名编号、孤儿数据集</td></tr>
+      <tr><td><code>verify:r25</code></td><td class="c"><span class="chip ok">全部通过</span></td><td>探针 + CLI 两层</td></tr>
+      <tr><td><code>verify:readme:ui</code></td><td class="c"><span class="chip warn">5 / 5（需先构建）</span></td><td>首跑 1/5，<code>dist-electron</code> 重新构建后 5/5——验证脚本强依赖最新构建产物</td></tr>
+      <tr><td><code>verify:ctl-text</code></td><td class="c"><span class="chip bad">未通过</span></td><td><b>1 条红</b>：超长占位文案现在宽 472px、在 499px 底框里放得下，脚本仍断言「被省略号截断」和「必须溢出」</td></tr>
+      <tr><td><code>verify:r11</code></td><td class="c"><span class="chip ok">22 / 22</span></td><td>动态面板全链路（创建 / 状态 / 命中 / 运行时 / 导出）</td></tr>
+      <tr><td><code>verify:r9:ui</code></td><td class="c"><span class="chip warn">通过（需先产 artifact）</span></td><td>先跑 <code>verify:r9</code> 生成产物后全过；单独跑会直接报「先跑 verify:r9」</td></tr>
+      <tr><td><code>verify:style-entry</code></td><td class="c"><span class="chip bad">抛错</span></td><td><b>1 条红</b>：脚本里按内置样式名「Danger」找条目，空白项目的内置样式已改名为「样式1–4」→ <code>item</code> 为 undefined</td></tr>
+      <tr><td><b>新增探针</b> <code>audit-probe</code></td><td class="c"><span class="chip na">9 组假设</span></td><td>复现 8 个问题（见下方 P1 / P2），另有 1 组（切页→未保存标）也已复现 ✓</td></tr>
+    </table>
+  </div>
+  <div class="legend"><b>结论：</b>产品逻辑层面 <span class="chip ok">主线通过</span>；<span class="chip bad">6 条红</span> 全部是「测试脚本到期未更新」，属于验证债，不是功能回归。</div>
+
+  <details>
+    <summary>红项明细（供核对；确认后我会逐条同步脚本）</summary>
+<pre>verify:table
+  FAIL T0 表格的样式下拉 = 8 套表格主题，分组标「表格」 :: {"count":0,"groups":[]}
+  FAIL T0 普通矩形的样式下拉不含表格主题（仍 5 条按钮样式） :: {"rectMenu":{"count":0,"groups":[]}}
+        → 旧断言依赖 [data-table-style] .style-item；现设计：StyleRow 绑定样式分类，表格未绑定时才出内置主题
+
+verify:ui3
+  FAIL S3_cards  :: {"count":54,"thumbs":54,"firstScreen":8}       （断言 49）
+  FAIL S3_search :: {"count":10}                                    （断言 5，注释写「名称里带按钮共 5 项」）
+
+verify:r25:run
+  FAIL R3 后画的控件 C3 压在先画的遮罩 M2 之上（命中的是 C3 控件层） :: "DIV"
+        → DOM 顺序已验通过（iOver > iMask2）；elementFromPoint 落在 C3 子层「输入框底」rect 上，
+          脚本要求 closest('.asr-ctl')，判定口径过窄
+
+verify:ctl-text
+  ok:false ← measured.clipped=false、preview.endsEllipsis=false、measured.style.maxWidth="none"
+        → 长占位在 499px 底框里实际放得下（overflowRight=-9.38），断言前提不成立
+
+verify:style-entry
+  TypeError: Cannot read properties of undefined (reading 'dispatchEvent')
+        → 内置样式名已从 Danger 等改为「样式1–4」</pre>
+  </details>
+
+  <!-- ============================ 页面检查 ============================ -->
+  <h2><span class="no">3</span>页面检查（12 个页面 / 弹窗）</h2>
+  <p class="lead">每张卡 = 一个用户可以停下来的界面。状态按「本轮实际复跑 + 代码审读」给结论，右侧标出该页命中的问题 ID。</p>
+  <div class="pgrid">
+    <div class="pcard">
+      <h4><span class="idx">P-01</span>工作台 <span class="chip warn">有体验问题</span></h4>
+      <p>继续上次 / 最近工程 / 模板新建 / 搜索 / 本机占用 / 快捷键 / AI 卡 / 帮助与设置，信息架构完整；
+        搜索与空态、删除确认都在。问题：「复制 MCP 配置」复制的是占位路径；「从模板新建」与「新建原型」同义；
+        左侧用户徽标不跟称呼走。</p>
+      <div class="ids"><span class="idc bad">BUG-06</span><span class="idc warn">UX-03</span><span class="idc warn">UX-04</span></div>
+    </div>
+    <div class="pcard">
+      <h4><span class="idx">P-02</span>编辑器画布 <span class="chip bad">1 个缺陷</span></h4>
+      <p>画布引擎、缩放平移、吸附参考线、拖拽读数、悬停徽标、游离层、AI 框选/浮条、右键菜单、列尺都验过。
+        问题集中在缩放 HUD 的缩放下拉：打开后点空白 / 按 Esc 都不关（探针复现）。</p>
+      <div class="ids"><span class="idc bad">BUG-08</span></div>
+    </div>
+    <div class="pcard">
+      <h4><span class="idx">P-03</span>左侧：图层 / 组件 / 数据 <span class="chip ok">通过</span></h4>
+      <p>页面栏、图层树（拖拽、区间选择、右键、显隐锁）、图层搜索与类型筛选、54 个预设卡、我的主组件、数据集页签全部工作。
+        小点：搜索命中上限 120 条无提示、Enter 只定位第一条。</p>
+      <div class="ids"><span class="idc warn">UX-10</span></div>
+    </div>
+    <div class="pcard">
+      <h4><span class="idx">P-04</span>右栏 · 属性 <span class="chip ok">通过</span></h4>
+      <p>无选中 / 多选 / 单选三态，样式行、尺寸自适应、几何、填充描边、阴影、文字、控件面板、按钮面板、表格面板都在；
+        verify:ux 23/23、verify:form:ui 通过。折叠分区把状态写 localStorage，重开保持。</p>
+      <div class="ids"><span class="idc grey">无 P1</span></div>
+    </div>
+    <div class="pcard">
+      <h4><span class="idx">P-05</span>右栏 · 原型（交互） <span class="chip ok">通过</span></h4>
+      <p>触发 → 操作 → 目标 → 动画 → 队列的结构清楚；12 触发器 / 25 动作、动态面板、浮窗、变量、条件、提交表单，
+        r14/r17/r25 的运行时探针都过。模式分段和右栏标题一致（「交互」）。</p>
+      <div class="ids"><span class="idc grey">无 P1</span></div>
+    </div>
+    <div class="pcard">
+      <h4><span class="idx">P-06</span>右栏 · ✦ AI <span class="chip ok">通过</span></h4>
+      <p>verify:ai:ui 36/36：范围 chip / 改范围 / 建议句 / 计划卡改前改后 / 体检 / 应用与单条撤销 / 无效计划 /
+        纯文字回复 / 真实拖拽框选 / 快捷键 / 右键。未连模型时输入框与发送都正确置灰。</p>
+      <div class="ids"><span class="idc grey">无 P1</span></div>
+    </div>
+    <div class="pcard">
+      <h4><span class="idx">P-07</span>预览弹窗 <span class="chip bad">3 个缺陷</span></h4>
+      <p>骨架 / ready 上报 / 设备外壳 / 缩放 / 热区高亮 / 热区清单 / 机型与背景都在，预览=导出的运行时一致。
+        问题：底部「?」帮助是死按钮；Tab 被抢去切帧且左右方向键不对称；热区清单把非导航项整行置灰。</p>
+      <div class="ids"><span class="idc bad">BUG-01</span><span class="idc warn">UX-06</span><span class="idc warn">UX-07</span></div>
+    </div>
+    <div class="pcard">
+      <h4><span class="idx">P-08</span>导出弹窗 <span class="chip ok">通过</span></h4>
+      <p>4 步结构清楚：单文件 HTML（P1 模式灰显占位）、页面范围、选项（外壳/水印/交互脚本）、一致性门禁。
+        阻断项与 warn 分级明确，零外部依赖。小点：系统保存框取消后无反馈；P1 模式卡是 div 不可键盘聚焦。</p>
+      <div class="ids"><span class="idc warn">UX-09</span><span class="idc grey">Q-03</span></div>
+    </div>
+    <div class="pcard">
+      <h4><span class="idx">P-09</span>设置弹窗 <span class="chip bad">2 个缺陷</span></h4>
+      <p>常规 / AI 服务（Base URL·Key·模型名 + 测试连接）/ AI 与自动化 / 本机数据四段，字段说明清楚、Key 只存本机。
+        问题：弹窗内按 Delete 会删掉背后画布上的选中对象；打开后焦点还在 BODY，开关没有可读名称。</p>
+      <div class="ids"><span class="idc bad">BUG-03</span><span class="idc warn">UX-02</span></div>
+    </div>
+    <div class="pcard">
+      <h4><span class="idx">P-10</span>新建原型弹窗 <span class="chip ok">通过</span></h4>
+      <p>4 个可选模板（移动端 / 网页页面 / Web 后台 / 空白画布）+ P1 团队模板灰显；Enter 创建，命名留空兜底「未命名原型」。无异常。</p>
+      <div class="ids"><span class="idc grey">无 P1</span></div>
+    </div>
+    <div class="pcard">
+      <h4><span class="idx">P-11</span>整理与体检 <span class="chip bad">2 个缺陷</span></h4>
+      <p>批量替换（文案 / 色值 / 字号 / 圆角）、悬空引用、母版与实例、重名、近似色、孤儿数据集六块；r25:ui 30/30。
+        问题：按 Esc 关不掉（自绘 mask 没接 Esc）；弹窗开着时全局快捷键仍生效（按 P 会切到原型模式）。</p>
+      <div class="ids"><span class="idc bad">BUG-04</span><span class="idc bad">BUG-03</span></div>
+    </div>
+    <div class="pcard">
+      <h4><span class="idx">P-12</span>快捷键面板 / AI 使用说明 <span class="chip warn">1 处不一致</span></h4>
+      <p>快捷键面板由 <code>SHORTCUT_SPECS</code> 驱动，和真实键盘处理共用一份表——但表漏了 6 个已实现键位。
+        AI 使用说明的 MCP 示例也是占位路径（和 BUG-06 同源）。</p>
+      <div class="ids"><span class="idc warn">UX-05</span><span class="idc bad">BUG-06</span></div>
+    </div>
+  </div>
+
+  <!-- ============================ 组件检查 ============================ -->
+  <h2><span class="no">4</span>组件检查（9 个能力域）</h2>
+  <p class="lead">Asoar 的「组件」= 预设组件库 + 控件 + 表格 + 数据集/列表 + 面板/浮窗 + 样式令牌 + 交互 + 导出运行时。</p>
+  <div class="card" style="padding:6px 6px 2px">
+    <table>
+      <tr><th style="width:150px">组件域</th><th style="width:200px">规格</th><th class="c" style="width:120px">结论</th><th>依据与要点</th></tr>
+      <tr><td><b>预设组件库</b></td><td>54 个 · 5 分类（基础/信息录入/导航菜单/信息展示/移动模板）</td><td class="c"><span class="chip ok">可用</span></td>
+        <td>点击插入 / 拖拽落点预览与夹取 / 撤销一条；ui3 的 2 条红是断言 49 个的旧数</td></tr>
+      <tr><td><b>表单控件</b></td><td>10 类：input/textarea/select/switch/stepper/rating/slider/radio/checkbox/button</td><td class="c"><span class="chip ok">可用</span></td>
+        <td>控件 Inspector、默认值、选项、只读/禁用、11 种输入类型、校验体验、字段清单、control.list/batch；form-ui 通过</td></tr>
+      <tr><td><b>按钮控件</b></td><td>6 变体 × 4 档尺寸 · 图标 / 组 / 提交 / 状态</td><td class="c"><span class="chip ok">可用</span></td>
+        <td>画布状态预览、导出原生 button、点击连线迁移；状态与变体切换即时生效</td></tr>
+      <tr><td><b>表格</b></td><td>9 套主题 · 列尺 / 增删行列 / 智能列宽 / 粘贴 / 排序分页</td><td class="c"><span class="chip ok">可用（2 条脚本债）</span></td>
+        <td>23/25 过；深色表头文字颜色、10 列导出无 undefined、旧 group 不误伤。2 红为旧样式下拉选择器</td></tr>
+      <tr><td><b>数据集 / 列表</b></td><td>TSV/CSV 导入、字段、类型、绑定、分页/排序/过滤</td><td class="c"><span class="chip ok">可用</span></td>
+        <td>r25 运行时：24 行 3 页翻页、点表头排序、行内动作带上当前行、孤儿数据集可识别</td></tr>
+      <tr><td><b>动态面板 / 浮窗</b></td><td>状态、fit、滚动、吸顶、转场、fixed、居中、锁滚动</td><td class="c"><span class="chip ok">可用</span></td>
+        <td>r11 22/22、r17 20/20、r15 5/5；网页模式浮窗打在视口正中、超大贴左上 16px 自身可滚动</td></tr>
+      <tr><td><b>样式 / 令牌</b></td><td>命名样式 + 5 类 + 令牌 + 主题包 + 批量</td><td class="c"><span class="chip ok">可用</span></td>
+        <td>样式行悬停预览、单击绑定、改样式联动引用；style-entry 脚本卡在已改名的内置样式</td></tr>
+      <tr><td><b>交互动作</b></td><td>12 触发器 · 25 动作 · 动作队列 · 死交互告警</td><td class="c"><span class="chip ok">可用</span></td>
+        <td>r14 运行时 8 探针、r25 运行时 52/53（1 条为判定口径）；按键 / 载入 / 条件 / 变量都通</td></tr>
+      <tr><td><b>导出运行时</b></td><td>单文件 HTML、nonce 放行、预览=导出</td><td class="c"><span class="chip ok">可用</span></td>
+        <td>r12:cli 字节一致、r15 页面模式、r25 导出标记齐全；CSP 下 iframe 正常 ready</td></tr>
+    </table>
+  </div>
+
+  <!-- ============================ P1 ============================ -->
+  <h2><span class="no">5</span>问题清单</h2>
+  <p class="lead">
+    <b>P1</b> = 功能缺陷 / 死交互 / 会误导用户的数据风险；<b>P2</b> = 体验与一致性问题；<b>P3</b> = 清理项。
+    每条都有位置与证据；「探针」= 本轮真实 Electron 窗口复现。
+  </p>
+
+  <div class="grp p0"><span class="tag">P1</span><h3>功能缺陷 · 9 项</h3><span class="sub">建议下一轮直接修</span></div>
+
+  <div class="item" data-id="BUG-01">
+    <div class="top"><span class="cid">BUG-01</span>
+      <h4>预览弹窗的「?」帮助按钮点了没反应（死按钮）</h4>
+      <label class="pick"><input type="checkbox" data-pick="BUG-01" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>预览弹窗 · 底部工具条</dd>
+      <dt>证据</dt><dd class="ev"><code>src/ui/PreviewModal.tsx:305-312</code> 的 <code>.pv-help</code> 按钮没有 onClick；探针：<code>helpHasOnClick:false</code>，点击后热区清单 / 更多面板都没有出现。</dd>
+      <dt>建议</dt><dd>点击弹出「操作说明」浮层（← → 切帧 / Esc 关闭 / L 热区 / R 重播 / 点击热区触发），或删掉按钮把说明留给 title。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>探针</b></span><span class="mchip">影响 <b>中</b></span><span class="mchip">成本 <b>0.5h</b></span></div>
+  </div>
+
+  <div class="item" data-id="BUG-02">
+    <div class="top"><span class="cid">BUG-02</span>
+      <h4>编辑器左侧图标轨「收藏（P1）」可点却没有任何反应</h4>
+      <label class="pick"><input type="checkbox" data-pick="BUG-02" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>编辑器 · 左侧 Rail</dd>
+      <dt>证据</dt><dd class="ev"><code>src/ui/Shell.tsx:14</code> 的 <code>star</code> 标了 <code>editorOnly</code> 所以编辑器里可点；<code>src/ui/Editor.tsx:154-166</code> 的 <code>onRail</code> 只处理 files / layers / components / data，没有 star 分支。探针：<code>disabled:false</code>，点击后无面板、无对话框、无提示。</dd>
+      <dt>建议</dt><dd>和其它 P1 占位一致做成 disabled（工作台已如此），或点击时 <code>showHint('收藏属于 P1')</code>。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>探针</b></span><span class="mchip">影响 <b>中</b></span><span class="mchip">成本 <b>0.2h</b></span></div>
+  </div>
+
+  <div class="item" data-id="BUG-03">
+    <div class="top"><span class="cid">BUG-03</span>
+      <h4>设置 / 整理与体检打开时，编辑器全局快捷键仍在改背后的文档</h4>
+      <label class="pick"><input type="checkbox" data-pick="BUG-03" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>设置弹窗、整理与体检（跨弹窗）</dd>
+      <dt>证据</dt><dd class="ev"><code>src/ui/Editor.tsx:110</code>：<code>useEditorShortcuts(..., !preview &amp;&amp; !exportOpen &amp;&amp; !shortcutsOpen &amp;&amp; !newOpen)</code> —— 漏了 <code>settingsOpen / tidyOpen</code>。探针：体检弹窗开着按 <b>P</b> → <code>mode: design → prototype</code>；设置弹窗开着按 <b>Delete</b> → 画布选区 1 → 0（选中对象被删了）。Esc 也被两套监听抢：Modal 关弹窗同时，全局 Esc 还会清选区 / 退工具。</dd>
+      <dt>建议</dt><dd>enabled 追加 <code>&amp;&amp; !settingsOpen &amp;&amp; !tidyOpen</code>；再在 <code>useEditorShortcuts</code> 顶部兜底「有 <code>.modal-mask</code> 时直接 return」，避免以后新增弹窗又漏。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>探针</b></span><span class="mchip">影响 <b>高（会误删）</b></span><span class="mchip">成本 <b>0.5h</b></span></div>
+  </div>
+
+  <div class="item" data-id="BUG-04">
+    <div class="top"><span class="cid">BUG-04</span>
+      <h4>「整理与体检」按 Esc 关不掉（其它弹窗都能关）</h4>
+      <label class="pick"><input type="checkbox" data-pick="BUG-04" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>整理与体检弹窗</dd>
+      <dt>证据</dt><dd class="ev"><code>src/ui/TidyDialog.tsx:49</code> 自己写了 <code>.modal-mask</code>，没接 <code>common.tsx Modal</code> 的 Esc 监听；探针：派发 Esc 后对话框仍在（<code>tidyAfterEsc:true</code>）。</dd>
+      <dt>建议</dt><dd>改用公共 <code>Modal</code>（白拿 Esc / aria / 头结构），或补一条 keydown Esc → onClose。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>探针</b></span><span class="mchip">影响 <b>中</b></span><span class="mchip">成本 <b>0.3h</b></span></div>
+  </div>
+
+  <div class="item" data-id="BUG-05">
+    <div class="top"><span class="cid">BUG-05</span>
+      <h4>在输入框里按 Ctrl+S，只存了本地草稿却提示「已保存到本地」</h4>
+      <label class="pick"><input type="checkbox" data-pick="BUG-05" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>编辑器 · 任意输入态（图层改名 / 右栏数值 / 设置输入框…）</dd>
+      <dt>证据</dt><dd class="ev"><code>src/ui/shortcuts.ts:168-173</code>：typing 分支的 <code>Ctrl+S</code> 只做 <code>store.flushSave()</code>（localStorage）+ <code>showHint('已保存到本地')</code>，从不调 <code>actions.onSave()</code>。此时 <code>.as</code> 文件并未写盘，顶栏仍显示「未保存到文件」——用户看到提示会以为已经保存。</dd>
+      <dt>建议</dt><dd>typing 分支的 Ctrl+S 改成先 blur 当前输入再走 <code>actions.onSave()</code>；草稿落盘提示改为「草稿已暂存」，写盘成功才提示已保存。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>代码路径</b></span><span class="mchip">影响 <b>高（易丢编辑）</b></span><span class="mchip">成本 <b>0.3h</b></span></div>
+  </div>
+
+  <div class="item" data-id="BUG-06">
+    <div class="top"><span class="cid">BUG-06</span>
+      <h4>「复制 MCP 配置」复制的是占位路径 <code>C:/path/to/Asoar/…</code></h4>
+      <label class="pick"><input type="checkbox" data-pick="BUG-06" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>工作台 AI 卡 · AI 使用说明</dd>
+      <dt>证据</dt><dd class="ev"><code>src/ui/Workspace.tsx:94</code>、<code>src/ui/AIGuideDialog.tsx:94</code> 都写死 <code>C:/path/to/Asoar/dist-electron/asoard.cjs</code>；<code>electron/preload.ts:9-15</code> 的 <code>app:info</code> 目前也不返回应用路径。用户粘贴到 AI 客户端必然启动失败。</dd>
+      <dt>建议</dt><dd>主进程在 <code>app:info</code> 增补 <code>asoardPath</code>（打包版取安装目录的 asoard 入口 / 开发版取 <code>dist-electron/asoard.cjs</code>）；复制时填真实路径，拿不到时明确写「示例路径，请替换」。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>代码</b></span><span class="mchip">影响 <b>中高</b></span><span class="mchip">成本 <b>1h</b></span></div>
+  </div>
+
+  <div class="item" data-id="BUG-07">
+    <div class="top"><span class="cid">BUG-07</span>
+      <h4>只切换一下页面，就被标成「未保存到文件」</h4>
+      <label class="pick"><input type="checkbox" data-pick="BUG-07" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>编辑器 · 页面栏 / 顶栏 / 关闭窗口</dd>
+      <dt>证据</dt><dd class="ev"><code>src/model/store.ts:708</code>：<code>setActivePage()</code> 调 <code>scheduleSave()</code>，而它第一行就是 <code>fileDirty = true</code>（<code>store.ts:458-460</code>）。探针：<code>markFileSaved()</code> 后 <code>fileDirty=false</code> → <code>setActivePage()</code> → <code>true</code>，窗口标题立刻出现「•」。</dd>
+      <dt>建议</dt><dd>「当前看哪一页」是视图态：<code>setActivePage</code> 不置 <code>fileDirty</code>（只落 localStorage 草稿）；或把 <code>activePageId</code> 移出文件脏判断，关闭窗口不再因切页弹保存确认。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>探针</b></span><span class="mchip">影响 <b>中</b></span><span class="mchip">成本 <b>0.5h</b></span></div>
+  </div>
+
+  <div class="item" data-id="BUG-08">
+    <div class="top"><span class="cid">BUG-08</span>
+      <h4>画布缩放 HUD 的缩放下拉：点空白、按 Esc 都关不掉</h4>
+      <label class="pick"><input type="checkbox" data-pick="BUG-08" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>编辑器 · 画布右下缩放 HUD</dd>
+      <dt>证据</dt><dd class="ev"><code>src/canvas/CanvasView.tsx:1165-1180</code> 的 <code>menu</code> 只在点 70% 和选项时改；没有 document 监听。探针：打开后点画布空白仍开（<code>afterOutside:true</code>），按 Esc 仍开（<code>afterEsc:true</code>）。对比 <code>ContextMenu.tsx</code> 就有完整的 capture pointerdown + Esc。</dd>
+      <dt>建议</dt><dd>menu 打开时挂 document 的 pointerdown（capture）+ keydown Esc，参照 ContextMenu 的收尾逻辑。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>探针</b></span><span class="mchip">影响 <b>中</b></span><span class="mchip">成本 <b>0.3h</b></span></div>
+  </div>
+
+  <div class="item" data-id="BUG-09">
+    <div class="top"><span class="cid">BUG-09</span>
+      <h4>本地自动保存写失败是静默的（配额 / 隐私模式）</h4>
+      <label class="pick"><input type="checkbox" data-pick="BUG-09" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>全局自动保存</dd>
+      <dt>证据</dt><dd class="ev"><code>src/model/storage.ts:25-33</code>：<code>writeMap</code> 的 catch 只有 <code>console.warn('[Asoar] 本地保存失败')</code>，UI 不提示；Workspace 状态栏仍写「自动保存已开启」。千级节点的工程（CLN V4 = 1709 节点）会明显放大配额压力。</dd>
+      <dt>建议</dt><dd><code>saveDoc</code> 返回成功与否，store 写失败时 <code>showHint('本地草稿写入失败，请保存到 .as 文件')</code> + 顶栏状态转为警示；后续可把自动保存迁到 IndexedDB 或主进程文件。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>代码</b></span><span class="mchip">影响 <b>高（潜在丢稿）</b></span><span class="mchip">成本 <b>1h</b></span></div>
+  </div>
+
+  <!-- ============================ P2 ============================ -->
+  <div class="grp p1"><span class="tag">P2</span><h3>体验 / 一致性 / 可访问性 · 10 项</h3><span class="sub">影响观感与顺手程度</span></div>
+
+  <div class="item" data-id="UX-01">
+    <div class="top"><span class="cid">UX-01</span>
+      <h4>状态栏三个普通视图开关共用「告警红」样式，看起来像三条报错</h4>
+      <label class="pick"><input type="checkbox" data-pick="UX-01" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>编辑器 · 底部状态栏</dd>
+      <dt>证据</dt><dd class="ev"><code>app.css:4335-4345</code> 的 <code>.st-loose</code> 原本是「N 个对象在画板外 · 收拢」的警告胶囊；现在「展开滚动区 / 显示隐藏层 / 整理与体检」也套了同一个类。探针色值：<code>rgb(180,54,54)</code> / <code>rgba(229,72,77,.1)</code>，三颗都是红的。</dd>
+      <dt>建议</dt><dd>拆一个中性 <code>.st-tool</code> 给视图按钮，红色只留给 loose 告警。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>探针</b></span><span class="mchip">影响 <b>中</b></span><span class="mchip">成本 <b>0.2h</b></span></div>
+  </div>
+
+  <div class="item" data-id="UX-02">
+    <div class="top"><span class="cid">UX-02</span>
+      <h4>弹窗没有焦点管理；Switch 开关没有可读名称</h4>
+      <label class="pick"><input type="checkbox" data-pick="UX-02" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>所有弹窗（设置、新建、导出、快捷键…）</dd>
+      <dt>证据</dt><dd class="ev"><code>src/ui/common.tsx:27-46</code> 的 Modal 只有 Esc，没有自动聚焦 / 焦点陷阱 / 关闭后还原。探针：打开设置后 <code>activeElement</code> 仍是 <code>BODY</code>（不在弹窗内）；弹窗里 2 个 <code>.switch</code> 有 aria-label / 文本 / title 的为 <b>0</b> 个。</dd>
+      <dt>建议</dt><dd>Modal 打开时 focus 第一个可聚焦元素、Tab 循环限定在 dialog 内、关闭还焦点给触发按钮；<code>Switch</code> 增加 <code>aria-label</code>（或用 fieldset/legend + aria-labelledby 关联行标题）。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>探针</b></span><span class="mchip">影响 <b>中（键盘/读屏）</b></span><span class="mchip">成本 <b>1.5h</b></span></div>
+  </div>
+
+  <div class="item" data-id="UX-03">
+    <div class="top"><span class="cid">UX-03</span>
+      <h4>工作台「从模板新建」与「新建原型」两个按钮做同一件事</h4>
+      <label class="pick"><input type="checkbox" data-pick="UX-03" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>工作台 · 顶栏</dd>
+      <dt>证据</dt><dd class="ev"><code>Workspace.tsx:176-179</code>：两个按钮都是 <code>setDialog(newTemplate)</code>，连弹窗里默认选中的模板都一样。用户以为点「新建原型」会直接建好。</dd>
+      <dt>建议</dt><dd>「新建原型」直接按默认模板创建（提示里给撤销/选择），「从模板新建」才开对话框；或合并成带下拉的一个入口。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>代码</b></span><span class="mchip">影响 <b>中</b></span><span class="mchip">成本 <b>0.5h</b></span></div>
+  </div>
+
+  <div class="item" data-id="UX-04">
+    <div class="top"><span class="cid">UX-04</span>
+      <h4>左侧图标轨的用户徽标写死「李」，不跟随设置的显示称呼</h4>
+      <label class="pick"><input type="checkbox" data-pick="UX-04" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>工作台 / 编辑器 · Rail 底部</dd>
+      <dt>证据</dt><dd class="ev"><code>Shell.tsx:62-63</code> 直接写「李」；<code>Workspace.tsx:196</code> 的问候语已读 <code>settings.displayName</code>。同一屏两个称呼可能对不上。</dd>
+      <dt>建议</dt><dd>Rail 读 displayName 取首字，title 用全名；空则回退默认。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>代码</b></span><span class="mchip">影响 <b>低</b></span><span class="mchip">成本 <b>0.2h</b></span></div>
+  </div>
+
+  <div class="item" data-id="UX-05">
+    <div class="top"><span class="cid">UX-05</span>
+      <h4>快捷键面板漏列 6 个已经实现的键位</h4>
+      <label class="pick"><input type="checkbox" data-pick="UX-05" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>快捷键面板（Ctrl+/）</dd>
+      <dt>证据</dt><dd class="ev"><code>shortcuts.ts:16-66</code> 的 <code>SHORTCUT_SPECS</code> 没列：<code>Ctrl+Shift+]</code> / <code>Ctrl+Shift+[</code>（置顶/置底）、<code>Ctrl+Alt+V</code>（垂直等距）、<code>Ctrl+Alt+→</code> / <code>Ctrl+Alt+↓</code>（右/下对齐，表里只有左/上）、<code>Esc</code>、<code>Enter</code>——但实现里都有（<code>shortcuts.ts:350 / 371 / 392 / …</code>）。</dd>
+      <dt>建议</dt><dd>补齐这 6 行并同步 <code>verify:shortcuts</code> 的行数断言。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>代码</b></span><span class="mchip">影响 <b>中低</b></span><span class="mchip">成本 <b>0.3h</b></span></div>
+  </div>
+
+  <div class="item" data-id="UX-06">
+    <div class="top"><span class="cid">UX-06</span>
+      <h4>预览里 Tab 被拦截成「下一帧」，← 与 → 的回绕也不对称</h4>
+      <label class="pick"><input type="checkbox" data-pick="UX-06" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>预览弹窗 · 键盘</dd>
+      <dt>证据</dt><dd class="ev"><code>PreviewModal.tsx</code> 的 keydown：<code>ArrowRight || Tab</code> → 下一帧（取模，末帧回首帧）；<code>ArrowLeft</code> → <code>nav.index - 1</code>，首帧时运行时 <code>show()</code> 直接 return（<code>exporter.ts:3243-3244</code>）。Tab 被 preventDefault 后，键盘没法在预览工具条里走焦点。</dd>
+      <dt>建议</dt><dd>Tab 放行；← 也用取模，与 → 对称。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>代码</b></span><span class="mchip">影响 <b>中低</b></span><span class="mchip">成本 <b>0.2h</b></span></div>
+  </div>
+
+  <div class="item" data-id="UX-07">
+    <div class="top"><span class="cid">UX-07</span>
+      <h4>预览「热区清单」把非导航动作整行置灰，信息只看得到 title</h4>
+      <label class="pick"><input type="checkbox" data-pick="UX-07" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>预览弹窗 · 热区清单</dd>
+      <dt>证据</dt><dd class="ev"><code>PreviewModal.tsx</code> 里 <code>disabled={l.action !== 'navigate' || idx &lt; 0}</code>：显示/隐藏、设置文本、滚动、打开链接等行都点不了；完整描述（<code>describeLink</code>）只在 title 里，键盘与读屏都拿不到。</dd>
+      <dt>建议</dt><dd>非导航行渲染成静态行（或点开显示完整 describeLink），把动作说明放进可见文本。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>代码</b></span><span class="mchip">影响 <b>中低</b></span><span class="mchip">成本 <b>0.3h</b></span></div>
+  </div>
+
+  <div class="item" data-id="UX-08">
+    <div class="top"><span class="cid">UX-08</span>
+      <h4>文字编辑浮条：Enter 直接提交退出，换行要 Shift+Enter 却没提示</h4>
+      <label class="pick"><input type="checkbox" data-pick="UX-08" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>画布内文字编辑（TextEditor）</dd>
+      <dt>证据</dt><dd class="ev"><code>TextEditor.tsx</code> onKeyDown：Enter（无 Shift）→ <code>finish(false)</code> 提交并退出。浮条只写了字号/字重/对齐/颜色/「完成」，没有任何换行提示。</dd>
+      <dt>建议</dt><dd>浮条或 textarea 里给一句「Shift+Enter 换行」；或改成 Esc 取消 / Ctrl+Enter 提交的成熟约定。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>代码</b></span><span class="mchip">影响 <b>低中</b></span><span class="mchip">成本 <b>0.2h</b></span></div>
+  </div>
+
+  <div class="item" data-id="UX-09">
+    <div class="top"><span class="cid">UX-09</span>
+      <h4>导出时在系统框点「取消」没有任何反馈</h4>
+      <label class="pick"><input type="checkbox" data-pick="UX-09" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>导出弹窗</dd>
+      <dt>证据</dt><dd class="ev"><code>ExportDialog.tsx:37-47</code>：<code>saveHtml</code> 返回 <code>{ok:false, canceled:true}</code> 时不做任何处理，弹窗原样停着；用户不确定是取消成功还是没反应。</dd>
+      <dt>建议</dt><dd>取消时给一个轻提示或状态行「已取消导出」；阻塞项存在时的「导出未验证文件」文案建议同步成“仍要导出”。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>代码</b></span><span class="mchip">影响 <b>低</b></span><span class="mchip">成本 <b>0.3h</b></span></div>
+  </div>
+
+  <div class="item" data-id="UX-10">
+    <div class="top"><span class="cid">UX-10</span>
+      <h4>图层搜索命中上限 120 条无提示；Enter 只能定位第一条</h4>
+      <label class="pick"><input type="checkbox" data-pick="UX-10" /> 选这项</label></div>
+    <dl>
+      <dt>页面</dt><dd>左栏 · 图层</dd>
+      <dt>证据</dt><dd class="ev"><code>LayersPanel.tsx:87-108</code>：<code>out.slice(0, 120)</code>，标题写「命中 N 个」，超限时没有「仅前 120」提示；命中列表不支持 ↑↓ 在候选间切换，Enter 固定跳第一条。</dd>
+      <dt>建议</dt><dd>超限时标注「仅显示前 120 条」；命中列表支持 ↑↓ + Enter 选中。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">复现 <b>代码</b></span><span class="mchip">影响 <b>低中</b></span><span class="mchip">成本 <b>0.8h</b></span></div>
+  </div>
+
+  <!-- ============================ P3 ============================ -->
+  <div class="grp p2"><span class="tag">P3</span><h3>验证债与清理项 · 4 项</h3><span class="sub">顺手一起收</span></div>
+
+  <div class="item" data-id="Q-01">
+    <div class="top"><span class="cid">Q-01</span>
+      <h4>4 套验证脚本已漂移（5 条断言 + 1 处选择器）</h4>
+      <label class="pick"><input type="checkbox" data-pick="Q-01" /> 选这项</label></div>
+    <dl>
+      <dt>位置</dt><dd class="ev"><code>scripts/verify-table.cjs</code>（T0 ×2）、<code>scripts/verify-ui3.cjs</code>（S3_cards / S3_search）、<code>scripts/verify-ctl-text.cjs</code>（截断断言）、<code>scripts/verify-style-entry.cjs</code>（「Danger」样式名）、<code>scripts/verify-r25-run.cjs</code>（R3 命中判定口径）</dd>
+      <dt>说明</dt><dd>都是第 23–25 轮功能变更后没同步断言，不是功能回归；但常红的套件会让人再也看不出真回归。</dd>
+      <dt>建议</dt><dd>本轮顺手同步：预设数 54、按钮类搜索 10、样式行新选择器、长占位放得下时改断言「不越界 + 有省略号样式」，R3 放宽到「命中在 C3 子树内」。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">影响 <b>维护性</b></span><span class="mchip">成本 <b>1.5h</b></span></div>
+  </div>
+
+  <div class="item" data-id="Q-02">
+    <div class="top"><span class="cid">Q-02</span>
+      <h4>两处验证产物不好看：r14-run 只写文件不出 stdout；readme-ui 依赖最新构建</h4>
+      <label class="pick"><input type="checkbox" data-pick="Q-02" /> 选这项</label></div>
+    <dl>
+      <dt>位置</dt><dd class="ev"><code>scripts/verify-r14-run.cjs</code>（结果只在 <code>.verify/r14-nav/run14.log</code>）；<code>scripts/verify-readme-ui.cjs</code> 需要 <code>dist-electron</code> 为新构建（本次首跑 1/5，重建后 5/5）；<code>verify:r9:ui</code> 先要 <code>verify:r9</code> 产物</dd>
+      <dt>说明</dt><dd>日志里看不到结论，很容易被误判为失败或漏跑。</dd>
+      <dt>建议</dt><dd>统一「跑前先 build / 跑后打印一行 summary」；verify:r9:ui 在缺产物时自动先跑 verify:r9。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">影响 <b>可观测性</b></span><span class="mchip">成本 <b>0.8h</b></span></div>
+  </div>
+
+  <div class="item" data-id="Q-03">
+    <div class="top"><span class="cid">Q-03</span>
+      <h4>小细节：保存按钮用了「下载」图标；导出弹窗的 P1 模式卡是 div 不可聚焦</h4>
+      <label class="pick"><input type="checkbox" data-pick="Q-03" /> 选这项</label></div>
+    <dl>
+      <dt>位置</dt><dd class="ev"><code>EditorChrome.tsx</code> 顶栏「保存」<code>Icon name="download"</code>；<code>ExportDialog.tsx:107 / 121</code> <code>&lt;div class="mode-card" aria-disabled&gt;</code></dd>
+      <dt>说明</dt><dd>不影响功能：图标语义混淆；disabled 占位卡键盘到不了、读屏也只能看 title。</dd>
+      <dt>建议</dt><dd>换保存图标；占位卡补 <code>role="button" tabIndex={0} aria-disabled="true"</code> 或换成真正的 <code>&lt;button disabled&gt;</code>。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">影响 <b>低</b></span><span class="mchip">成本 <b>0.3h</b></span></div>
+  </div>
+
+  <div class="item" data-id="Q-04">
+    <div class="top"><span class="cid">Q-04</span>
+      <h4>清理：AIPanel 一处同义三元分支；两处注释与实现不一致</h4>
+      <label class="pick"><input type="checkbox" data-pick="Q-04" /> 选这项</label></div>
+    <dl>
+      <dt>位置</dt><dd class="ev"><code>src/ui/AIPanel.tsx:347-349</code>：<code>store.aiRegion ? scope.sub : scope.sub</code> 两支完全相同；<code>verify-ui3</code> 里还写「预设 49 / 按钮 5」的旧注释</dd>
+      <dt>建议</dt><dd>去掉死分支（区域态的提示文案可合并成一句）；改脚本时一起更新注释。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">影响 <b>低</b></span><span class="mchip">成本 <b>0.2h</b></span></div>
+  </div>
+
+  <!-- ============================ 做得好 ============================ -->
+  <h2><span class="no">6</span>做得好的地方（不建议动）</h2>
+  <div class="two">
+    <div class="card">
+      <b style="font-size:13px">数据与文件</b>
+      <p style="font-size:12.5px;color:#4b5563;margin:6px 0 0;line-height:1.8">
+        单文件 `.as` 原子写（临时文件 + fsync + `.bak` + rename）；CLI 并发锁与审计日志；
+        导出两次字节一致；增量撤销 + 配额只影响“能回多远”；样式悬停预览不写历史不落盘。
+      </p>
+    </div>
+    <div class="card">
+      <b style="font-size:13px">预览 = 导出同一运行时</b>
+      <p style="font-size:12.5px;color:#4b5563;margin:6px 0 0;line-height:1.8">
+        iframe 直接吃导出 HTML；CSP 用 nonce 放行而不是开 unsafe-inline；ready 有定时器兜底防骨架卡死；
+        设备外壳 / 缩放 / 热区高亮全走 postMessage 同步；页面模式 / 浮窗 fixed 有专门验证。
+      </p>
+    </div>
+    <div class="card">
+      <b style="font-size:13px">交互安全网</b>
+      <p style="font-size:12.5px;color:#4b5563;margin:6px 0 0;line-height:1.8">
+        导出前一致性门禁分 block / warn；死交互与残缺参数明确告警；右键菜单只列当前适用的命令；
+        “拖到画板外拒绝放置”；AI 修改先在副本预演、体检通过才允许应用，一条撤销可回滚。
+      </p>
+    </div>
+    <div class="card">
+      <b style="font-size:13px">第 25 轮体检能力</b>
+      <p style="font-size:12.5px;color:#4b5563;margin:6px 0 0;line-height:1.8">
+        悬空引用 / 伪母版 / 重名 / 近似色 / 孤儿数据集五类脏东西各有检测与一键处理；
+        r25:ui 30/30，文件与运行时都验过。
+      </p>
+    </div>
+  </div>
+
+  <!-- ============================ 建议批次 ============================ -->
+  <h2><span class="no">7</span>建议怎么修（等你选）</h2>
+  <p class="lead">按“风险 × 成本”排了三批，推荐先做 A；每批都不新增依赖、不改数据格式。</p>
+  <div class="plans">
+    <div class="plan rec">
+      <span class="pbadge">推荐先做</span>
+      <h4>批次 A · 止血（P1 九项）</h4>
+      <p>把会误删、会误导保存、点了没反应的坑先填掉。</p>
+      <ul>
+        <li>弹窗打开时暂停全局快捷键（BUG-03）</li>
+        <li>体检弹窗 Esc 关闭（BUG-04）</li>
+        <li>输入态 Ctrl+S 真保存 / 改提示（BUG-05）</li>
+        <li>预览「?」、Rail「收藏」死按钮（BUG-01/02）</li>
+        <li>切页不置未保存标（BUG-07）</li>
+        <li>缩放下拉点外 / Esc 关（BUG-08）</li>
+        <li>MCP 配置真实路径（BUG-06）</li>
+        <li>本地草稿写失败提醒（BUG-09）</li>
+      </ul>
+      <div class="eff">预计 <b>0.5–1 人日</b> · 改 8 个文件左右</div>
+    </div>
+    <div class="plan">
+      <span class="pbadge">体验</span>
+      <h4>批次 B · 观感与无障碍（P2 十项）</h4>
+      <p>状态栏颜色、弹窗焦点与 Switch 命名、工作台按钮去重、快捷键表补齐、预览键盘、热区清单、文字编辑提示等。</p>
+      <ul>
+        <li>状态栏视图按钮不再用告警红</li>
+        <li>Modal 焦点陷阱 + Switch aria-label</li>
+        <li>工作台两个新建入口分工</li>
+        <li>称呼 / 快捷键表 / 预览键盘对齐</li>
+        <li>热区清单、导出取消、图层搜索</li>
+      </ul>
+      <div class="eff">预计 <b>0.5–1 人日</b></div>
+    </div>
+    <div class="plan">
+      <span class="pbadge">维护</span>
+      <h4>批次 C · 验证同步（P3 四项）</h4>
+      <p>把 4 套漂移脚本同步到当前实现，统一验证输出与依赖顺序，顺手清理死分支。</p>
+      <ul>
+        <li>table / ui3 / ctl-text / style-entry / r25-run</li>
+        <li>verify 跑前构建 & 结果摘要</li>
+        <li>小图标与占位卡可聚焦</li>
+      </ul>
+      <div class="eff">预计 <b>半天</b> · 让回归重新“全绿可读”</div>
+    </div>
+  </div>
+
+  <!-- ============================ 未覆盖 ============================ -->
+  <h2><span class="no">8</span>本轮没覆盖 / 不算缺陷的</h2>
+  <div class="note">
+    <b>未做：</b>长时间压力与超大工程（&gt;50MB）性能、真实 AI 模型的输出质量（验证用的是 mock）、真实触屏与多显示器 / 高 DPI、macOS 与 Linux 壳行为、安装包安装后的端到端（已有 verify:installed 但本轮未跑）。<br />
+    <b>不算缺陷：</b>「收藏 / 资源库 / 站点式导出 / 快照包 / 团队模板」是明确标注的 P1 占位（已做 disabled 或灰显）；<br />
+    <b>说明：</b>本轮只出报告，<b>没有改动任何源码</b>。新增的只有临时探针 <code>.verify/audit-probe.cjs</code> 与它的输出，不属于交付物。
+  </div>
+
+  <!-- ============================ 确认区 ============================ -->
+  <h2><span class="no">9</span>请确认要修的项</h2>
+  <div class="howto">
+    <b>怎么用：</b>在上面每张问题卡右上角勾选要修的项（勾选会高亮卡片），点右下角黑条的「复制清单」，把一串 ID 贴回给我即可；
+    也可以直接说「<b>批次 A</b>」「<b>A + C</b>」或者「全修」。<br />
+    <b>确认前我不会动任何代码。</b>你选完，我再按批次实现、更新对应验证脚本，并把每一项的修改前/后结果回报给你。
+  </div>
+
+  <footer>
+    Asoar 全量深度检查报告 · 2026-12-23 · 依据：源码审读 + 23 套验证复跑 + 1 个新增实机探针 · 只读检查，未改源码
+  </footer>
+</div>
+
+<div class="selbar">
+  <span>已选 <b id="selcount">0</b> 项</span>
+  <span id="selids">—</span>
+  <button type="button" id="copybtn">复制清单</button>
+</div>
+
+<script>
+(function(){
+  var KEY = 'asoar.audit.pick.2026-12-23';
+  var saved = [];
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { saved = []; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('[data-pick]'));
+  function refresh(){
+    var ids = boxes.filter(function(b){return b.checked;}).map(function(b){return b.getAttribute('data-pick');});
+    boxes.forEach(function(b){
+      var card = b.closest('.item');
+      if (card) card.classList.toggle('sel', b.checked);
+    });
+    var c = document.getElementById('selcount');
+    var t = document.getElementById('selids');
+    if (c) c.textContent = String(ids.length);
+    if (t) t.textContent = ids.length ? ids.join('、') : '—';
+    try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch (e) {}
+  }
+  boxes.forEach(function(b){
+    if (saved.indexOf(b.getAttribute('data-pick')) >= 0) b.checked = true;
+    b.addEventListener('change', refresh);
+  });
+  refresh();
+  var btn = document.getElementById('copybtn');
+  if (btn) btn.addEventListener('click', function(){
+    var ids = boxes.filter(function(b){return b.checked;}).map(function(b){return b.getAttribute('data-pick');});
+    var text = ids.length ? ('要修：' + ids.join(' ')) : '还没勾选任何项';
+    function done(ok){
+      var old = btn.textContent;
+      btn.textContent = ok ? '已复制' : '请手动复制';
+      setTimeout(function(){ btn.textContent = old; }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ done(false); });
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(true); } catch (e) { done(false); }
+      document.body.removeChild(ta);
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -57,6 +57,12 @@ function widthOf(text: string, s: Metrics): number {
   return c.measureText(text).width + extra;
 }
 
+/** 单行文本宽度（px）：表格智能列宽等场景复用同一套字体度量。 */
+export function measureTextWidth(text: string, s: Metrics): number {
+  if (!text) return 0;
+  return widthOf(text, s);
+}
+
 /** 贪心断行：返回每一行的文本。空内容也算一行（文本框不会塌成 0 高）。 */
 export function wrapText(content: string, width: number, s: Metrics): string[] {
   const limit = Math.max(1, width);

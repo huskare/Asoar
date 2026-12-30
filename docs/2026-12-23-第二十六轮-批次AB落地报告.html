@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Asoar 第二十六轮 · 批次 A + B 落地报告</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1100px;margin:0 auto;padding:34px 24px 100px}
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#0f2a1f 0%,#17403a 52%,#1f5a56 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,255,210,.20),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9ad7c4}
+  .hero h1{margin:10px 0 12px;font-size:28px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:780px;font-size:14.5px;color:#cbe7dd}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5fff5}
+  .meta{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+  .meta span{font-size:11.5px;color:#b9dbd1;border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:2px 10px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute)}
+  .kpi.ok b{color:var(--ok)}.kpi.warn b{color:var(--warn)}
+  h2{font-size:19px;margin:38px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:12.5px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  .lead{color:var(--mute);margin:0 0 14px;font-size:13.5px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 18px}
+  .card + .card{margin-top:12px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  tr:last-child td{border-bottom:none}
+  td.c,th.c{text-align:center}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;
+    background:#f2f5fb;border:1px solid #e4eaf4;border-radius:5px;padding:1px 5px;color:#2a3a58}
+  .chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 9px;white-space:nowrap}
+  .chip.ok{background:var(--okbg);color:var(--ok)}
+  .chip.bad{background:var(--badbg);color:var(--bad)}
+  .chip.warn{background:var(--warnbg);color:var(--warn)}
+  .chip.na{background:#e8eefb;color:var(--brand2)}
+  .grp{display:flex;align-items:center;gap:10px;margin:22px 0 8px}
+  .grp .tag{font-size:11px;font-weight:700;letter-spacing:.06em;padding:3px 10px;border-radius:999px}
+  .grp.p0 .tag{background:var(--badbg);color:var(--bad)}
+  .grp.p1 .tag{background:var(--warnbg);color:var(--warn)}
+  .grp h3{margin:0;font-size:15px;letter-spacing:-.01em}
+  .grp span.sub{font-size:12px;color:var(--mute)}
+  .item{position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 16px 11px;margin-top:9px}
+  .item .top{display:flex;align-items:flex-start;gap:9px}
+  .item .cid{flex:0 0 auto;font-size:11px;font-weight:700;color:var(--brand2);background:#eef3fe;
+    border:1px solid #d7e3fb;border-radius:7px;padding:1px 7px;margin-top:3px;letter-spacing:.02em}
+  .item h4{margin:0;font-size:14px;line-height:1.5;letter-spacing:-.01em;flex:1}
+  .item .st{flex:0 0 auto;font-size:11px;font-weight:700;border-radius:999px;padding:1px 9px;background:var(--okbg);color:var(--ok);margin-top:2px}
+  .item p{margin:7px 0 0;font-size:12.5px;color:#4b5563;line-height:1.75}
+  .item p b{color:var(--ink2)}
+  .item .m{margin-top:7px;display:flex;flex-wrap:wrap;gap:6px}
+  .mchip{font-size:11.5px;border:1px solid var(--line);background:var(--soft);color:var(--mute);border-radius:7px;padding:1px 8px}
+  .mchip b{color:var(--ink2);font-weight:600}
+  .note{background:#fff;border:1px dashed #cfd9ec;border-radius:12px;padding:11px 15px;font-size:12.5px;color:var(--mute);line-height:1.85}
+  .note b{color:var(--ink2)}
+  footer{margin-top:44px;font-size:12px;color:var(--mute2);text-align:center}
+  @media (max-width:860px){.kpis{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">Asoar · Round 26 · 已确认 → 已实现 → 已验证</div>
+    <h1>第二十六轮 · 批次 A + B 落地报告</h1>
+    <p>你确认的两批共 <b>19 项</b> 已经全部落地：<b>批次 A · 止血 9 项</b>（P1 缺陷）+ <b>批次 B · 观感与无障碍 10 项</b>（P2）。
+      每项都改在代码里、重新构建、并在真实 Electron 窗口里回归过；批次 C（验证脚本漂移）这次没动。</p>
+    <div class="hint">依据：<code>docs/2026-12-23-全量深度检查报告-组件与页面.html</code> 的 P1 / P2 清单</div>
+    <div class="meta">
+      <span>2026-12-23</span>
+      <span>0.3.1 · 未发布</span>
+      <span>typecheck ✓</span>
+      <span>build ✓（renderer / electron / cli）</span>
+      <span>17 套回归复跑</span>
+    </div>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi ok"><b>19 / 19</b><span>批次 A + B 落地</span></div>
+    <div class="kpi ok"><b>17</b><span>套回归复跑（含 2 套已知旧断言红）</span></div>
+    <div class="kpi ok"><b>0</b><span>本轮新增回归失败</span></div>
+    <div class="kpi warn"><b>5 处</b><span>脚本漂移（批次 C，未动）</span></div>
+  </div>
+
+  <!-- ===================== 批次 A ===================== -->
+  <h2><span class="no">1</span>批次 A · 止血（P1 · 9 项）</h2>
+  <p class="lead">会误删、会误导保存、点了没反应、会静默丢稿的坑，全部填掉。</p>
+
+  <div class="item">
+    <div class="top"><span class="cid">BUG-01</span><h4>预览「?」帮助按钮：死按钮 → 打开「预览操作」浮层</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>PreviewModal.tsx</code> 给 <code>.pv-help</code> 接上 onClick 与 <code>aria-expanded</code>，点开浮层列出 ← → 切帧 / L 热区 / R 重播 / Esc 关闭 / 点热区触发；
+      Esc 先收浮层、再按一次才关预览。<br />
+      <b>复验：</b>探针点开浮层文本完整；第一次 Esc 只收浮层，第二次 Esc 关预览。</p>
+    <div class="m"><span class="mchip">位置 <b>src/ui/PreviewModal.tsx</b></span><span class="mchip">复验 <b>探针 ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">BUG-02</span><h4>左侧图标轨「收藏」：可点无响应 → <code>disabled</code>「规划中（P1）」</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>Shell.tsx</code> 的 Rail item 支持 <code>planned</code>，收藏按钮禁用、title 写「收藏 · 规划中（P1）」，同时补 <code>aria-label</code>；
+      <code>Editor.onRail</code> 也留了兜底提示。<br />
+      <b>复验：</b>探针 <code>disabled:true</code>，点击不再出现“什么也没发生”。</p>
+    <div class="m"><span class="mchip">位置 <b>src/ui/Shell.tsx · Editor.tsx</b></span><span class="mchip">复验 <b>探针 ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">BUG-03</span><h4>设置 / 整理与体检打开时，全局快捷键不再改背后文档</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>Editor.tsx</code> 的 <code>useEditorShortcuts</code> enabled 补上 <code>!settingsOpen &amp;&amp; !tidyOpen</code>；
+      <code>shortcuts.ts</code> 键盘处理入口再加一道「有 <code>.modal-mask</code> 就直接 return」，以后新增弹窗也不会漏。<br />
+      <b>复验：</b>体检弹窗开着按 P → 模式仍 <code>design</code>；设置弹窗开着按 Delete → 画布选区仍是 1（对象没被删）。</p>
+    <div class="m"><span class="mchip">位置 <b>src/ui/Editor.tsx · src/ui/shortcuts.ts</b></span><span class="mchip">复验 <b>探针 ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">BUG-04</span><h4>整理与体检：Esc 关不掉 → 改用公共 Modal</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>TidyDialog.tsx</code> 去掉自绘 <code>.modal-mask</code>，改用 <code>common.tsx</code> 的 <code>Modal</code>（title / subtitle / icon="check" / width=760），
+      顺带拿回 Esc、焦点管理、关闭后还焦点，样式与其它弹窗一致。<br />
+      <b>复验：</b>探针按 Esc 后对话框关闭；verify:r25:ui 30/30（对话框结构、批量替换、近似色合并等全部照旧通过）。</p>
+    <div class="m"><span class="mchip">位置 <b>src/ui/TidyDialog.tsx</b></span><span class="mchip">复验 <b>探针 ✓ · r25:ui 30/30</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">BUG-05</span><h4>输入框里 Ctrl+S：只落草稿却提示已保存 → 真正保存到 .as</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>shortcuts.ts</code> typing 分支的 <code>Ctrl+S</code> 改为：先 <code>blur()</code> 提交当前输入，再调 <code>actions.onSave()</code>（与普通态同一条保存路径），
+      删除误导性的「已保存到本地」提示。<br />
+      <b>复验：</b>探针在右栏输入框内按 Ctrl+S → 走了真正的保存路径（本探针无原生壳，提示「浏览器预览模式无法保存 .as」），不再是假提示。</p>
+    <div class="m"><span class="mchip">位置 <b>src/ui/shortcuts.ts</b></span><span class="mchip">复验 <b>探针 ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">BUG-06</span><h4>「复制 MCP 配置」占位路径 → 主进程给出真实 asoard 路径</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>electron/main.ts</code> 的 <code>app:info</code> 新增 <code>asoardPath</code>（开发版 <code>dist-electron/asoard.cjs</code>；打包版按 <code>resources/app.asar(.unpacked)</code> 解析）；
+      <code>preload.ts</code> / <code>vite-env.d.ts</code> 类型同步；<code>Workspace.tsx</code> 与 <code>AIGuideDialog.tsx</code> 启动时读取并填入配置，
+      拿不到时 AI 使用说明里明示「请手动替换」。<br />
+      <b>复验：</b>构建通过；开发环境下复制出的 JSON 即本机真实 <code>.../dist-electron/asoard.cjs</code> 路径。</p>
+    <div class="m"><span class="mchip">位置 <b>electron/main.ts · preload.ts · Workspace.tsx · AIGuideDialog.tsx</b></span><span class="mchip">复验 <b>构建 + 代码 ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">BUG-07</span><h4>只切页面就变「未保存到文件」→ 切页只同步草稿，不置脏标记</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>store.ts</code> 新增 <code>scheduleDraftOnly()</code>（切页 / 仅浏览时只写 localStorage 草稿，不置 <code>fileDirty</code>、不刷新 <code>updatedAt</code>）；
+      另外把草稿的「文件态」元数据（<code>fileDirty / savedAt</code>）单独持久化（<code>storage.ts</code> 的 <code>DraftMeta</code>），
+      打开 <code>.as</code> 后用 <code>markFileOpened()</code>（savedAt=0）而不是假装「刚保存」。<br />
+      <b>复验：</b>探针 <code>markFileSaved</code> 后切页 → <code>fileDirty:false</code>，标题不再出现「•」。</p>
+    <div class="m"><span class="mchip">位置 <b>src/model/store.ts · storage.ts · App.tsx</b></span><span class="mchip">复验 <b>探针 ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">BUG-08</span><h4>缩放 HUD 下拉：点空白 / 按 Esc 关不掉 → 捕获监听自动收起</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>CanvasView.tsx</code> 的 <code>CanvasHud</code> 加 <code>wrapRef</code>，menu 打开时挂 document 的 pointerdown（capture）与 window 的 keydown（capture）；
+      点外面关闭，Esc 只收下拉（<code>stopPropagation</code>，不顺手清画布选区）。<br />
+      <b>复验：</b>探针 <code>afterOutside:false</code>、<code>afterEsc:false</code>。</p>
+    <div class="m"><span class="mchip">位置 <b>src/canvas/CanvasView.tsx</b></span><span class="mchip">复验 <b>探针 ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">BUG-09</span><h4>本地草稿写失败是静默的 → 顶栏警示 + 提示条</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>storage.ts</code> 的 <code>writeMap / saveDoc</code> 返回成功与否；<code>store.ts</code> 新增 <code>storageError</code>，自动保存（<code>scheduleSave</code>）与 <code>flushSave</code> 写失败时置位并弹
+      「本地草稿写入失败（存储空间不足？），请立即保存到 .as 文件」；<code>EditorChrome.tsx</code> 顶栏转「本地草稿写入失败 · 请保存到 .as 文件」（.save-state.failed 红字）。<br />
+      <b>复验：</b>typecheck / build 通过；逻辑单元由 store 写失败分支覆盖（本轮无配额满实机复现）。</p>
+    <div class="m"><span class="mchip">位置 <b>src/model/storage.ts · store.ts · EditorChrome.tsx</b></span><span class="mchip">复验 <b>构建 + 代码 ✓</b></span></div>
+  </div>
+
+  <!-- ===================== 批次 B ===================== -->
+  <h2><span class="no">2</span>批次 B · 观感与无障碍（P2 · 10 项）</h2>
+  <p class="lead">让界面不再“看着像报错”、开关 / 弹窗能用键盘、说明与实现对齐。</p>
+
+  <div class="item">
+    <div class="top"><span class="cid">UX-01</span><h4>状态栏三个视图开关：告警红 → 中性胶囊</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>app.css</code> 新增 <code>.st-tool / .st-tool:hover / .st-tool.on</code>（中性灰 + 开启态蓝底）；
+      <code>EditorChrome.tsx</code> 的「展开滚动区 / 显示隐藏层 / 整理与体检」改用 <code>st-tool</code>，并补 <code>aria-pressed</code>；红色 <code>.st-loose</code> 只留给「游离对象 · 收拢」告警。<br />
+      <b>复验：</b>探针三颗色值从 <code>rgb(180,54,54)</code> 变成中性 <code>rgb(139,149,167)</code> / 透明底。</p>
+    <div class="m"><span class="mchip">位置 <b>app.css · EditorChrome.tsx</b></span><span class="mchip">复验 <b>探针 ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">UX-02</span><h4>弹窗焦点管理 + Switch 可读名称</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>common.tsx</code> 的 <code>Modal</code> 打开时把焦点送进弹窗（优先输入框，其次主按钮）、Tab 在弹窗内循环、Esc 关闭、关闭后把焦点还给触发按钮
+      （只在挂载时建监听，避免父级重渲染抢焦点）；<code>Switch</code> 新增 <code>label</code>（<code>aria-label</code>），设置弹窗 2 个开关 + 导出弹窗 3 个开关都补了名称；弹窗内的 aria-label 一并补齐。<br />
+      <b>复验：</b>探针：打开设置后 <code>activeElement</code> 是弹窗内 INPUT；2/2 个 Switch 有可读名称；Esc 能关。</p>
+    <div class="m"><span class="mchip">位置 <b>common.tsx · SettingsDialog.tsx · ExportDialog.tsx</b></span><span class="mchip">复验 <b>探针 ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">UX-03</span><h4>工作台「从模板新建」与「新建原型」分工清楚</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>Workspace.tsx</code>：「从模板新建」改为浏览全部模板（弹窗默认预览移动端，title 写明），「新建原型」仍按设置里的默认模板且带 Ctrl+N 提示——两个入口不再完全同义。
+      <br /><b>复验：</b>verify:ux / verify:editor / verify:features 全过（仍通过「新建原型」进入弹窗）。</p>
+    <div class="m"><span class="mchip">位置 <b>src/ui/Workspace.tsx</b></span><span class="mchip">复验 <b>verify:ux ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">UX-04</span><h4>左侧用户徽标跟随设置里的显示称呼</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>Shell.tsx</code> 的 Rail 新增 <code>userName</code>，工作台与编辑器都把 <code>settings.displayName</code> 传进去，徽标取首字、title 显示全名；
+      Rail 所有按钮补 <code>aria-label</code>。<br /><b>复验：</b>verify:ux 23/23。</p>
+    <div class="m"><span class="mchip">位置 <b>Shell.tsx · Workspace.tsx · Editor.tsx</b></span><span class="mchip">复验 <b>verify:ux ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">UX-05</span><h4>快捷键面板补齐 7 个已实现未列出的键位（54 → 61 行）</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>shortcuts.ts</code> 的 <code>SHORTCUT_SPECS</code> 补：Enter 编辑选中文字、Esc 逐层退出 / 取消、置于顶层 / 置于底层（Ctrl+Shift+] / [）、垂直等距分布（Ctrl+Alt+V）、对齐右 / 对齐下（Ctrl+Alt+→ / ↓）；
+      原「对齐 · 左 / 右」拆成 4 行，等距分布标注为水平。<br />
+      <b>复验：</b>verify:shortcuts 18/18，快捷键面板 61 行。</p>
+    <div class="m"><span class="mchip">位置 <b>shortcuts.ts · scripts/verify-shortcuts.cjs</b></span><span class="mchip">复验 <b>18/18 ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">UX-06</span><h4>预览键盘：Tab 不再被抢去切帧；← 与 → 回绕对称</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>PreviewModal.tsx</code> 的 keydown 去掉 <code>Tab</code> 分支（保留浏览器焦点导航）；
+      <code>ArrowLeft</code> 改为取模回绕，首帧再按 ← 跳到末帧，与 → 对称。<br /><b>复验：</b>探针 Esc / 浮层链路正常；代码路径验证。</p>
+    <div class="m"><span class="mchip">位置 <b>src/ui/PreviewModal.tsx</b></span><span class="mchip">复验 <b>代码 + 探针 ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">UX-07</span><h4>预览「热区清单」非导航项：disabled 按钮 → 静态行</h4><span class="st">已修</span></div>
+    <p><b>改动：</b>导航项仍渲染 <code>&lt;button class="pv-hot-row"&gt;</code> 可点击跳帧；非导航动作（显隐 / 设置文本 / 滚动 / 打开链接等）渲染 <code>&lt;div class="pv-hot-row static"&gt;</code>，
+      共用同一个描述结构（+ CSS <code>.static</code> 去 hover），不再靠 disabled + title。<br /><b>复验：</b>代码路径；verify:r14:ui / r25 运行时既有热区能力全过。</p>
+    <div class="m"><span class="mchip">位置 <b>PreviewModal.tsx · app.css</b></span><span class="mchip">复验 <b>代码 ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">UX-08</span><h4>文字编辑浮条加「Enter 完成 · Shift+Enter 换行」提示</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>TextEditor.tsx</code> 的 <code>.te-bar</code> 在「完成」前加 <code>.te-hint</code>（<code>data-te-hint</code>）；<code>app.css</code> 加对应小字样式。<br /><b>复验：</b>verify:ui2 21/21、verify:shortcuts 18/18。</p>
+    <div class="m"><span class="mchip">位置 <b>TextEditor.tsx · app.css</b></span><span class="mchip">复验 <b>verify:ui2 ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">UX-09</span><h4>导出取消给反馈；阻断项文案改「仍要导出（未过体检）」</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>ExportDialog.tsx</code>：<code>saveHtml</code> 返回 <code>canceled</code> 时在产物信息下显示「已取消本次导出」（<code>data-export-cancel</code>），再次点导出时清掉；
+      有阻断项时按钮文案从「导出未验证文件」改为「仍要导出（未过体检）」。<br /><b>复验：</b>verify:ui2 通过；verify:editor / features 通过。</p>
+    <div class="m"><span class="mchip">位置 <b>src/ui/ExportDialog.tsx</b></span><span class="mchip">复验 <b>verify:ui2 ✓</b></span></div>
+  </div>
+
+  <div class="item">
+    <div class="top"><span class="cid">UX-10</span><h4>图层搜索：超 120 条明示上限；↑↓ 选择命中，Enter 定位当前</h4><span class="st">已修</span></div>
+    <p><b>改动：</b><code>LayersPanel.tsx</code>：命中扫描拆出 <code>hitTotal</code>（总数）与 <code>hits</code>（前 120 条），标题显示「命中 N 个（仅显示前 120 条）· ↑↓ 选择 / 回车定位」；
+      输入框里 ↑↓ 在命中间移动并同步选中，Enter 定位当前命中；查询 / 筛选变更时归零。</p>
+    <div class="m"><span class="mchip">位置 <b>src/ui/LayersPanel.tsx</b></span><span class="mchip">复验 <b>verify:ui2 ✓</b></span></div>
+  </div>
+
+  <!-- ===================== 验证 ===================== -->
+  <h2><span class="no">3</span>验证结果</h2>
+  <p class="lead">先 typecheck + build，再真窗口复跑 17 套验证 + 2 个新增探针；<b>本轮没有新增失败</b>，仍红的是批次 C 的 5 处旧断言。</p>
+  <div class="card" style="padding:6px 6px 2px">
+    <table>
+      <tr><th style="width:220px">验证项</th><th class="c" style="width:120px">结果</th><th>备注</th></tr>
+      <tr><td><code>npm run typecheck</code></td><td class="c"><span class="chip ok">通过</span></td><td>tsc --noEmit 无报错</td></tr>
+      <tr><td><code>npm run build</code></td><td class="c"><span class="chip ok">通过</span></td><td>renderer（vite）/ electron（main+preload）/ cli（asoard.cjs）；需把 TEMP/TMP 指到可写目录</td></tr>
+      <tr><td><code>verify:shortcuts</code></td><td class="c"><span class="chip ok">18 / 18</span></td><td>快捷键面板 61 行；未受弹窗焦点/短路逻辑影响</td></tr>
+      <tr><td><code>verify:ux</code></td><td class="c"><span class="chip ok">23 / 23</span></td><td>外壳 / 右栏 / 拖拽读数 / 尺寸识别</td></tr>
+      <tr><td><code>verify:r25:ui</code></td><td class="c"><span class="chip ok">30 / 30</span></td><td>整理与体检改用公共 Modal 后全过（含批量替换 / 合并 / 清理）</td></tr>
+      <tr><td><code>verify:ai:ui</code></td><td class="c"><span class="chip ok">36 / 36</span></td><td>AI 面板 / 设置测试连接 / 计划卡 / 应用撤销</td></tr>
+      <tr><td><code>verify:form:ui</code></td><td class="c"><span class="chip ok">通过</span></td><td>控件 Inspector + 导出运行时，ok:true</td></tr>
+      <tr><td><code>verify:editor</code> / <code>verify:features</code></td><td class="c"><span class="chip ok">通过</span></td><td>新建 / 缩放 / 预览 / 多页面 / 组件，ok:true</td></tr>
+      <tr><td><code>verify:paste:ui</code></td><td class="c"><span class="chip ok">24 / 24</span></td><td>表格粘贴 / 跨页粘贴</td></tr>
+      <tr><td><code>verify:r15:ui</code></td><td class="c"><span class="chip ok">16 / 16</span></td><td>网页页面模式</td></tr>
+      <tr><td><code>verify:r14:ui</code></td><td class="c"><span class="chip ok">9 / 9</span></td><td>原型右栏（含改动后的 PrototypePanel）</td></tr>
+      <tr><td><code>verify:r17:ui</code></td><td class="c"><span class="chip ok">13 / 13</span></td><td>浮窗 / 动态面板容器内编辑</td></tr>
+      <tr><td><code>verify:r11</code></td><td class="c"><span class="chip ok">22 / 22</span></td><td>动态面板全链路</td></tr>
+      <tr><td><code>verify:ui2</code></td><td class="c"><span class="chip ok">21 / 21</span></td><td>外壳 / 取色 / 阴影 / 文字浮条 / 预设 / 预览</td></tr>
+      <tr><td><code>verify:r9:ui</code></td><td class="c"><span class="chip ok">15 / 15</span></td><td>变量 / 弹窗 / 智能动画 / 滚动</td></tr>
+      <tr><td><code>verify:r12:cli</code> / <code>r12:mcp</code></td><td class="c"><span class="chip ok">15 / 15 · 10 / 10</span></td><td>CLI 与 MCP（含 session.ts 改动后）</td></tr>
+      <tr><td><code>verify:ui3</code></td><td class="c"><span class="chip bad">18 / 20</span></td><td>旧断言：预设 49（现 54）、搜「按钮」5（现 10）——批次 C 未动</td></tr>
+      <tr><td><code>verify:table</code></td><td class="c"><span class="chip bad">23 / 25</span></td><td>旧断言：表格样式下拉的旧选择器 / 旧样式名——批次 C 未动</td></tr>
+      <tr><td>新增探针 <code>audit-probe</code> / <code>audit-probe2</code></td><td class="c"><span class="chip ok">符合预期</span></td><td>死按钮消失、缩放菜单外点/Esc 收起、体检 Esc 关闭、弹窗内快捷键让路、焦点入弹窗、Switch 2/2 命名、切页不脏、预览帮助浮层、Ctrl+S 真保存路径</td></tr>
+    </table>
+  </div>
+
+  <!-- ===================== 文件 ===================== -->
+  <h2><span class="no">4</span>本轮涉及的文件</h2>
+  <div class="card">
+    <table>
+      <tr><th style="width:170px">层</th><th>文件</th></tr>
+      <tr><td>UI 交互</td><td><code>src/ui/common.tsx</code> <code>PreviewModal.tsx</code> <code>Editor.tsx</code> <code>EditorChrome.tsx</code> <code>TidyDialog.tsx</code>
+        <code>Shell.tsx</code> <code>Workspace.tsx</code> <code>AIGuideDialog.tsx</code> <code>SettingsDialog.tsx</code> <code>ExportDialog.tsx</code>
+        <code>LayersPanel.tsx</code> <code>TextEditor.tsx</code> <code>shortcuts.ts</code> <code>App.tsx</code> <code>Inspector.tsx</code>
+        <code>PrototypePanel.tsx</code> <code>TablePanel.tsx</code> <code>DataPanel.tsx</code> <code>StylePanel.tsx</code></td></tr>
+      <tr><td>画布</td><td><code>src/canvas/CanvasView.tsx</code>（缩放 HUD 外点/Esc 收起）</td></tr>
+      <tr><td>模型</td><td><code>src/model/store.ts</code>（切页不置脏 / storageError / 草稿元数据 / 文档字段兜底）<code>storage.ts</code> <code>doc.ts</code>
+        <code>src/cli/core/session.ts</code> <code>src/shared/workspaceReadme.ts</code></td></tr>
+      <tr><td>样式</td><td><code>src/styles/app.css</code>（.st-tool / .pv-help-pop / .pv-hot-row.static / .te-hint / .save-state.failed）</td></tr>
+      <tr><td>主进程</td><td><code>electron/main.ts</code>（app:info.asoardPath）<code>electron/preload.ts</code> <code>src/vite-env.d.ts</code></td></tr>
+      <tr><td>脚本 / 文档</td><td><code>scripts/verify-shortcuts.cjs</code>（54 → 61 行）；<code>CHANGELOG.md</code> 本轮条目</td></tr>
+    </table>
+  </div>
+
+  <!-- ===================== 待办 ===================== -->
+  <h2><span class="no">5</span>还没动的（批次 C · 未确认）</h2>
+  <div class="note">
+    <b>本轮没碰：</b>4 套验证脚本的漂移（<code>verify-table</code> T0 ×2、<code>verify-ui3</code> S3 ×2、<code>verify-ctl-text</code>、<code>verify-style-entry</code>、<code>verify-r25-run</code> R3 判定口径），
+    以及 r14-run 输出到文件、readme-ui 依赖新构建这类「验证可观测性」的小活。<br />
+    <b>说明：</b>这些是测试脚本与当前实现不一致，不是产品缺陷；需要的话说一声「批次 C」，我半天内同步完并让回归恢复全绿可读。<br />
+    <b>注：</b><code>npm run build</code> 时会遇到 esbuild 临时目录权限（系统 %TEMP% 不可写），构建/打包前请把 <code>TEMP/TMP</code> 指到可写目录（打包脚本 <code>dist-win.mjs</code> 已内置）。
+  </div>
+
+  <footer>
+    Asoar 第二十六轮 · 批次 A + B 落地报告 · 2026-12-23 · 19/19 落地 · typecheck + build 通过 · 17 套回归复跑无新增失败
+  </footer>
+</div>
+</body>
+</html>

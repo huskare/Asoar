@@ -58,6 +58,7 @@ export function PreviewModal({ store, onClose }: { store: EditorStore; onClose: 
   const [slow, setSlow] = useState(false);
   const [more, setMore] = useState(false);
   const [hotList, setHotList] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [nonce, setNonce] = useState(0);
   const [nav, setNav] = useState(() => {
     const idx = Math.max(0, frames.findIndex((f) => f.id === store.doc.prototype.startFrameId));
@@ -96,14 +97,24 @@ export function PreviewModal({ store, onClose }: { store: EditorStore; onClose: 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // 帮助浮层开着时 Esc 先收浮层，再按一次才关预览。
+        if (helpOpen) {
+          setHelpOpen(false);
+          return;
+        }
         onClose();
         return;
       }
-      if (e.key === 'ArrowRight' || e.key === 'Tab') {
+      if (e.key === 'ArrowRight') {
         e.preventDefault();
         post({ asr: 'goto', index: (nav.index + 1) % Math.max(1, frames.length) });
       }
-      if (e.key === 'ArrowLeft') post({ asr: 'goto', index: nav.index - 1 });
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        // 与 → 对称：首帧再按 ← 回绕到末帧（运行时对负索引是直接忽略的）。
+        post({ asr: 'goto', index: (nav.index - 1 + Math.max(1, frames.length)) % Math.max(1, frames.length) });
+      }
+      // Tab 不再被拦截：保留浏览器默认焦点导航，预览条上的按钮键盘可达。
       // B4：R 重播、L 热区开关、Delete 回到起始帧——都是演示现场最常用的三个动作。
       if (e.key === 'r' || e.key === 'R') post({ asr: 'replay' });
       if (e.key === 'l' || e.key === 'L') {
@@ -116,7 +127,7 @@ export function PreviewModal({ store, onClose }: { store: EditorStore; onClose: 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [nav.index, onClose, frames.length]);
+  }, [nav.index, onClose, frames.length, helpOpen]);
 
   const current = frames[nav.index];
   const links = store.doc.prototype.links;
@@ -304,12 +315,25 @@ export function PreviewModal({ store, onClose }: { store: EditorStore; onClose: 
           </div>
           <button
             type="button"
-            className="pv-nav pv-help"
+            className={`pv-nav pv-help${helpOpen ? ' on' : ''}`}
+            data-pv-help="1"
             title="← → 切换帧 · Esc 关闭 · 点击热区触发交互"
             aria-label="操作提示"
+            aria-expanded={helpOpen}
+            onClick={() => setHelpOpen((v) => !v)}
           >
             ?
           </button>
+          {helpOpen && (
+            <div className="pv-help-pop" role="status">
+              <b>预览操作</b>
+              <span><kbd>←</kbd> <kbd>→</kbd> 切换帧</span>
+              <span><kbd>L</kbd> 热区高亮开关</span>
+              <span><kbd>R</kbd> 重新播放当前帧</span>
+              <span><kbd>Esc</kbd> 关闭预览</span>
+              <span>点击热区触发交互 · 设备外壳与缩放见「⋯」</span>
+            </div>
+          )}
           <div className="pv-hot-wrap">
             <button
               type="button"
@@ -327,15 +351,10 @@ export function PreviewModal({ store, onClose }: { store: EditorStore; onClose: 
                   const src = store.doc.nodes[l.sourceNodeId];
                   const from = src ? frameOf(store.doc, src.id)?.name ?? src.name : '—';
                   const idx = l.targetFrameId ? frames.findIndex((f) => f.id === l.targetFrameId) : -1;
-                  return (
-                    <button
-                      key={l.id}
-                      type="button"
-                      className="pv-hot-row"
-                      disabled={l.action !== 'navigate' || idx < 0}
-                      onClick={() => idx >= 0 && post({ asr: 'goto', index: idx })}
-                      title={describeLink(store.doc, l)}
-                    >
+                  const desc = describeLink(store.doc, l);
+                  const navigable = l.action === 'navigate' && idx >= 0;
+                  const body = (
+                    <>
                       <span className="from">{from}</span>
                       <span className="arrow">→</span>
                       <span className="to">
@@ -347,10 +366,29 @@ export function PreviewModal({ store, onClose }: { store: EditorStore; onClose: 
                               ? '滚动'
                               : l.action === 'back'
                                 ? '返回'
-                                : '无'}
+                                : l.action === 'none'
+                                  ? '无动作'
+                                  : '其他动作'}
                       </span>
-                      <span className="trg">{describeLink(store.doc, l).split(' · ')[0]}</span>
+                      <span className="trg">{desc.split(' · ')[0]}</span>
+                    </>
+                  );
+                  // 非导航动作（显隐 / 设置文本 / 滚动…）只作清单展示：渲染成静态行，
+                  // 不再用 disabled 按钮（那样完整描述只在 title 里，键盘与读屏都拿不到）。
+                  return navigable ? (
+                    <button
+                      key={l.id}
+                      type="button"
+                      className="pv-hot-row"
+                      onClick={() => post({ asr: 'goto', index: idx })}
+                      title={desc}
+                    >
+                      {body}
                     </button>
+                  ) : (
+                    <div key={l.id} className="pv-hot-row static" title={desc}>
+                      {body}
+                    </div>
                   );
                 })}
               </div>
@@ -367,6 +405,7 @@ export function PreviewModal({ store, onClose }: { store: EditorStore; onClose: 
                   设备外壳
                   <Switch
                     on={shell}
+                    label="设备外壳"
                     onChange={(v) => {
                       setShell(v);
                       post({ asr: 'shell', value: v });
@@ -378,6 +417,7 @@ export function PreviewModal({ store, onClose }: { store: EditorStore; onClose: 
                   热区高亮
                   <Switch
                     on={hotspots}
+                    label="热区高亮"
                     onChange={(v) => {
                       setHotspots(v);
                       post({ asr: 'hotspots', value: v });

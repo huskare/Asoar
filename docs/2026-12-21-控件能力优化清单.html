@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar · 控件能力优化清单（待确认）</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1080px;margin:0 auto;padding:34px 24px 120px}
+
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,170,255,.24),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9db4dd}
+  .hero h1{margin:10px 0 12px;font-size:28px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:680px;font-size:14.5px;color:#cdd9ec}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute)}
+
+  h2{font-size:19px;margin:38px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:12.5px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  .lead{color:var(--mute);margin:0 0 14px;font-size:13.5px}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+  .card + .card{margin-top:12px}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  tr:last-child td{border-bottom:none}
+  td.c,th.c{text-align:center}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;
+    background:#f2f5fb;border:1px solid #e4eaf4;border-radius:5px;padding:1px 5px;color:#2a3a58}
+  .yes{color:var(--ok);font-weight:700}
+  .no{color:var(--bad);font-weight:700}
+  .na{color:var(--mute2)}
+  .warn{color:var(--warn);font-weight:700}
+
+  .legend{font-size:12px;color:var(--mute);margin:10px 2px 0}
+  .legend b{margin-right:4px}
+
+  .grp{display:flex;align-items:center;gap:10px;margin:22px 0 10px}
+  .grp .tag{font-size:11px;font-weight:700;letter-spacing:.06em;padding:3px 10px;border-radius:999px}
+  .grp.p0 .tag{background:var(--badbg);color:var(--bad)}
+  .grp.p1 .tag{background:var(--warnbg);color:var(--warn)}
+  .grp.p2 .tag{background:#e8eefb;color:var(--brand2)}
+  .grp h3{margin:0;font-size:15px;letter-spacing:-.01em}
+  .grp span.sub{font-size:12px;color:var(--mute)}
+
+  .item{position:relative;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px 14px;margin-top:10px;transition:border-color .15s, box-shadow .15s}
+  .item.sel{border-color:#9db8f4;box-shadow:0 0 0 3px #e6eefc}
+  .item .top{display:flex;align-items:flex-start;gap:10px}
+  .item .cid{flex:0 0 auto;font-size:11px;font-weight:700;color:var(--brand2);background:#eef3fe;
+    border:1px solid #d7e3fb;border-radius:7px;padding:1px 7px;margin-top:3px;letter-spacing:.02em}
+  .item h4{margin:0;font-size:14.5px;line-height:1.5;letter-spacing:-.01em;flex:1}
+  .pick{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);
+    border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--soft);cursor:pointer;user-select:none}
+  .pick input{accent-color:var(--brand);margin:0}
+  .item.sel .pick{color:var(--brand2);border-color:#b9cdf6;background:#eef4ff;font-weight:600}
+  .item dl{margin:10px 0 0;display:grid;grid-template-columns:64px 1fr;gap:4px 10px;font-size:13px}
+  .item dt{color:var(--mute);font-size:12px;padding-top:1px}
+  .item dd{margin:0;color:var(--ink2)}
+  .item dd.ev{color:var(--mute);font-size:12.5px}
+  .item .meta{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+  .mchip{font-size:11.5px;border:1px solid var(--line);background:var(--soft);color:var(--mute);border-radius:7px;padding:1px 8px}
+  .mchip b{color:var(--ink2);font-weight:600}
+  .item .fake{color:var(--bad);font-weight:600}
+  .mock{margin:10px 0 0;background:#f7f9fd;border:1px dashed #d7e0ef;border-radius:12px;padding:12px 14px;display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--mute)}
+  .mock .mf{display:flex;flex-direction:column;gap:4px;min-width:150px}
+  .mock .mf span{font-size:11px}
+  .mock .box{background:#fff;border:1px solid #dbe3f0;border-radius:7px;padding:5px 9px;color:#333;font-size:12.5px;min-height:28px}
+  .mock .box.selv{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .mock .sw{width:34px;height:18px;border-radius:999px;background:var(--brand);position:relative;display:inline-block}
+  .mock .sw:after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+  .mock .dot{width:14px;height:14px;border-radius:50%;display:inline-block;vertical-align:-2px;margin-right:4px}
+  .mock .dot.on{background:var(--brand)}
+  .mock .dot.off{background:#fff;box-shadow:inset 0 0 0 1.5px #C9D2E2}
+  .mock .row2{display:grid;grid-template-columns:1fr 70px 22px;gap:4px 6px;align-items:center;max-width:520px}
+  .mock .row2 span.h{font-size:10.5px;color:var(--mute2)}
+  .mock .x{color:#c2ccdc;text-align:center}
+  .mock .cap{flex-basis:100%;padding-top:2px;border-top:1px dashed #dde5f2;font-size:11.5px;color:var(--mute2)}
+
+  .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .plan{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+  .plan.rec{border-color:#9db8f4;background:linear-gradient(180deg,#f5f9ff, #fff)}
+  .plan h4{margin:0 0 2px;font-size:14.5px}
+  .plan .pbadge{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;display:inline-block;margin-bottom:6px}
+  .plan:nth-child(1) .pbadge{background:var(--okbg);color:var(--ok)}
+  .plan:nth-child(2) .pbadge{background:#e8eefb;color:var(--brand2)}
+  .plan:nth-child(3) .pbadge{background:var(--warnbg);color:var(--warn)}
+  .plan p{margin:0 0 8px;font-size:12.5px;color:var(--mute);line-height:1.65}
+  .plan ul{margin:0;padding-left:18px;font-size:12.5px;color:var(--ink2);line-height:1.8}
+  .plan .eff{margin-top:10px;font-size:12px;color:var(--mute)}
+  .plan .eff b{color:var(--ink2)}
+
+  .ask{background:#fff;border:1px solid var(--line);border-radius:16px;padding:4px 18px 14px;margin-top:10px}
+  .q{padding:14px 0;border-bottom:1px dashed var(--line)}
+  .q:last-child{border-bottom:none}
+  .q .qh{display:flex;gap:9px;align-items:baseline;font-weight:600;font-size:13.5px}
+  .q .qn{flex:0 0 auto;width:20px;height:20px;border-radius:6px;background:var(--brand);color:#fff;
+    font-size:11px;display:inline-flex;align-items:center;justify-content:center}
+  .q p{margin:6px 0 8px;font-size:12.5px;color:var(--mute)}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .opt{font-size:12px;border:1px solid var(--line);background:var(--soft);border-radius:9px;padding:6px 11px;color:var(--ink2)}
+  .opt.rec{border-color:#bdd0f7;background:#eef4ff;color:var(--brand2);font-weight:600}
+
+  footer{margin-top:44px;font-size:12px;color:var(--mute2);text-align:center}
+
+  .selbar{position:fixed;right:18px;bottom:18px;background:#101a2e;color:#dbe5f7;
+    border-radius:14px;padding:8px 12px;font-size:12.5px;display:flex;gap:10px;align-items:center;
+    box-shadow:0 12px 30px rgba(15,25,50,.28);max-width:min(420px,calc(100vw - 36px))}
+  .selbar #selids{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
+  .selbar b{color:#fff}
+  .selbar button{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#e7eefc;
+    font-size:12px;border-radius:999px;padding:4px 12px;cursor:pointer}
+  .selbar button:hover{background:rgba(255,255,255,.16)}
+  @media (max-width:860px){
+    .kpis,.plans{grid-template-columns:1fr 1fr}
+    .plans .plan:last-child{grid-column:1 / -1}
+    .item dl{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">Asoar · 控件能力 · 分析确认（未改代码）</div>
+    <h1>控件还能再聪明一点：12 项可优化点</h1>
+    <p>行内输入框、只读样式、标签间距都补上之后，把 9 类控件逐个对照了「右栏能配的」和「运行时能做的」，并结合 CLN 产品档案 V4 里的真实用法排了优先级。你勾选要做的条目，我再动手改代码。</p>
+    <div class="hint">查了源码 + 对 V4 工程做了实测；下面每条都标了证据与改动面</div>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><b>9 类</b><span>现有控件 kind（含 5 种 inputType）</span></div>
+    <div class="kpi"><b>103 个</b><span>CLN V4 里的控件（详情页 59）</span></div>
+    <div class="kpi"><b>12 项</b><span>候选优化（P0 3 · P1 4 · P2 5）</span></div>
+    <div class="kpi"><b>7 处</b><span>实测到「画布 ≠ 预览」的不一致</span></div>
+  </div>
+
+  <h2><span class="no">1</span>现状速览：每类控件「右栏能配什么」</h2>
+  <p class="lead">✔ 能配 · ✗ 目前没有 · — 不适用 · ⚠ 有但没生效。数据来自 <code>Inspector.tsx</code> 的 ControlSection 与 <code>exporter.ts</code> 的 runtime。</p>
+
+  <div class="card">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:20%">控件</th>
+          <th class="c">必填</th>
+          <th class="c">只读</th>
+          <th class="c">默认值</th>
+          <th class="c">选项编辑</th>
+          <th>范围 / 长度</th>
+          <th class="c">正则</th>
+          <th>行内标签 + <code>*</code> + 间距</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>输入框 · 文本/多行</b><br><span class="na">inputType=text | textarea</span></td>
+          <td class="c yes">✔</td><td class="c yes">✔</td><td class="c no">✗</td><td class="c na">—</td>
+          <td class="yes">✔ 字数上下限</td><td class="c yes">✔</td><td class="yes">✔ 行内输入框</td>
+        </tr>
+        <tr>
+          <td><b>输入框 · 日期</b><br><span class="na">inputType=date</span></td>
+          <td class="c yes">✔</td><td class="c yes">✔</td><td class="c no">✗</td><td class="c na">—</td>
+          <td class="no">✗ 无日期范围</td><td class="c yes">✔</td><td class="yes">✔</td>
+        </tr>
+        <tr>
+          <td><b>输入框 · 数字</b><br><span class="na">inputType=number</span></td>
+          <td class="c yes">✔</td><td class="c yes">✔</td><td class="c no">✗</td><td class="c na">—</td>
+          <td><span class="warn">⚠ 右栏无 min/max</span>，运行时不校验</td><td class="c yes">✔</td><td class="yes">✔</td>
+        </tr>
+        <tr>
+          <td><b>输入框 · 选项</b><br><span class="na">inputType=select</span></td>
+          <td class="c yes">✔</td><td class="c yes">✔</td><td class="c no">✗</td><td class="c yes">✔ 每行一个</td>
+          <td class="c na">—</td><td class="c yes">✔</td><td class="yes">✔</td>
+        </tr>
+        <tr>
+          <td><b>下拉框</b><br><span class="na">kind=select（旧结构）</span></td>
+          <td class="c yes">✔</td><td class="c yes">✔</td><td class="c no">✗</td><td class="c yes">✔ 每行一个</td>
+          <td class="c na">—</td><td class="c yes">✔</td><td class="no">✗ 无行内 / 无间距</td>
+        </tr>
+        <tr>
+          <td><b>单选组 / 行内单选</b><br><span class="na">kind=radio</span></td>
+          <td class="c yes">✔<span class="na">*</span></td><td class="c no">✗</td><td class="c yes">✔</td><td class="c yes">✔</td>
+          <td class="c na">—</td><td class="c na">—</td><td>行内单选 ✔<span class="na">（间距固定 8）</span></td>
+        </tr>
+        <tr>
+          <td><b>复选组</b><br><span class="na">kind=checkbox</span></td>
+          <td class="c yes">✔</td><td class="c no">✗</td><td class="c no">✗</td><td class="c yes">✔</td>
+          <td class="c na">—</td><td class="c na">—</td><td class="no">✗ 无行内预设</td>
+        </tr>
+        <tr>
+          <td><b>开关</b><br><span class="na">kind=switch</span></td>
+          <td class="c yes">✔<span class="na">（无星号）</span></td><td class="c no">✗</td><td class="c no">✗</td><td class="c na">—</td>
+          <td class="c na">—</td><td class="c na">—</td><td class="no">✗</td>
+        </tr>
+        <tr>
+          <td><b>数字步进器</b><br><span class="na">kind=stepper</span></td>
+          <td class="c yes">✔</td><td class="c no">✗</td><td class="c no">✗</td><td class="c na">—</td>
+          <td class="yes">✔ min / max / step</td><td class="c na">—</td><td class="no">✗</td>
+        </tr>
+        <tr>
+          <td><b>星级评分</b><br><span class="na">kind=rating</span></td>
+          <td class="c yes">✔</td><td class="c no">✗</td><td class="c no">✗</td><td class="c na">—</td>
+          <td><span class="warn">⚠ 星数写死 5</span></td><td class="c na">—</td><td class="no">✗</td>
+        </tr>
+        <tr>
+          <td><b>滑动条</b><br><span class="na">kind=slider</span></td>
+          <td class="c yes">✔</td><td class="c no">✗</td><td class="c no">✗</td><td class="c na">—</td>
+          <td class="yes">✔ min / max / step</td><td class="c na">—</td><td class="no">✗</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="legend"><b>读法：</b>「默认值」一列整列都是 ✗（只有单选有）——这是最扎眼的一块缺口；「只读」只覆盖前 5 行；「行内版式」只在输入框与行内单选上成立。</p>
+
+  <h2><span class="no">2</span>实测到的「画布 ≠ 预览」不一致（顺手该修的）</h2>
+  <p class="lead">下面这些都是我刚才在临时工程 / V4 工程里跑出来的，不是推测。</p>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:4%">#</th><th style="width:34%">现象</th><th>证据 / 原因</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><b>插入「下拉框」预设后，画布写「请选择」，但控件值已经是「选项一」</b></td><td><code>controlFromGroup</code> 里 <code>value = options[0].value</code>；预设的静态文字是「请选择」→ 画布和预览第一眼就不一样。</td></tr>
+        <tr><td>2</td><td><b>改「选项」或改 value，画布上的静态文案不刷新</b></td><td>实测：<code>control.set {value:"乙"}</code> 后 画布文字层仍是「请输入内容」；<code>updateControl</code> 只同步 placeholder（无值）与 radio/checkbox 文字，select / inputType=select / 步进数值都没跟。</td></tr>
+        <tr><td>3</td><td><b>改一次「选项」，默认选中被重置成第一项</b></td><td>Inspector 里 <code>commit({ options, value: options[0].value })</code>：原选中项还在，也会被冲掉。</td></tr>
+        <tr><td>4</td><td><b>数字输入框的范围校验不生效</b></td><td><code>ctlCheck</code> 的 min/max 只判断 <code>stepper / slider / rating</code>；右栏也没给 number 的 min/max 入口；导出写死 <code>step="any"</code>。</td></tr>
+        <tr><td>5</td><td><b>星级评分 max 可配，但导出与运行时写死 5</b></td><td>导出固定生成 5 个热区 <code>[1..5]</code>，<code>ctlPaint</code> 也 clamp 0–5 → 改成 10 不生效。</td></tr>
+        <tr><td>6</td><td><b>下拉框（kind=select）的「占位文案」是死字段</b></td><td>右栏有输入框，导出 <code>&lt;select&gt;</code> 不读 placeholder；只对 input 文本类有意义。</td></tr>
+        <tr><td>7</td><td><b>只读只覆盖输入框 / 多行 / 下拉三类</b></td><td>Inspector 条件里写死三类；导出只给这三类加 <code>readonly</code>；单选、复选、开关、步进、评分、滑条无法只读。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">3</span>12 项优化候选</h2>
+  <p class="lead">按优先级分三组。每张卡右上角可点「加入本轮」，选完按右下角条里的复制按钮把结果发我就行。</p>
+
+  <div class="grp p0"><span class="tag">P0</span><h3>一致性与基础缺口</h3><span class="sub">建议本轮先做 · 改动集中、风险低</span></div>
+
+  <article class="item" data-id="C1">
+    <div class="top">
+      <span class="cid">C1</span>
+      <h4>右栏补「默认值」编辑器 —— 除单选外，其余 8 类控件都没有改默认值的入口</h4>
+      <label class="pick"><input type="checkbox" data-id="C1">加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt>
+      <dd>只有「单选组」右栏有「默认选中」。输入框 / 下拉框 / 复选 / 开关 / 步进 / 滑条 / 评分都没有 —— 想设初始值只能去画布改静态文字，而空值控件改字写的是 placeholder（不是值）。</dd>
+      <dt>建议</dt>
+      <dd>右栏加「默认值」输入区，按控件类型自动变形：文本框 / 日期 / 数字 / 下拉 / 多选勾选 / 开关 / 星级 / 滑条数值。改默认值同时更新画布静态文案层（含选中态），保证画布 = 预览 = 导出。</dd>
+      <dt>证据</dt>
+      <dd class="ev">Inspector 里 <code>默认选中</code> 只挂在 <code>ctl.kind === 'radio'</code>；<code>controlFromGroup</code> 给 select / switch 直接写死初值（如 switch 恒为 <code>'true'</code>）。</dd>
+    </dl>
+    <div class="mock">
+      <div class="mf"><span>默认值（文本）</span><div class="box">142600107</div></div>
+      <div class="mf"><span>默认值（下拉）</span><div class="box selv">美元 <i style="font-style:normal;color:#9AA5B8">▾</i></div></div>
+      <div class="mf"><span>默认值（开关）</span><div class="box">开启 <span class="sw"></span></div></div>
+      <div class="mf"><span>默认值（复选）</span><div class="box"><span class="dot on"></span>城投 <span class="dot off"></span>非城投</div></div>
+      <div class="cap">草图：同一块「默认值」字段，跟着控件类型换外形；改完画布上的文字 / 圆点 / 开关样式一起变。</div>
+    </div>
+    <div class="meta"><span class="mchip"><b>改动面</b> Inspector · store · exporter · preset</span><span class="mchip"><b>工作量</b> 中</span></div>
+  </article>
+
+  <article class="item" data-id="C2">
+    <div class="top">
+      <span class="cid">C2</span>
+      <h4>选项编辑器升级：两列（显示文字 / 值）+ 保选中 + 增删排序 + 改选项后刷新画布</h4>
+      <label class="pick"><input type="checkbox" data-id="C2">加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt>
+      <dd>选项只能「每行一个，值 = 文字」，不能值 ≠ 文字；一改选项就把默认选中重置成第一项；改完画布上的「选中值」文字不跟着变（实测见 §2 第 2、3 条）。</dd>
+      <dt>建议</dt>
+      <dd>换成行式编辑器：每行「显示文字 / 值（留空 = 同文字）/ 删除 / 上下移」+「新增选项」；若原选中值还在新选项里就保留；改完同步画布静态文案与下拉箭头显隐。单选 / 复选同样受益。</dd>
+    </dl>
+    <div class="mock">
+      <div style="min-width:280px;flex:1;max-width:560px">
+        <div class="row2"><span class="h">显示文字</span><span class="h">值</span><span></span>
+          <div class="box">固定利率</div><div class="box">fixed</div><div class="x">✕</div>
+          <div class="box">固定价格</div><div class="box">price</div><div class="x">✕</div>
+          <div class="box">浮动利率</div><div class="box">float</div><div class="x">✕</div>
+        </div>
+      </div>
+      <div class="cap">草图：值可以独立于显示文字（条件判断写短码，页面显示中文）；默认选中不再被重置。</div>
+    </div>
+    <div class="meta"><span class="mchip"><b>改动面</b> Inspector · store · exporter</span><span class="mchip"><b>工作量</b> 中</span></div>
+  </article>
+
+  <article class="item" data-id="C3">
+    <div class="top">
+      <span class="cid">C3</span>
+      <h4>「只读 / 禁用」扩展到全部 9 类控件 + 统一灰化样式</h4>
+      <label class="pick"><input type="checkbox" data-id="C3">加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt>
+      <dd>只读只在输入框 / 多行 / 下拉上出现（灰底 #F5F7FA + 灰字 #666666）；单选、复选、开关、步进器、星级、滑条既没有开关也没有灰化样式。</dd>
+      <dt>建议</dt>
+      <dd>所有控件都支持两种状态：<b>只读</b>（可以看到值、参与提交，但改不了）与 <b>禁用</b>（灰化、不可交互、不参与校验与提交）。样式统一：底框 / 文字变灰、圆点变灰选、开关滑轨与星星降透明度；行内版式一起灰化。</dd>
+    </dl>
+    <div class="mock">
+      <div class="mf"><span>常规</span><div class="box">1,000.00</div></div>
+      <div class="mf"><span>只读</span><div class="box" style="background:#F5F7FA;color:#666">1,000.00</div></div>
+      <div class="mf"><span>禁用</span><div class="box" style="background:#F1F4F9;color:#9AA5B8">1,000.00</div></div>
+      <div class="mf"><span>只读 · 单选</span><div class="box"><span class="dot on" style="background:#A9B6CE"></span>是 <span class="dot off"></span>否</div></div>
+      <div class="cap">草图：只读保留值、禁用更淡；单选 / 复选 / 开关等也按同一套灰化。</div>
+    </div>
+    <div class="meta"><span class="mchip"><b>改动面</b> Inspector · store · exporter runtime</span><span class="mchip"><b>工作量</b> 中</span></div>
+  </article>
+
+  <div class="grp p1"><span class="tag">P1</span><h3>类型与校验增强</h3><span class="sub">让控件“能管住输入”，少靠说明文字</span></div>
+
+  <article class="item" data-id="C4">
+    <div class="top">
+      <span class="cid">C4</span>
+      <h4>数字 / 日期输入补齐控制 + 新增 inputType（密码 / 邮箱 / 电话 / 时间 / 日期时间 / 网址）</h4>
+      <label class="pick"><input type="checkbox" data-id="C4">加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt>
+      <dd>inputType=number 没有 min / max / step / 小数位，运行时也不校验范围；date 没有最小 / 最大日期；inputType 只有 5 种。</dd>
+      <dt>建议</dt>
+      <dd>数字：min / max / step / 小数位数（如 ≤2 位），越界与小数位不对都提示；日期：最小 / 最大日期；新增原生类型：密码、邮箱、电话、时间、日期时间、网址（用浏览器原生类型 + 内置格式校验）。</dd>
+    </dl>
+    <div class="meta"><span class="mchip"><b>改动面</b> Inspector · exporter · schema · 文档</span><span class="mchip"><b>工作量</b> 中</span></div>
+  </article>
+
+  <article class="item" data-id="C5">
+    <div class="top">
+      <span class="cid">C5</span>
+      <h4>行内版式补齐：给 复选 / 开关 / 步进 / 评分 / 滑条 / 下拉 都补「行内」预设，间距统一可控</h4>
+      <label class="pick"><input type="checkbox" data-id="C5">加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt>
+      <dd>只有「行内输入框」「行内单选」有 标签 + 控件 + 框后 <code>*</code> + 间距；<code>labelGap</code> 只对输入框生效（行内单选固定 8）；下拉框 kind=select 与 行内输入框·选项 是两套结构并存。</dd>
+      <dt>建议</dt>
+      <dd>给其余 6 类控件都补「行内」预设（统一 640×34 口径、标签宽 200、框后 <code>*</code>），把 <code>labelGap</code> 推广到所有行内控件；并把 <code>kind=select</code> 收敛为 <code>inputType=select</code>（旧的 <code>select</code> 预设保留只读兼容 / 或提供一键升级）。</dd>
+    </dl>
+    <div class="mock">
+      <div class="mf"><span>行内开关（草图）</span><div class="box" style="display:flex;justify-content:space-between;align-items:center;width:230px">自动续期 <span class="sw"></span></div></div>
+      <div class="mf"><span>行内滑条（草图）</span><div class="box" style="display:flex;gap:8px;align-items:center;width:230px">让步比例 <i style="display:inline-block;height:4px;flex:1;background:#E3E9F3;border-radius:2px;position:relative"><b style="position:absolute;left:0;top:0;height:4px;width:60%;background:#3E6BE0;border-radius:2px"></b></i> 60%</div></div>
+      <div class="mf"><span>行内复选（草图）</span><div class="box" style="width:230px">含回售 <span class="dot on"></span>是 <span class="dot off"></span>否</div></div>
+      <div class="cap">草图：同一行「标签 + 控件 + 必填星号」；标签间距与星号显隐统一走同一套模型。</div>
+    </div>
+    <div class="meta"><span class="mchip"><b>改动面</b> presets · control 模型 · store · Inspector</span><span class="mchip"><b>工作量</b> 中</span></div>
+  </article>
+
+  <article class="item" data-id="C6">
+    <div class="top">
+      <span class="cid">C6</span>
+      <h4>校验体验可配：自定义提示文案、触发时机、位置、成功态</h4>
+      <label class="pick"><input type="checkbox" data-id="C6">加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt>
+      <dd>校验只有「失焦检一次 + 提交全量检」；必填文案固定「请填写 + 标签」；红框 + 框下 12px 小字；没有通过态；行内表单的报错文字离下一行很近。</dd>
+      <dt>建议</dt>
+      <dd>每个控件可配：必填提示文案（默认 请填写XX）、正则提示（已有）、触发时机（失焦 / 输入即检 / 仅提交）、错误位置（框下 / 框右）；通过时绿色描边 + 小勾（可关）。</dd>
+    </dl>
+    <div class="meta"><span class="mchip"><b>改动面</b> ControlSpec · Inspector · exporter runtime</span><span class="mchip"><b>工作量</b> 中</span></div>
+  </article>
+
+  <article class="item" data-id="C7">
+    <div class="top">
+      <span class="cid">C7</span>
+      <h4>专属控件增强：开关文案 · 滑条数值 · 星数可配 · 步进器可输入</h4>
+      <label class="pick"><input type="checkbox" data-id="C7">加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt>
+      <dd>开关没有「开 / 关」文字与默认状态；滑条不显示当前值；评分星数写死 5（max 配置无效）；步进器的中段是原生数字框（已可输入）。</dd>
+      <dt>建议</dt>
+      <dd>开关：自定义开 / 关文字（是/否、启用/停用）；滑条：可显示当前值（跟随拖动）+ 两端刻度；评分：星数可配 3 / 5 / 10 并让 max 生效；步进器：补 step 处理与小数位。</dd>
+    </dl>
+    <div class="meta"><span class="mchip"><b>改动面</b> ControlSpec · Inspector · exporter runtime · presets</span><span class="mchip"><b>工作量</b> 中</span></div>
+  </article>
+
+  <div class="grp p2"><span class="tag">P2</span><h3>效率与联动</h3><span class="sub">字段多了才体会得到的省力功能</span></div>
+
+  <article class="item" data-id="C8">
+    <div class="top">
+      <span class="cid">C8</span>
+      <h4>表单字段清单面板：一眼看全 55 个字段，批量改、点一行定位</h4>
+      <label class="pick"><input type="checkbox" data-id="C8">加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt>
+      <dd>CLN 详情页 59 个控件只能一个个点开右栏看；没有全貌（哪些必填、哪些只读、哪些没字段名）。</dd>
+      <dt>建议</dt>
+      <dd>加「表单字段」面板：按画板 / 容器列出 字段名 / 标签 / 类型 / 必填 / 只读 / 默认值；点一行选中画布控件；支持批量（统一间距、统一只读 / 必填）；可导出字段表（CSV / JSON）。</dd>
+    </dl>
+    <div class="meta"><span class="mchip"><b>改动面</b> UI 新面板 · store</span><span class="mchip"><b>工作量</b> 大</span></div>
+  </article>
+
+  <article class="item" data-id="C9">
+    <div class="top">
+      <span class="cid">C9</span>
+      <h4>控件联动：值变化时，显示 / 隐藏 / 启停 / 写变量</h4>
+      <label class="pick"><input type="checkbox" data-id="C9">加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt>
+      <dd>控件值能参与条件判断和提交，但「选某个选项就显示 / 隐藏另一行」要靠变量 + 条件自己绕。</dd>
+      <dt>建议</dt>
+      <dd>控件右栏加「值变化时」：显示 / 隐藏图层、启用 / 禁用控件、写入变量。比如 发行币种 = 美元 → 显示「汇率」行。</dd>
+    </dl>
+    <div class="meta"><span class="mchip"><b>改动面</b> prototype 动作 · Inspector · exporter runtime</span><span class="mchip"><b>工作量</b> 大</span></div>
+  </article>
+
+  <article class="item" data-id="C10">
+    <div class="top">
+      <span class="cid">C10</span>
+      <h4>画布「按默认值显示」：开关 / 圆点 / 滑条 / 星级在画布上就是真实样子</h4>
+      <label class="pick"><input type="checkbox" data-id="C10">加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt>
+      <dd>画布只画静态图层：改了开关 / 复选 / 滑条的 value，画布还是预设的初始外观（只有预览 / 导出会变）。</dd>
+      <dt>建议</dt>
+      <dd>可选开关：按 <code>control.value</code> 把选中态 / 开关位置 / 滑条进度 / 星数画到画布（和运行时同一套规则）。默认关闭也行，做成设置项。</dd>
+    </dl>
+    <div class="meta"><span class="mchip"><b>改动面</b> canvas renderer · contentLayer</span><span class="mchip"><b>工作量</b> 中</span></div>
+  </article>
+
+  <article class="item" data-id="C11">
+    <div class="top">
+      <span class="cid">C11</span>
+      <h4>MCP / CLI 控件批处理：control.list · control.batch · 字段表导出</h4>
+      <label class="pick"><input type="checkbox" data-id="C11">加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt>
+      <dd><code>control.set</code> 只能逐个改；AI 改 55 个字段要循环 55 次，也拿不到「这个画板有哪些字段」的机器可读清单。</dd>
+      <dt>建议</dt>
+      <dd>新增 <code>control.list</code>（按 frame 列出字段名 / 类型 / 必填 / 只读 / 默认值 / 选项）与 <code>control.batch</code>（按 frame / 条件批量 patch），并补充 AI 文档。</dd>
+    </dl>
+    <div class="meta"><span class="mchip"><b>改动面</b> CLI ops · MCP tools · 文档</span><span class="mchip"><b>工作量</b> 小</span></div>
+  </article>
+
+  <article class="item" data-id="C12">
+    <div class="top">
+      <span class="cid">C12</span>
+      <h4>CLN V4 工程收尾（数据侧，不属平台）：旧筛选控件补标签引用、起止日期改 date、旧下拉统一</h4>
+      <label class="pick"><input type="checkbox" data-id="C12">加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt>
+      <dd>列表页筛选 7 个输入框没有 <code>labelNodeId</code>（右栏没有间距、改标签不同步），其中「起息日 起 / 止」还是文本类型；17 个下拉框还是旧 <code>kind=select</code> 结构；文件生成弹窗 10 个 28 高小筛选没有标签层。</dd>
+      <dt>建议</dt>
+      <dd>补齐 <code>labelNodeId</code> / 标签间距；「起 / 止」改 <code>inputType=date</code>；17 个旧下拉统一到 行内输入框·选项（或保留外观只补字段）。</dd>
+      <dt>证据</dt>
+      <dd class="ev">实测：<code>kind=select</code> 的 17 个控件里 <code>labelNodeId</code> 命中 0 个；19 个 <code>kind=input</code> 无 <code>labelNodeId</code>（7 列表 + 10 弹窗 + 1 全局筛选 + 1 分组）。</dd>
+    </dl>
+    <div class="meta"><span class="mchip"><b>改动面</b> CLN产品档案V4.as 数据</span><span class="mchip"><b>工作量</b> 小</span></div>
+  </article>
+
+  <h2><span class="no">4</span>建议怎么打包</h2>
+  <p class="lead">如果你想一次只推进一小步，选 A；想这轮把控件做到“够用”，选 B（我推荐）；想顺带把 CLN 的旧筛选也收拾干净，选 C。</p>
+  <div class="plans">
+    <div class="plan">
+      <div class="pbadge">方案 A · 小步</div>
+      <h4>先补三方缺口</h4>
+      <p>把最扎眼的不一致和缺口补齐，不动模型，风险最低。</p>
+      <ul>
+        <li>C1 默认值编辑器</li>
+        <li>C2 选项编辑器升级</li>
+        <li>C3 只读 / 禁用全控件</li>
+      </ul>
+      <div class="eff"><b>工作量</b> 小 · 改动集中在 Inspector / store / 导出</div>
+    </div>
+    <div class="plan rec">
+      <div class="pbadge">方案 B · 推荐</div>
+      <h4>控件能力完整一轮</h4>
+      <p>在 A 的基础上，把“能管住输入”的校验与类型补齐；做完后，日常表单基本不缺口。</p>
+      <ul>
+        <li>C1 · C2 · C3</li>
+        <li>C4 数字 / 日期 / 新输入类型</li>
+        <li>C5 行内版式补齐 + 间距统一</li>
+        <li>C6 校验体验可配</li>
+      </ul>
+      <div class="eff"><b>工作量</b> 中 · 会新增 inputType 与校验字段（文档 / schema 一起更新）</div>
+    </div>
+    <div class="plan">
+      <div class="pbadge">方案 C · 全量</div>
+      <h4>B + 专属能力 + 效率工具 + 工程收尾</h4>
+      <p>连同开关 / 滑条 / 评分的专属控制、字段清单面板、控件联动，以及 CLN V4 的旧筛选一起做。</p>
+      <ul>
+        <li>方案 B 全部</li>
+        <li>C7 专属控件增强</li>
+        <li>C8 字段清单面板 · C9 控件联动 · C10 画布默认值 · C11 批处理</li>
+        <li>C12 CLN V4 收尾</li>
+      </ul>
+      <div class="eff"><b>工作量</b> 大 · 建议拆成两批交付（先 C7–C11，再 C12）</div>
+    </div>
+  </div>
+
+  <h2><span class="no">5</span>需要你拍板的 4 个问题</h2>
+  <div class="ask">
+    <div class="q">
+      <div class="qh"><span class="qn">1</span>本轮选哪个范围？</div>
+      <p>直接回「A」「B」「C」就行；也可以直接在卡片右上角勾选想做的条目再把清单发我。</p>
+      <div class="opts"><span class="opt">方案 A（C1–C3）</span><span class="opt rec">方案 B（推荐）</span><span class="opt">方案 C（全量）</span><span class="opt">我自己勾选</span></div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">2</span>「只读」之外还要不要独立的「禁用」？</div>
+      <p>只读 = 看得到值、参与提交但改不了；禁用 = 灰掉、不可交互、不进提交。两种都要，还是只保留只读？</p>
+      <div class="opts"><span class="opt rec">只读 + 禁用 两种（推荐）</span><span class="opt">只要只读</span></div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">3</span>选项要不要支持「值和显示文字不一样」？</div>
+      <p>例如显示「美元」，提交值是「USD」。这会决定 C2 是简单文本域，还是两列编辑器。</p>
+      <div class="opts"><span class="opt rec">要，两列编辑（推荐）</span><span class="opt">不用，值 = 文字</span></div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">4</span>必填星号的位置要不要做成可选？</div>
+      <p>现在固定在输入框后面；可以加一个选项：标签前 / 框后（默认仍是框后）。</p>
+      <div class="opts"><span class="opt rec">加「标签前 / 框后」切换</span><span class="opt">保持框后固定</span></div>
+    </div>
+  </div>
+
+  <footer>Asoar · 控件能力分析 · 2026-12-21 · 本页只做分析与确认，尚未改代码</footer>
+</div>
+
+<div class="selbar">
+  <span>已勾选 <b id="seln">0</b> 项</span>
+  <span id="selids" style="color:#8fa4c8"></span>
+  <button type="button" id="copybtn">复制选择</button>
+</div>
+
+<script>
+(function () {
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.pick input[type=checkbox]'));
+  var seln = document.getElementById('seln');
+  var selids = document.getElementById('selids');
+  var copybtn = document.getElementById('copybtn');
+  function sync() {
+    var ids = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.getAttribute('data-id'); });
+    seln.textContent = ids.length;
+    selids.textContent = ids.length ? ids.join(' · ') : '';
+    boxes.forEach(function (b) {
+      var card = b.closest('.item');
+      if (card) card.classList.toggle('sel', b.checked);
+    });
+  }
+  boxes.forEach(function (b) { b.addEventListener('change', sync); });
+  copybtn.addEventListener('click', function () {
+    var ids = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.getAttribute('data-id'); });
+    var text = ids.length ? '本轮做：' + ids.join('、') : '本轮还没勾选条目';
+    try { navigator.clipboard.writeText(text); } catch (e) {}
+    copybtn.textContent = '已复制';
+    setTimeout(function () { copybtn.textContent = '复制选择'; }, 1400);
+  });
+  sync();
+})();
+</script>
+</body>
+</html>

@@ -30,6 +30,8 @@ export interface DocSnap {
   prototype: AsoarDoc['prototype'];
   styles?: AsoarDoc['styles'];
   componentStyles?: AsoarDoc['componentStyles'];
+  /** 所属平台标识（样式表平台升级用）必须进快照，否则撤销会丢平台归属。 */
+  platform?: AsoarDoc['platform'];
   meta: AsoarDoc['meta'];
   assets: AsoarDoc['assets'];
   /** 数据集：读取方一律不可变替换，因此按引用比较即可，不做深拷贝。 */
@@ -67,6 +69,12 @@ export function cloneNodeShallow(n: SceneNode): SceneNode {
   // 表格模型内部有 cells/rules/rowFills 三层数组，结构重建会就地改它，必须深拷贝。
   if (n.table) copy.table = structuredClone(n.table);
   if (n.overrides) copy.overrides = structuredClone(n.overrides);
+  // 控件 / 动态面板 / 列表 / 页面样式同样会被就地修改（占位符回写、状态增删改名等），
+  // 不克隆的话快照与现文档共享同一对象，diff 看不出变化，撤销就会丢改动。
+  if (n.control) copy.control = structuredClone(n.control);
+  if (n.panel) copy.panel = structuredClone(n.panel);
+  if (n.list) copy.list = structuredClone(n.list);
+  if (n.page) copy.page = structuredClone(n.page);
   return copy;
 }
 
@@ -82,6 +90,7 @@ export function snapshotDoc(doc: AsoarDoc): DocSnap {
     prototype: structuredClone(doc.prototype),
     styles: doc.styles ? structuredClone(doc.styles) : undefined,
     componentStyles: doc.componentStyles ? structuredClone(doc.componentStyles) : undefined,
+    platform: doc.platform ? { ...doc.platform } : undefined,
     meta: { ...doc.meta },
     assets: { ...doc.assets },
     datasets: doc.datasets,
@@ -122,7 +131,7 @@ function diffNode(before: SceneNode | null, after: SceneNode | null): SceneNode 
   return changed ? target : null;
 }
 
-const DOC_FIELDS = ['name', 'schemaVersion', 'activePageId', 'pages', 'prototype', 'styles', 'componentStyles', 'meta', 'assets', 'datasets'] as const;
+const DOC_FIELDS = ['name', 'schemaVersion', 'activePageId', 'pages', 'prototype', 'styles', 'componentStyles', 'platform', 'meta', 'assets', 'datasets'] as const;
 
 export function diffDocs(before: DocSnap, doc: AsoarDoc): Delta {
   const nodes: NodeDiff[] = [];

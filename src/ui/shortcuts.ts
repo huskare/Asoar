@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import type { EditorStore, Tool } from '../model/store';
+import { readClipboardText, writeClipboardText } from '../shared/clipboard';
 
 /**
  * V7 快捷键：唯一真源。
@@ -30,6 +31,8 @@ export const SHORTCUT_SPECS: ShortcutSpec[] = [
   { group: '编辑', label: '原位粘贴', keys: ['Ctrl', 'Shift', 'V'] },
   { group: '编辑', label: '重复对象', keys: ['Ctrl', 'D'] },
   { group: '编辑', label: '删除选中', keys: ['Delete'] },
+  { group: '编辑', label: '编辑选中文字', keys: ['Enter'] },
+  { group: '编辑', label: '逐层退出 / 取消', keys: ['Esc'] },
   { group: '视图', label: '缩放至 100%', keys: ['Ctrl', '0'] },
   { group: '视图', label: '缩放至 100%', keys: ['Shift', '0'] },
   { group: '视图', label: '适应画布', keys: ['Ctrl', '1'] },
@@ -46,17 +49,23 @@ export const SHORTCUT_SPECS: ShortcutSpec[] = [
   { group: '画布', label: '折线', keys: ['L'] },
   { group: '画布', label: '文本', keys: ['T'] },
   { group: '画布', label: '抓手工具', keys: ['H'] },
+  { group: '画布', label: 'AI 框选', keys: ['A'] },
   { group: '画布', label: '组件库提示', keys: ['I'] },
   { group: '对象', label: '编组', keys: ['Ctrl', 'G'] },
   { group: '对象', label: '取消编组', keys: ['Ctrl', 'Shift', 'G'] },
   { group: '对象', label: '创建动态面板', keys: ['Ctrl', 'Alt', 'P'] },
   { group: '对象', label: '锁定 / 解锁', keys: ['Ctrl', 'Shift', 'L'] },
   { group: '对象', label: '隐藏 / 显示', keys: ['Ctrl', 'Shift', 'H'] },
+  { group: '对象', label: '置于顶层', keys: ['Ctrl', 'Shift', ']'] },
   { group: '对象', label: '上移一层', keys: ['Ctrl', ']'] },
   { group: '对象', label: '下移一层', keys: ['Ctrl', '['] },
-  { group: '对象', label: '对齐 · 左 / 右', keys: ['Ctrl', 'Alt', '←'] },
-  { group: '对象', label: '对齐 · 上 / 下', keys: ['Ctrl', 'Alt', '↑'] },
-  { group: '对象', label: '等距分布', keys: ['Ctrl', 'Alt', 'H'] },
+  { group: '对象', label: '置于底层', keys: ['Ctrl', 'Shift', '['] },
+  { group: '对象', label: '对齐 · 左', keys: ['Ctrl', 'Alt', '←'] },
+  { group: '对象', label: '对齐 · 右', keys: ['Ctrl', 'Alt', '→'] },
+  { group: '对象', label: '对齐 · 上', keys: ['Ctrl', 'Alt', '↑'] },
+  { group: '对象', label: '对齐 · 下', keys: ['Ctrl', 'Alt', '↓'] },
+  { group: '对象', label: '水平等距分布', keys: ['Ctrl', 'Alt', 'H'] },
+  { group: '对象', label: '垂直等距分布', keys: ['Ctrl', 'Alt', 'V'] },
   { group: '对象', label: '微移（Shift 加速）', keys: ['↑'] },
   { group: '原型', label: '设计 / 原型模式', keys: ['P'] },
   { group: '原型', label: '预览演示', keys: ['Ctrl', 'Enter'] },
@@ -66,6 +75,7 @@ export const SHORTCUT_SPECS: ShortcutSpec[] = [
   { group: '文本', label: '减小字号', keys: ['Ctrl', 'Shift', ','] },
   { group: '文本', label: '增大行高', keys: ['Alt', '↑'] },
   { group: '文本', label: '减小行高', keys: ['Alt', '↓'] },
+  { group: 'AI', label: '打开 / 收起 AI 助手', keys: ['Ctrl', 'K'] },
   { group: '帮助', label: '快捷键面板', keys: ['Ctrl', '/'] },
 ];
 
@@ -77,11 +87,31 @@ export interface ShortcutActions {
   onOpen: () => void;
   onSave: () => void;
   onSaveAs: () => void;
+  /** 第二十四轮：打开 / 收起右栏 AI 助手面板。 */
+  onAi: () => void;
+  /** 切到左栏「组件」页签（按 I 提示组件库位置时同步切过去）。 */
+  onComponents?: () => void;
 }
 
 const isTypingTarget = (target: EventTarget | null): boolean => {
   const el = target as HTMLElement | null;
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+};
+
+/**
+ * 当前是否有用户用鼠标选中的界面文字（左栏图层名、右栏说明、对话框文本等）。
+ * 画布内部（.as-stage）的选中归对象语义处理；编辑框属于 typing 分支，由浏览器原生复制。
+ */
+const selectedUiText = (): string => {
+  if (typeof window === 'undefined') return '';
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed) return '';
+  const text = sel.toString();
+  if (!text.trim()) return '';
+  const anchor = sel.anchorNode;
+  const el = anchor && anchor.nodeType === 1 ? (anchor as HTMLElement) : anchor?.parentElement ?? null;
+  if (el?.closest('.as-stage')) return '';
+  return text;
 };
 
 /** 把键盘事件归一到规格表使用的键名（Digit/Quote 等用 code，避免输入法与 Shift 影响）。 */
@@ -131,6 +161,8 @@ export function useEditorShortcuts(
       if (store.tool === 'hand') store.setTool(prev);
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      // 任何公共弹窗（.modal-mask）打开时都由弹窗自己处理键盘，快捷键不在背后改文档。
+      if (document.querySelector('.modal-mask')) return;
       const combo = comboOf(e);
       const typing = isTypingTarget(e.target);
 
@@ -147,8 +179,10 @@ export function useEditorShortcuts(
       if (typing) {
         let handled = false;
         if (combo === 'Ctrl+S') {
-          store.flushSave();
-          store.showHint('已保存到本地');
+          // 输入框里按 Ctrl+S 也要真正写 .as 文件（先失焦提交当前输入），不能只落 localStorage 草稿。
+          const el = e.target as HTMLElement | null;
+          if (el && typeof el.blur === 'function') el.blur();
+          actions.onSave();
           handled = true;
         } else if (combo === 'Ctrl+Shift+E') {
           actions.onExport();
@@ -162,6 +196,18 @@ export function useEditorShortcuts(
         }
         if (handled) e.preventDefault();
         return;
+      }
+
+      // 面板 / 对话框里选中了界面文字：Ctrl+C 复制所选文字到系统剪贴板，不抢成对象复制。
+      if (combo === 'Ctrl+C') {
+        const picked = selectedUiText();
+        if (picked) {
+          e.preventDefault();
+          void writeClipboardText(picked).then((ok) => {
+            store.showHint(ok ? '已复制所选文字' : '复制失败，请重试');
+          });
+          return;
+        }
       }
 
       const { w, h } = store.stageSize;
@@ -180,9 +226,8 @@ export function useEditorShortcuts(
           break;
         case 'Ctrl+V': {
           const pasted = store.paste();
-          if (pasted === 0 && typeof navigator !== 'undefined' && navigator.clipboard?.readText) {
-            void navigator.clipboard
-              .readText()
+          if (pasted === 0) {
+            void readClipboardText()
               .then((text) => {
                 if (!store.canPaste() && text) store.pasteText(text);
               })
@@ -280,8 +325,17 @@ export function useEditorShortcuts(
         case 'H':
           store.setTool('hand');
           break;
+        case 'A':
+          // 第二十四轮：AI 框选（仅设计模式；再按一次回到选择工具）。
+          if (store.mode === 'design') store.setTool(store.tool === 'ai-region' ? 'select' : 'ai-region');
+          break;
+        case 'Ctrl+K':
+          actions.onAi();
+          break;
         case 'I':
-          store.showHint('组件库在右侧面板：切到「组件」页签后单击即可插入');
+          // 组件库在左侧面板（不是右侧）：按 I 直接切到左栏「组件」页签并提示。
+          actions.onComponents?.();
+          store.showHint('已切到左侧「组件」页签：单击组件即可插入画板');
           break;
         case 'P':
           store.setMode(store.mode === 'design' ? 'prototype' : 'design');
@@ -351,8 +405,9 @@ export function useEditorShortcuts(
           store.changeLineHeight(-1);
           break;
         case 'Escape':
-          // 分层退出：文本编辑 → 容器内部 → 连线选中 → 选区 → 工具。
-          if (store.editingTextId) store.setEditingText(null);
+          // 分层退出：AI 框选 → 文本编辑 → 容器内部 → 连线选中 → 选区 → 工具。
+          if (store.tool === 'ai-region') store.setTool('select');
+          else if (store.editingTextId) store.setEditingText(null);
           else if (store.isolationRootId) store.exitIsolation();
           else if (store.selectedLinkId) store.setSelectedLink(null);
           else if (store.selection.length) store.setSelection([]);

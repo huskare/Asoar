@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar · AI 工作目录 README · 落地报告（第二十八轮）</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;--violet:#6b4bd8;--violetbg:#efeafc;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1080px;margin:0 auto;padding:34px 24px 90px}
+
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,170,255,.24),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9db4dd}
+  .hero h1{margin:10px 0 12px;font-size:28px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:780px;font-size:14.5px;color:#cdd9ec}
+  .hero p b{color:#fff}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+  code,pre{font-family:"Cascadia Mono",Consolas,"Courier New",monospace}
+  code{background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12.5px}
+  .hero code{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.18);color:#e7eeff}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute)}
+  .kpi.ok b{color:var(--ok)}
+  @media (max-width:860px){.kpis{grid-template-columns:1fr 1fr}}
+
+  h2{font-size:19px;margin:40px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:12.5px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  .lead{color:var(--mute);margin:0 0 14px;font-size:13.5px}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+  .card+.card{margin-top:12px}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  tr:last-child td{border-bottom:0}
+
+  .pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}
+  .fix{background:var(--badbg);color:var(--bad)}
+  .add{background:var(--brand);color:#fff}
+  .ok{background:var(--okbg);color:var(--ok)}
+  .vio{background:var(--violetbg);color:var(--violet)}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:860px){.grid2{grid-template-columns:1fr}}
+  .d{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .d b{display:block;font-size:14px;margin-bottom:4px}
+  .d p{margin:0;font-size:13px;color:var(--ink2)}
+  .d pre{margin:8px 0 0;background:#0f172a;color:#dbe6ff;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.6;overflow-x:auto}
+
+  .foot{margin-top:34px;padding:16px 20px;border-radius:14px;background:#fff;border:1px dashed #c8d3ea;font-size:13px;color:var(--ink2)}
+  .foot b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hero">
+    <div class="eyebrow">Asoar · 第二十八轮 · 落地报告（已实现）</div>
+    <h1>AI 工作目录 README：方案 A 纯 Markdown 增强 · 全量</h1>
+    <p>按确认单全部做完：<b>补内容、补漏项、修「同版本不刷新」根因、能力计数改成源码实时统计</b>。真实工作区 <code>X:\OTC-项目\原型-Asoar\README.md</code> 已刷新；<b>AGENTS.md 未动</b>（按你的要求，目录描述保持原样）。</p>
+    <div class="hint">模板号 t=20261224-1 · 文件头标记：&lt;!-- asoar:readme v=0.3.1 t=20261224-1 --&gt;</div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi ok"><b>42 → 215 行</b><span>README 全文（2.4 KB → 12 KB）</span></div>
+    <div class="kpi ok"><b>12 → 13 条</b><span>命令表补上漏掉的 asoard fix</span></div>
+    <div class="kpi ok"><b>29 → 41 op</b><span>能力计数改由注册表实时统计</span></div>
+    <div class="kpi ok"><b>15/15 · 5/5</b><span>verify:readme · verify:readme:ui 全过</span></div>
+  </div>
+
+  <h2><span class="no">1</span>新增的 9 个小节（方案 A：纯 Markdown 增强）</h2>
+  <p class="lead">不加新文件、不引 CSS：顶部锚点目录 + 锚点小节 + 代码块样例 + 表格，VS Code / Typora / GitHub 里立刻有层次，记事本里仍是纯文本。</p>
+  <div class="card">
+    <table>
+      <tr><th style="width:150px">小节</th><th>内容</th></tr>
+      <tr><td>顶部目录</td><td>10 个锚点链接（<code>&lt;a id="quick"&gt;</code> …），一屏跳转</td></tr>
+      <tr><td>1. 快速上手</td><td>6 步命令链路（guide → new → inspect → run → gate → export → undo）+ <b>可照抄的最小 <code>plan.json</code></b>（实测跑通）</td></tr>
+      <tr><td>2. 接入方式</td><td>可复制的 <code>mcpServers</code> JSON 样例（两处占位说明）+ CLI 公共参数</td></tr>
+      <tr><td>3. 命令速查（13 条）</td><td>按用途分组：入门 / 读 / 写 / 交付 / 服务</td></tr>
+      <tr><td>4. 参数与退出码</td><td><code>--w/--h/--scale/--no-shell/--gate/--depth/--dry/--prune/--read-only/--force</code> 说明 + 退出码 0 / 1 / 2 含义</td></tr>
+      <tr><td>5. 能力速览</td><td>自动计数 + <b>op 前缀分组</b>（frame.* 4 · table.* 8 · style.* 10 …）</td></tr>
+      <tr><td>6. 文档索引</td><td>guide / MCP 资源 4 个 / <b>14 个 MCP 工具清单</b> / 示例工程 <code>examples/orders/plan.json</code></td></tr>
+      <tr><td>7. 组件样式与主题</td><td><code>style.*</code> 口径、<code>style.importTemplate</code>、<code>node.autosize</code>、门禁新项，指向规范 §18 / §19</td></tr>
+      <tr><td>8. 常见坑 FAQ</td><td>7 条：link 只挂叶子、不手写 table/control、别猜 id、路径引号、gate 通过≠能交付…</td></tr>
+      <tr><td>9. 铁律 + 生成记录</td><td>动手前 / 交付前 4 条；文末记录程序版本 / 模板号 / 能力快照 / 时间 / 工作目录</td></tr>
+    </table>
+  </div>
+
+  <h2><span class="no">2</span>三个根因怎么修的</h2>
+  <div class="grid2">
+    <div class="d">
+      <b>① 命令漏项 <span class="pill fix">已修</span></b>
+      <p>补上 <code>asoard fix &lt;file.as&gt; [--prune] [--dry]</code>，<code>export</code> 补 <code>--gate</code>；verify 新增一条「CLI 实际命令集合 ⊆ README 命令表」，以后漏一条就报错。</p>
+    </div>
+    <div class="d">
+      <b>② 同版本不刷新 <span class="pill fix">已修</span></b>
+      <p>判定从「比版本号」改成<b>逐字节比对内容指纹</b>（时间戳 <code>YYYY-MM-DD HH:mm</code> 归一化）。模板 / 计数 / 工作目录一变就自动整份刷新，内容一致才跳过、不碰 mtime。</p>
+      <pre><!-- asoar:readme v=0.3.1 t=20261224-1 --></pre>
+    </div>
+    <div class="d">
+      <b>③ 能力计数手填会过期 <span class="pill fix">已修</span></b>
+      <p>删掉手写的 <code>CAPABILITIES</code>，改由主进程 <code>capabilitiesFromSource()</code> 直接读 <code>OP_SPECS / PRESETS / ACTIONS / TRIGGERS</code> 长度，并按 op 前缀自动分组。</p>
+    </div>
+    <div class="d">
+      <b>④ 「没有样式」<span class="pill add">方案 A</span></b>
+      <p>纯 Markdown 增强：锚点目录、分组小标题、引用块、代码块样例、表格对齐。不加文件不改形态；规范的「组件样式 / 主题」另在第 7 节给了指针。</p>
+    </div>
+  </div>
+
+  <h2><span class="no">3</span>验证结果</h2>
+  <div class="card">
+    <table>
+      <tr><th style="width:210px">检查</th><th style="width:110px">结果</th><th>说明</th></tr>
+      <tr><td><code>npm run typecheck</code></td><td><span class="pill ok">通过</span></td><td>tsc --noEmit 无错误</td></tr>
+      <tr><td><code>verify:readme</code></td><td><span class="pill ok">15/15</span></td><td>原 10 条 + 新 5 条：同版本旧内容自动刷新 / 仅时间差保持 unchanged / CLI 命令 ⊆ README / 新章节齐全 / 最小 plan.json 实跑</td></tr>
+      <tr><td><code>verify:readme:ui</code></td><td><span class="pill ok">5/5</span></td><td>真实 Electron：启动迁移、状态行、重新生成按钮、改目录即同步、无渲染报错</td></tr>
+      <tr><td><code>build:electron</code> · <code>build:cli</code></td><td><span class="pill ok">通过</span></td><td>main.cjs 146.7 KB（含注册表，+约 60 KB）；asoard.cjs 正常构建</td></tr>
+      <tr><td>真实工作区同步</td><td><span class="pill ok">已刷新</span></td><td>action=refresh-readme，只写 README.md；AGENTS.md 未写、未新增 .bak</td></tr>
+    </table>
+  </div>
+
+  <h2><span class="no">4</span>涉及文件</h2>
+  <div class="card">
+    <table>
+      <tr><th style="width:330px">文件</th><th>改动</th></tr>
+      <tr><td><code>src/shared/workspaceReadme.ts</code></td><td>新模板（9 节 + 目录 + 生成记录）、标记加 <code>t=</code>、<code>readmeMarker</code> / <code>readmeFingerprint</code> / <code>summarizeOps</code>、内容比对判定、移除 <code>CAPABILITIES</code></td></tr>
+      <tr><td><code>electron/workspaceReadme.ts</code></td><td>新增 <code>capabilitiesFromSource()</code>（读 <code>OP_SPECS / PRESETS / ACTIONS / TRIGGERS</code>），默认传给判定；刷新时回传 reason</td></tr>
+      <tr><td><code>scripts/verify-workspace-readme.cjs</code></td><td>10 → 15 条；断言同步新标记 / 13 条命令 / 新章节 / plan 实跑</td></tr>
+      <tr><td><code>scripts/verify-readme-ui.cjs</code></td><td>标记断言同步 <code>t=</code></td></tr>
+      <tr><td><code>CHANGELOG.md</code></td><td>新增「未发布 — 2026-12-24（第二十八轮）」条目</td></tr>
+      <tr><td><code>X:\OTC-项目\原型-Asoar\README.md</code></td><td>已刷新为新模板（215 行 / 12 KB）；<code>AGENTS.md</code> 未动</td></tr>
+    </table>
+  </div>
+
+  <div class="foot">
+    <b>下一步提示：</b>这次改的是「程序怎么生成 README」。装到你本机的旧包（12-23 14:40 构建）里仍是旧模板，<b>下一次 <code>npm run dist:win</code> 打包 / 或 <code>npm run dev</code> 起来后启动即自动刷新</b>；本轮未打包，需要的话说一声就出 EXE + ZIP。
+  </div>
+
+</div>
+</body>
+</html>

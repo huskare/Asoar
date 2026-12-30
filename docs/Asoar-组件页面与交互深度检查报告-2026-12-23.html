@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Asoar 组件、页面与交互深度检查报告 · 2026-12-23</title>
+<style>
+:root{
+  --bg:#F4F6FA;--panel:#FFFFFF;--ink:#152238;--ink2:#3C4C63;--muted:#6B7A90;--line:#E2E8F2;
+  --brand:#3E6BE0;--brand-dark:#1E3A8A;--brand-soft:#EEF3FF;
+  --p1:#DC2626;--p1-bg:#FEF2F2;--p1-line:#FECACA;
+  --p2:#D97706;--p2-bg:#FFFBEB;--p2-line:#FDE68A;
+  --p3:#2563EB;--p3-bg:#EFF6FF;--p3-line:#BFDBFE;
+  --ok:#16A34A;--ok-bg:#F0FDF4;--ok-line:#BBF7D0;
+  --mono:"JetBrains Mono","Cascadia Code",Consolas,"Courier New",monospace;
+  --sans:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:18px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.7;-webkit-font-smoothing:antialiased}
+a{color:var(--brand);text-decoration:none}
+code{font-family:var(--mono);font-size:12px;background:#F1F4F9;color:#1F3B8C;padding:2px 6px;border-radius:5px;border:1px solid #E4EAF5;word-break:break-word}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:252px;flex:none;background:#0F1B36;color:#DCE6FA;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:24px 18px;border-right:1px solid #1C2C52}
+.brand-row{display:flex;align-items:center;gap:11px;margin-bottom:8px}
+.brand-logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#3E6BE0,#68B7FF);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;color:#fff;box-shadow:0 4px 14px rgba(62,107,224,.4)}
+.brand-title{font-weight:700;font-size:16px;letter-spacing:.2px}
+.brand-sub{font-size:11.5px;color:#8FA5CE;margin-bottom:24px}
+.nav-label{font-size:11px;color:#7C92BE;letter-spacing:.12em;margin:14px 10px 8px;text-transform:uppercase}
+.nav-link{display:flex;align-items:center;justify-content:space-between;padding:9px 11px;border-radius:9px;color:#C9D6F2;font-size:13px;margin-bottom:3px;transition:background .15s,color .15s}
+.nav-link:hover,.nav-link.active{background:rgba(62,107,224,.22);color:#fff}
+.nav-count{font-size:11px;padding:0 7px;border-radius:99px;background:rgba(255,255,255,.1);color:#D7E3FF}
+.side-foot{margin-top:auto;padding-top:18px;border-top:1px solid rgba(255,255,255,.09);font-size:11.5px;color:#8FA5CE;line-height:1.65}
+.side-foot button{width:100%;margin-top:10px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#EAF0FF;cursor:pointer;font-size:12px}
+.side-foot button:hover{background:rgba(255,255,255,.13)}
+.main{flex:1;min-width:0;padding:26px 32px 80px;max-width:1440px}
+.hero{border-radius:20px;background:radial-gradient(circle at 85% 10%,rgba(104,183,255,.25),transparent 40%),linear-gradient(135deg,#13224B 0%,#1B3580 65%,#2448A8 100%);color:#fff;padding:34px 36px 30px;box-shadow:0 12px 32px rgba(19,34,75,.18);margin-bottom:24px}
+.hero-tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.hero-tag{font-size:12px;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.13);color:#E6EEFF;border:1px solid rgba(255,255,255,.15)}
+.hero h1{font-size:30px;line-height:1.3;margin:0 0 10px;letter-spacing:-.3px}
+.hero-lead{font-size:15px;color:#CFDBF9;max-width:980px;margin:0 0 22px}
+.verdict{background:rgba(15,27,54,.52);border:1px solid rgba(255,255,255,.16);border-left:4px solid #FCA5A5;border-radius:12px;padding:15px 18px;font-size:14px;color:#F2F6FF;line-height:1.8}
+.verdict b{color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-bottom:24px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 16px;box-shadow:0 2px 8px rgba(20,40,80,.03)}
+.kpi-label{font-size:12px;color:var(--muted);font-weight:600}
+.kpi-num{font-size:30px;font-weight:800;line-height:1.25;margin:5px 0 2px;font-variant-numeric:tabular-nums}
+.kpi-sub{font-size:11.5px;color:var(--muted);line-height:1.45}
+.kpi.k-red .kpi-num{color:var(--p1)}.kpi.k-amber .kpi-num{color:var(--p2)}.kpi.k-blue .kpi-num{color:var(--brand)}.kpi.k-green .kpi-num{color:var(--ok)}
+.section{margin-bottom:34px}
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+.sec-head h2{margin:0;font-size:22px;letter-spacing:-.2px}
+.sec-head p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;box-shadow:0 2px 8px rgba(20,40,80,.03)}
+.p1-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.p1-q{display:block;border:1px solid var(--p1-line);background:linear-gradient(180deg,#FFF,#FFF8F8);border-radius:12px;padding:14px 16px;color:inherit;transition:border-color .15s,transform .15s}
+.p1-q:hover{border-color:#F87171;transform:translateY(-1px)}
+.p1-q .q-id{font-size:11.5px;font-weight:800;color:var(--p1);letter-spacing:.04em}
+.p1-q .q-title{font-weight:700;font-size:14px;color:var(--ink);margin:4px 0}
+.p1-q .q-sub{font-size:12.5px;color:var(--muted);line-height:1.55}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:11px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;background:#fff}
+th,td{padding:10px 12px;border-bottom:1px solid #ECF0F7;text-align:left;vertical-align:top}
+thead th{background:#F7F9FD;color:#41526C;font-weight:700;white-space:nowrap}
+tr:last-child td,tr:last-child th{border-bottom:none}
+.kv-tbl th{width:34%;color:#4A5A73;font-weight:600;background:#FAFBFE}
+.status-pill{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap}
+.status-pill.ok{background:var(--ok-bg);color:#15803D;border:1px solid var(--ok-line)}
+.status-pill.warn{background:var(--p2-bg);color:#B45309;border:1px solid var(--p2-line)}
+.status-pill.bad{background:var(--p1-bg);color:var(--p1);border:1px solid var(--p1-line)}
+.dist-bar{display:flex;height:14px;border-radius:99px;overflow:hidden;margin:10px 0 8px;background:#EEF2F8}
+.dist-bar span{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--ink2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.toolbar{position:sticky;top:0;z-index:20;background:rgba(244,246,250,.95);backdrop-filter:blur(10px);padding:12px 0;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tool-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:99px;padding:6px 14px;font-size:12.5px;font-weight:600;cursor:pointer;transition:all .15s}
+.chip:hover{border-color:#AFC4F5}
+.chip.active[data-pri="ALL"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip.active[data-pri="P1"]{background:var(--p1);border-color:var(--p1);color:#fff}
+.chip.active[data-pri="P2"]{background:var(--p2);border-color:var(--p2);color:#fff}
+.chip.active[data-pri="P3"]{background:var(--brand);border-color:var(--brand);color:#fff}
+.search-inp,.cat-sel{border:1px solid var(--line);border-radius:9px;padding:7px 12px;font-size:13px;background:#fff;color:var(--ink);font-family:inherit}
+.search-inp{flex:1;min-width:210px}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer}
+.btn:hover{border-color:#B9C8E6;color:var(--brand)}
+.btn-primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn-primary:hover{background:#2F58C7;color:#fff}
+.filter-meta{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);margin-top:9px}
+.issue-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;box-shadow:0 2px 8px rgba(20,40,80,.03);overflow:hidden;scroll-margin-top:18px}
+.issue-card.pri-p1{border-left:4px solid var(--p1)}
+.issue-card.pri-p2{border-left:4px solid var(--p2)}
+.issue-card.pri-p3{border-left:4px solid var(--p3)}
+.issue-card summary{list-style:none;cursor:pointer;padding:18px 22px;user-select:none}
+.issue-card summary::-webkit-details-marker{display:none}
+.issue-card summary:hover{background:#FAFBFE}
+.issue-card[open] summary{border-bottom:1px solid #ECF0F7;background:#FCFDFF}
+.ic-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.ic-badges{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.pri-badge{font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:6px}
+.pri-p1 .pri-badge{background:var(--p1-bg);color:var(--p1)}
+.pri-p2 .pri-badge{background:var(--p2-bg);color:var(--p2)}
+.pri-p3 .pri-badge{background:var(--p3-bg);color:var(--p3)}
+.bug-id{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--muted)}
+.cat-tag{font-size:11.5px;background:#F1F5FB;color:#465875;padding:2px 9px;border-radius:99px}
+.ev-tag{font-size:11px;color:var(--muted)}
+.ic-toggle{font-size:12px;color:var(--brand);font-weight:600}
+.issue-card[open] .ic-toggle{font-size:0}
+.issue-card[open] .ic-toggle:after{content:"收起详情 ↑";font-size:12px}
+.issue-card h3{margin:9px 0 6px;font-size:16.5px;line-height:1.5;color:var(--ink)}
+.ic-summary{margin:0;color:var(--ink2);font-size:13px;line-height:1.65}
+.ic-body{padding:20px 22px 22px}
+.sec-blk h4{margin:0 0 9px;font-size:13px;color:#3B4E6E;letter-spacing:.02em}
+.ic-body .two-col{margin:16px 0}
+.loc-list{list-style:none;padding:0;margin:0;display:grid;gap:7px}
+.loc-list li{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;background:#F8FAFD;border:1px solid #ECF1F8;border-radius:8px;padding:8px 11px;font-size:12.5px}
+.loc-list code{flex:none}
+.loc-list span{color:var(--ink2)}
+.step-list,.fix-list{margin:0;padding-left:20px;font-size:13px;color:var(--ink2)}
+.step-list li,.fix-list li{margin-bottom:6px}
+.impact-box{background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:12px 15px;font-size:13px;color:#633D08;margin:4px 0 14px;line-height:1.7}
+.fix-box{background:#F3FAF5;border:1px solid #C9EED4;border-radius:10px;padding:13px 16px}
+.fix-box h4{color:#166534;margin-bottom:7px}
+.fix-list{color:#1D4630}
+.ev-fig{margin:4px 0 16px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#FAFBFE}
+.ev-fig img{display:block;width:100%;height:auto}
+.ev-fig figcaption{padding:9px 14px;font-size:12px;color:var(--muted);background:#F8FAFD;border-top:1px solid var(--line)}
+.empty-state{display:none;text-align:center;color:var(--muted);padding:40px;border:1px dashed var(--line);border-radius:12px;background:#fff}
+.te-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px}
+.te-card{background:#fff;border:1px solid var(--line);border-top:3px solid #8B5CF6;border-radius:13px;padding:18px 20px}
+.te-card.h-high{border-top-color:var(--p1)}
+.te-card.h-mid{border-top-color:var(--p2)}
+.te-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.te-id{font-family:var(--mono);font-weight:800;color:#6D28D9;font-size:12px}
+.te-card.h-high .te-id{color:var(--p1)}.te-card.h-mid .te-id{color:var(--p2)}
+.te-lv{font-size:11px;padding:1px 8px;border-radius:99px;background:#F3F0FF;color:#6D28D9}
+.te-card.h-high .te-lv{background:var(--p1-bg);color:var(--p1)}.te-card.h-mid .te-lv{background:var(--p2-bg);color:var(--p2)}
+.te-card h3{font-size:14.5px;margin:0 0 8px;line-height:1.5}
+.te-card p{font-size:12.5px;color:var(--ink2);margin:0 0 10px;line-height:1.68}
+.te-fix{background:#F5F7FC;border-radius:8px;padding:9px 12px;font-size:12.5px;color:#2E4366}
+.ex-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ex-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px 18px}
+.ex-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px;margin-bottom:7px}
+.ex-code{font-size:11px;font-weight:700;color:#0F766E;background:#F0FDFA;border:1px solid #CCFBF1;padding:1px 8px;border-radius:99px}
+.ex-card p{margin:0;font-size:12.5px;color:var(--ink2);line-height:1.7}
+.diagram-box{background:linear-gradient(180deg,#FBFCFF,#F5F8FF);border:1px solid #DFE8FA;border-radius:14px;padding:20px;margin-bottom:20px}
+.flow-svg{width:100%;height:auto;display:block}
+.pass-figs{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;margin-top:20px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:#13224B;color:#fff;padding:10px 20px;border-radius:99px;font-size:13px;box-shadow:0 8px 24px rgba(19,34,75,.28);transition:all .22s;z-index:99}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.footer-note{text-align:center;color:var(--muted);font-size:12px;padding-top:20px;border-top:1px solid var(--line)}
+@media(max-width:1200px){.kpis{grid-template-columns:repeat(3,1fr)}.sidebar{width:220px}.main{padding:22px 22px 60px}}
+@media(max-width:920px){
+  .layout{display:block}.sidebar{position:static;width:100%;height:auto;padding:14px 18px}.brand-sub,.nav-label,.side-foot{display:none}
+  .nav-wrap{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.nav-link{padding:6px 11px;margin:0;font-size:12px}
+  .kpis{grid-template-columns:repeat(2,1fr)}.two-col,.p1-quick,.te-grid,.ex-grid,.pass-figs{grid-template-columns:1fr}
+  .hero{padding:24px 20px}.hero h1{font-size:23px}.main{padding:16px 14px 50px}
+}
+@media print{
+  .sidebar,.toolbar,.side-foot button,.ic-toggle{display:none!important}
+  .main{max-width:none;padding:0}.layout{display:block}
+  .hero{box-shadow:none;-webkit-print-color-adjust:exact}
+  .issue-card{break-inside:avoid-page;box-shadow:none}.panel{box-shadow:none}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand-row"><div class="brand-logo">A</div><div class="brand-title">Asoar 深度体检</div></div>
+    <div class="brand-sub">组件 · 页面 · 交互 · 门禁 全维度审查<br/>2026-12-23 · 工作区实测</div>
+    <div class="nav-label">报告目录</div>
+    <div class="nav-wrap">
+      <a class="nav-link" href="#overview">执行摘要与结论</a>
+      <a class="nav-link" href="#issues">产品 Bug 与体验问题<span class="nav-count">20</span></a>
+      <a class="nav-link" href="#roadmap">根因归纳与修复路线</a>
+      <a class="nav-link" href="#tests">测试门禁与元数据<span class="nav-count">6</span></a>
+      <a class="nav-link" href="#excluded">假阳性排除与澄清<span class="nav-count">7</span></a>
+      <a class="nav-link" href="#passed">组件与页面通过项</a>
+      <a class="nav-link" href="#method">检查方法与边界</a>
+    </div>
+    <div class="side-foot">
+      <div>审查基准：package v0.3.1<br/>新建工程 appVersion 0.2.3</div>
+      <button type="button" onclick="window.print()">打印 / 导出 PDF（自动展开全部）</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- ===== 视图：执行摘要 ===== -->
+    <section class="section" id="overview">
+      <div class="hero">
+        <div class="hero-tags">
+          <span class="hero-tag">对象：Asoar 交互原型编辑器（含未提交工作区改动）</span>
+          <span class="hero-tag">技术栈：TypeScript + React + Electron + CanvasKit</span>
+          <span class="hero-tag">工程格式：.as（asoar.project / schema 1.0.0）</span>
+          <span class="hero-tag">检查时间：2026-12-23</span>
+        </div>
+        <h1>Asoar 组件、页面与交互深度检查报告</h1>
+        <p class="hero-lead">围绕工作台与弹窗、编辑器面板、54 个组件预设、样式分类、快捷键、保存/草稿语义、导入预览、无障碍及导出 HTML 运行时做源码与真窗口双重审查；逐项剔除测试脚本过期导致的误报与假绿，给出可直接落地的修复优先级。</p>
+        <div class="verdict">
+          <b>一句话结论：</b>核心编辑与导出主链路健康、54 个预设插入/属性面板/样式下拉分类联动 <b>54/54 全通过</b>，全程无崩溃、无 console.error、TypeScript 零错误；但当前工作区在<b>① 输入框默认 autoW 尺寸塌缩、② 草稿/快捷键保存语义误导、③ 弹窗键盘穿透与删除后悬空交互</b>三条线上存在 <b>5 个 P1 级真实缺陷</b>，直接威胁 .as 文件数据可靠性与表单原型质量。此外，多套 UI 验收脚本“失败也退出 0”的<b>假绿门禁</b>和大量<b>过期断言假红</b>并存，导致现有测试绿灯不能直接作为可交付依据。
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi k-red"><div class="kpi-label">P1 高优先级缺陷</div><div class="kpi-num">5</div><div class="kpi-sub">数据误导 / 组件塌缩 / 键盘删背景节点 / 阻断导出</div></div>
+        <div class="kpi k-amber"><div class="kpi-label">P2 中优先级问题</div><div class="kpi-num">7</div><div class="kpi-sub">幽灵样式绑定 / 重叠插入 / 时间戳与脏标记失真</div></div>
+        <div class="kpi k-blue"><div class="kpi-label">P3 体验与无障碍</div><div class="kpi-num">8</div><div class="kpi-sub">旋转写死 / 死按钮与错误引导 / 小字号 / 缺省兜底</div></div>
+        <div class="kpi k-amber"><div class="kpi-label">测试门禁与元数据</div><div class="kpi-num">6</div><div class="kpi-sub">假绿进程退出 / 假红旧断言 / ops 数与版本号漂移</div></div>
+        <div class="kpi k-blue"><div class="kpi-label">54 预设全量深检</div><div class="kpi-num">54/54</div><div class="kpi-sub">插入、属性面板、样式下拉分类三项 100% 通过</div></div>
+        <div class="kpi k-green"><div class="kpi-label">稳定性与类型</div><div class="kpi-num">0</div><div class="kpi-sub">TS 错误 0 · 崩溃 0 · console.error 0</div></div>
+      </div>
+
+      <div class="panel">
+        <div class="sec-head">
+          <div><h2 style="font-size:18px">优先救火：5 个 P1 问题速览（点击进入详情）</h2><p>均已在 Electron 真窗口或当前模型层实测复现，并完成根因定位</p></div>
+        </div>
+        <div class="p1-quick">
+          <a class="p1-q jump-bug" href="#BUG-01" data-target="BUG-01"><div class="q-id">BUG-01 · 组件与样式</div><div class="q-title">输入框类预设默认开启 autoW，一插入画布底框就从 320/420px 塌缩到 96/92px</div><div class="q-sub">“输入框”预设标称宽 320px，插入后底框仅 96px；“行内输入框”底框从 420px 缩到 92px。标签仍宽 200px、组根缩为 200/312px，表单视觉比例失衡，可点击区域同步缩小。</div></a><a class="p1-q jump-bug" href="#BUG-02" data-target="BUG-02"><div class="q-id">BUG-02 · 保存与文件</div><div class="q-title">从本地草稿“继续编辑”把未落盘内容伪装成“已保存到 .as”，再次离开不再提示</div><div class="q-sub">有未写入 .as 的修改返回工作台后点「继续编辑」，编辑器把草稿标成 fileDirty=false、savedAt=0，顶栏显示“file-1.as · 已保存 14:29”，再返回工作台直接离开且零确认。</div></a><a class="p1-q jump-bug" href="#BUG-03" data-target="BUG-03"><div class="q-id">BUG-03 · 保存与文件</div><div class="q-title">输入框聚焦时按 Ctrl+S 只写本地草稿，却提示“已保存到本地”，.as 文件未写入</div><div class="q-sub">焦点在任意 input/textarea 内按 Ctrl+S：主进程保存调用为 0 次、文件脏标记仍为 true、顶栏仍写“未保存到文件”，但画布气泡弹出“已保存到本地”。</div></a><a class="p1-q jump-bug" href="#BUG-04" data-target="BUG-04"><div class="q-id">BUG-04 · 键盘与弹窗</div><div class="q-title">编辑器弹窗键盘隔离失效：Delete 穿透删除背景节点，Esc 穿透改背景状态；整理弹窗按 Esc 关不掉</div><div class="q-sub">通用 Modal 没有初始焦点、焦点陷阱或背景隔离；编辑器快捷键总开关漏了设置、整理与体检、数据集导入弹窗。实测设置弹窗开着时按 Delete 删除了背景选中节点；整理弹窗按 Esc 弹窗未关、背景选区却被清空。</div></a><a class="p1-q jump-bug" href="#BUG-05" data-target="BUG-05"><div class="q-id">BUG-05 · 组件与样式</div><div class="q-title">删除被交互引用的目标节点时不联动清理或提示，留下悬空交互并阻断导出</div><div class="q-sub">按钮 B 配了对图层 A 的「隐藏」动作，直接删除图层 A：连线仍残留，danglingRefs 报 1 条，导出 gate 的 links 与 interactions（block 级）失败，必须手动去“整理与体检”清理。</div></a>
+        </div>
+        <div style="margin-top:22px">
+          <h3 style="margin:0 0 6px;font-size:15px">20 项产品问题严重度分布</h3>
+          <div class="dist-bar">
+            <span style="width:25%;background:#DC2626"></span>
+            <span style="width:35%;background:#D97706"></span>
+            <span style="width:40%;background:#3E6BE0"></span>
+          </div>
+          <div class="legend"><span><i style="background:#DC2626"></i>P1 高（5 项）</span><span><i style="background:#D97706"></i>P2 中（7 项）</span><span><i style="background:#3E6BE0"></i>P3 低/体验（8 项）</span></div>
+          <div class="tbl-wrap" style="margin-top:16px"><table>
+            <thead><tr><th>领域</th><th>P1</th><th>P2</th><th>P3</th><th>合计</th><th>核心关注点</th></tr></thead>
+            <tbody><tr><td><b>组件与样式</b></td><td>2</td><td>2</td><td>1</td><td><b>5</b></td><td>autoW 塌缩、普通组样式幽灵绑定、旋转与重叠</td></tr><tr><td><b>保存与文件</b></td><td>2</td><td>2</td><td>—</td><td><b>4</b></td><td>草稿假已保存、输入态 Ctrl+S、updatedAt 与假保存时钟</td></tr><tr><td><b>键盘与弹窗</b></td><td>1</td><td>1</td><td>—</td><td><b>2</b></td><td>Delete/Esc/Ctrl+K 跨弹窗穿透</td></tr><tr><td><b>布局与文案</b></td><td>—</td><td>1</td><td>4</td><td><b>5</b></td><td>工具坞断字、收藏死按钮、I 提示与头像/快捷键卡</td></tr><tr><td><b>数据与导入</b></td><td>—</td><td>1</td><td>—</td><td><b>1</b></td><td>CSV 引号内逗号预览列数数错</td></tr><tr><td><b>无障碍与兼容</b></td><td>—</td><td>—</td><td>3</td><td><b>3</b></td><td>Switch 无名称、键盘不可达、小字号、缺 radius 兜底</td></tr></tbody>
+          </table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 视图：产品问题清单 ===== -->
+    <section class="section" id="issues">
+      <div class="sec-head">
+        <div><h2>产品 Bug 与体验问题清单（20 项）</h2><p>每项均标注精确代码行、复现路径、实测数值、影响判断与修复建议；点击卡片标题展开完整证据。</p></div>
+      </div>
+      <div class="toolbar">
+        <div class="tool-row">
+          <button class="chip active" data-pri="ALL" type="button">全部 20</button>
+          <button class="chip" data-pri="P1" type="button">P1 高 5</button>
+          <button class="chip" data-pri="P2" type="button">P2 中 7</button>
+          <button class="chip" data-pri="P3" type="button">P3 低 8</button>
+          <input id="issueSearch" class="search-inp" type="search" placeholder="搜索关键词（如 Ctrl+S、autoW、Esc、styleId、文件名…）" aria-label="搜索产品问题" />
+          <select id="issueCat" class="cat-sel" aria-label="按领域筛选">
+            <option value="ALL">全部领域</option>
+            <option value="组件与样式">组件与样式</option><option value="保存与文件">保存与文件</option><option value="键盘与弹窗">键盘与弹窗</option><option value="布局与文案">布局与文案</option><option value="数据与导入">数据与导入</option><option value="无障碍与兼容">无障碍与兼容</option>
+          </select>
+          <button id="expandVisible" class="btn" type="button">展开全部可见</button>
+          <button id="copyVisible" class="btn" type="button">复制筛选结果摘要</button>
+          <button id="downloadJson" class="btn btn-primary" type="button">下载 JSON</button>
+        </div>
+        <div class="filter-meta"><span id="filterCount">当前显示 20 / 20 项</span><span>提示：按 Esc 清空搜索框并恢复全部筛选</span></div>
+      </div>
+      <div id="issueList">
+        
+  <details class="issue-card pri-p1" id="BUG-01" data-pri="P1" data-cat="组件与样式" data-search="bug-01 p1 组件与样式 输入框类预设默认开启 autow，一插入画布底框就从 320/420px 塌缩到 96/92px “输入框”预设标称宽 320px，插入后底框仅 96px；“行内输入框”底框从 420px 缩到 92px。标签仍宽 200px、组根缩为 200/312px，表单视觉比例失衡，可点击区域同步缩小。 src/model/store.ts:3055-3069 insertpreset 对 preset.id 为 input / input-row 强制设置 sizing.autow = true 并立刻调用 synccontrolvisual src/model/store.ts:3411-3413 synccontrolvisual 在 autosizesupport 支持时立即执行 applynodeautosize(root) src/model/presets.ts:445-470 input 预设原设计 320×72（底框 320×44），input-row 预设原设计 640×34（底框 420×34）">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P1</span>
+          <span class="bug-id">BUG-01</span>
+          <span class="cat-tag">组件与样式</span>
+          <span class="ev-tag">纯模型全量测量 + 真实导出运行时渲染 + R25 联动定位</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>输入框类预设默认开启 autoW，一插入画布底框就从 320/420px 塌缩到 96/92px</h3>
+      <p class="ic-summary">“输入框”预设标称宽 320px，插入后底框仅 96px；“行内输入框”底框从 420px 缩到 92px。标签仍宽 200px、组根缩为 200/312px，表单视觉比例失衡，可点击区域同步缩小。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/model/store.ts:3055-3069</code><span>insertPreset 对 preset.id 为 input / input-row 强制设置 sizing.autoW = true 并立刻调用 syncControlVisual</span></li><li><code>src/model/store.ts:3411-3413</code><span>syncControlVisual 在 autoSizeSupport 支持时立即执行 applyNodeAutoSize(root)</span></li><li><code>src/model/presets.ts:445-470</code><span>input 预设原设计 320×72（底框 320×44），input-row 预设原设计 640×34（底框 420×34）</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>新建移动端或空白工程，在画板宽度充足（≥900px）的页面，从左侧「组件」库点击「输入框」或「行内输入框」插入（不拖拽、不传自定义坐标）。</li><li>观察插入后的静态底框宽度，或查看右栏「自适应宽度」开关与「计算宽度 W」数值。</li><li>对插入后的 group 根与 control.boxNodeId 子节点分别读取 w：根宽 200、底框宽 96；预设原本 prevW=320、prevBoxW=320。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>输入框（input）预设尺寸</th><td>320 × 72，底框 320 × 44</td></tr><tr><th>输入框（input）默认插入后</th><td>组根 w = 200px（标签宽 200px），底框 w = 96px，输入文字节点宽 69px</td></tr><tr><th>行内输入框（input-row）默认插入后</th><td>预设 640px → 组根 w = 312px，底框 w = 92px（prevBoxW 为 420px）</td></tr><tr><th>其它 14 个信息录入类预设</th><td>均未默认开启该收缩，boxW / rootW 保持原预设尺寸</td></tr><tr><th>连带运行时实测</th><td>导出 HTML 中组根中心点 x+100 已落在 96px 输入框外（右边界 96），点击穿透到底层遮罩</td></tr></tbody></table></div>
+        </div>
+      </div>
+      <figure class="ev-fig"><img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/ClDgb8eUlov4AdxyDCocmCVgnbD" alt="同一导出 HTML 中预设原规格 320px 与默认插入 autoW 后 96px 的真实渲染对照" loading="lazy" /><figcaption>真实导出 HTML 运行时同屏对照（Asoar 导出器直接渲染，非示意图）：左侧为预设原始规格，右侧为默认插入后 autoW 收缩结果。</figcaption></figure>
+      <div class="impact-box"><b>影响判断：</b>这是当前未提交的自适应宽高改动引入的显性组件回归：用户只是想把标准宽度输入框放进表单，得到的却是一个只有约 3 个字宽的窄条，且多个输入框并排/上下排布时长短不一。同时，由于导出运行时 &lt;input&gt; 覆盖在 boxNodeId 上而组根更宽，点击组根右半部分空白会穿透给下层对象——R25 运行时套件唯一的失败项（R3）正是由此触发，而非控件 z-index 顺序写反。</div>
+      <div class="fix-box"><h4>修复建议</h4><ul class="fix-list"><li>取消 store.ts:3059 对 input / input-row 的 defaultAutoW 自动开启，预设插入默认保留设计师给定的 320px / 420px 输入底框宽度。</li><li>若产品希望保留 autoW 能力：仅在用户手动打开开关或修改文案时生效，并为输入底框设置合理的最小宽度（例如不小于预设 boxW 或 200px），让组根宽度跟随底框而非标签宽度。</li><li>为「组件预设默认插入尺寸快照」补一条模型回归：除显式声明自适应的按钮外，所有输入框预设插入后 boxW 必须等于 prevBoxW。</li></ul></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p1" id="BUG-02" data-pri="P1" data-cat="保存与文件" data-search="bug-02 p1 保存与文件 从本地草稿“继续编辑”把未落盘内容伪装成“已保存到 .as”，再次离开不再提示 有未写入 .as 的修改返回工作台后点「继续编辑」，编辑器把草稿标成 filedirty=false、savedat=0，顶栏显示“file-1.as · 已保存 14:29”，再返回工作台直接离开且零确认。 src/ui/app.tsx:99-111 openlocal：loaddoc 读取 localstorage 草稿后强制 next.filedirty = false，并绑定历史 .as 路径 docpathof(doc.id) src/model/store.ts:400 editorstore 构造时 savedat = 0（草稿恢复后未重新写入文件） src/ui/editorchrome.tsx:74 顶栏保存状态在 !filedirty &amp;&amp; filepath 时显示 filename · 已保存 clocktime(store.savedat || date.now())">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P1</span>
+          <span class="bug-id">BUG-02</span>
+          <span class="cat-tag">保存与文件</span>
+          <span class="ev-tag">Electron 真窗口 + 主进程 IPC 拦截动态复现</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>从本地草稿“继续编辑”把未落盘内容伪装成“已保存到 .as”，再次离开不再提示</h3>
+      <p class="ic-summary">有未写入 .as 的修改返回工作台后点「继续编辑」，编辑器把草稿标成 fileDirty=false、savedAt=0，顶栏显示“file-1.as · 已保存 14:29”，再返回工作台直接离开且零确认。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/ui/App.tsx:99-111</code><span>openLocal：loadDoc 读取 localStorage 草稿后强制 next.fileDirty = false，并绑定历史 .as 路径 docPathOf(doc.id)</span></li><li><code>src/model/store.ts:400</code><span>EditorStore 构造时 savedAt = 0（草稿恢复后未重新写入文件）</span></li><li><code>src/ui/EditorChrome.tsx:74</code><span>顶栏保存状态在 !fileDirty &amp;&amp; filePath 时显示 fileName · 已保存 clockTime(store.savedAt || Date.now())</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>打开一个真实 .as（例如 D:/Audit/file-1.as）并修改内容使其 fileDirty=true，返回工作台；第一次弹确认文案为“当前工程有未保存到文件的修改，继续会丢失这些修改。确定继续吗？”。</li><li>先点取消验证可留在编辑器（实测 stayedOnFirstCancel=true），再确认返回工作台。</li><li>在工作台点击「继续编辑」，进入后查看顶栏保存状态并检查 store 的 fileDirty、savedAt、filePath。</li><li>随后不再做任何编辑，再次点击返回工作台，观察是否弹保存确认。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>继续编辑后内存内容</th><td>之前未落盘的测试标记仍在（markerStillInMemory=true）——草稿恢复本身有效</td></tr><tr><th>继续编辑后标志位</th><td>filePath = D:/Audit/file-1.as，fileDirty = false，savedAt = 0</td></tr><tr><th>顶栏显示</th><td>file-1.as · 已保存 14:29（14:29 由 Date.now() 兜底伪造）</td></tr><tr><th>再次离开行为</th><td>leftAgainWithoutPrompt = true：无任何确认直接回到工作台</td></tr><tr><th>真实落盘情况</th><td>整个过程中没有调用 .as 文件写入（草稿只保存在 localStorage 的 asor.docs.v1）</td></tr></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="impact-box"><b>影响判断：</b>这是本次检查中最危险的数据丢失链路：草稿确认弹窗已经明确警告“继续会丢失这些修改”，但草稿恢复后界面立刻改口说“已保存”，用户据此认为 .as 已写入而放心关闭软件或覆盖打开其它文件，最终磁盘上的 .as 仍是旧版本。</div>
+      <div class="fix-box"><h4>修复建议</h4><ul class="fix-list"><li>区分三种状态：磁盘已同步（filePath &amp;&amp; !fileDirty &amp;&amp; savedAt&gt;0）、仅有本地草稿未写文件（draftOnly 或 fileDirty=true）、从未绑定文件（!filePath）。openLocal 恢复草稿若来自非保存快照，应保留 fileDirty=true 并显示“本地草稿（未写入文件）”。</li><li>顶栏不要使用 savedAt || Date.now() 伪造保存时间；savedAt 为 0 时显示“尚未写入文件”或“已打开 · 未修改”。</li><li>confirmDiscard / 关窗拦截除了看 fileDirty，还应把“仅存在于 localStorage、未写入绑定 .as 的新修改”纳入判断。</li></ul></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p1" id="BUG-03" data-pri="P1" data-cat="保存与文件" data-search="bug-03 p1 保存与文件 输入框聚焦时按 ctrl+s 只写本地草稿，却提示“已保存到本地”，.as 文件未写入 焦点在任意 input/textarea 内按 ctrl+s：主进程保存调用为 0 次、文件脏标记仍为 true、顶栏仍写“未保存到文件”，但画布气泡弹出“已保存到本地”。 src/ui/shortcuts.ts:151-156 typing 分支收到 ctrl+s 时只调用 store.flushsave() + store.showhint(&quot;已保存到本地&quot;) src/ui/shortcuts.ts:220-222 非输入态的 ctrl+s 才调用 actions.onsave()（走主进程写 .as） src/model/store.ts:472-478 flushsave 仅调用 storage.savedoc 写 localstorage，并把内存 savedat 更新为当前时间">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P1</span>
+          <span class="bug-id">BUG-03</span>
+          <span class="cat-tag">保存与文件</span>
+          <span class="ev-tag">Electron 真窗口键盘事件 + 主进程 save 调用计数</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>输入框聚焦时按 Ctrl+S 只写本地草稿，却提示“已保存到本地”，.as 文件未写入</h3>
+      <p class="ic-summary">焦点在任意 input/textarea 内按 Ctrl+S：主进程保存调用为 0 次、文件脏标记仍为 true、顶栏仍写“未保存到文件”，但画布气泡弹出“已保存到本地”。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/ui/shortcuts.ts:151-156</code><span>typing 分支收到 Ctrl+S 时只调用 store.flushSave() + store.showHint(&quot;已保存到本地&quot;)</span></li><li><code>src/ui/shortcuts.ts:220-222</code><span>非输入态的 Ctrl+S 才调用 actions.onSave()（走主进程写 .as）</span></li><li><code>src/model/store.ts:472-478</code><span>flushSave 仅调用 storage.saveDoc 写 localStorage，并把内存 savedAt 更新为当前时间</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>进入编辑器并修改任意属性使顶栏出现黄点「未保存到文件」。</li><li>点击左侧图层名称搜索框（或属性面板内任意可见 input）使其获得焦点，按 Ctrl+S。</li><li>对比顶栏状态、画布底部浮动提示，以及主进程 project:save 被调用的次数。</li><li>再把焦点移回画布空白（document.body）按 Ctrl+S 对照。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>输入框内 Ctrl+S</th><td>saveCalls = 0，fileDirty 仍为 true，顶栏 = “未保存到文件”，画布提示 = “已保存到本地”</td></tr><tr><th>焦点在 body 按 Ctrl+S</th><td>saveCalls 增加 1 次，fileDirty 变为 false</td></tr></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="impact-box"><b>影响判断：</b>用户改完属性最常处的状态就是光标还在输入框里，此时习惯性按 Ctrl+S 会收到“已保存”的正反馈。一旦随后直接关窗（若未再触发正确的文件保存确认或误以为已保存）极易丢失 .as 修改。</div>
+      <div class="fix-box"><h4>修复建议</h4><ul class="fix-list"><li>输入态 Ctrl+S 同样调用 actions.onSave() 保存到文件（输入框内编辑本身已有单独失焦提交，不应把 Ctrl+S 降级为仅草稿暂存）。</li><li>若确需保留“仅写草稿”行为，提示文案必须严格写成“已暂存本地草稿（.as 未保存）”，不能出现模糊的“已保存到本地”。</li></ul></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p1" id="BUG-04" data-pri="P1" data-cat="键盘与弹窗" data-search="bug-04 p1 键盘与弹窗 编辑器弹窗键盘隔离失效：delete 穿透删除背景节点，esc 穿透改背景状态；整理弹窗按 esc 关不掉 通用 modal 没有初始焦点、焦点陷阱或背景隔离；编辑器快捷键总开关漏了设置、整理与体检、数据集导入弹窗。实测设置弹窗开着时按 delete 删除了背景选中节点；整理弹窗按 esc 弹窗未关、背景选区却被清空。 src/ui/common.tsx:21-49 modal 只在 window.keydown 监听 escape 调 onclose，未聚焦弹窗、未拦冒泡、无焦点陷阱 src/ui/editor.tsx:110 useeditorshortcuts enabled 条件为 !preview &amp;&amp; !exportopen &amp;&amp; !shortcutsopen &amp;&amp; !newopen，漏掉 settingsopen、tidyopen 与子面板 modal src/ui/tidydialog.tsx:49 手写 .modal-mask 结构，文件内完全没有 escape / keydown 监听 src/ui/shortcuts.ts:214-219, 364-373 delete/backspace 直接 deleteselection；escape 按分层顺序退 ai 框选/文本编辑/隔离/连线/选区/工具">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P1</span>
+          <span class="bug-id">BUG-04</span>
+          <span class="cat-tag">键盘与弹窗</span>
+          <span class="ev-tag">两套独立 Electron 脚本交叉复现 + 源码核对</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>编辑器弹窗键盘隔离失效：Delete 穿透删除背景节点，Esc 穿透改背景状态；整理弹窗按 Esc 关不掉</h3>
+      <p class="ic-summary">通用 Modal 没有初始焦点、焦点陷阱或背景隔离；编辑器快捷键总开关漏了设置、整理与体检、数据集导入弹窗。实测设置弹窗开着时按 Delete 删除了背景选中节点；整理弹窗按 Esc 弹窗未关、背景选区却被清空。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/ui/common.tsx:21-49</code><span>Modal 只在 window.keydown 监听 Escape 调 onClose，未聚焦弹窗、未拦冒泡、无焦点陷阱</span></li><li><code>src/ui/Editor.tsx:110</code><span>useEditorShortcuts enabled 条件为 !preview &amp;&amp; !exportOpen &amp;&amp; !shortcutsOpen &amp;&amp; !newOpen，漏掉 settingsOpen、tidyOpen 与子面板 Modal</span></li><li><code>src/ui/TidyDialog.tsx:49</code><span>手写 .modal-mask 结构，文件内完全没有 Escape / keydown 监听</span></li><li><code>src/ui/shortcuts.ts:214-219, 364-373</code><span>Delete/Backspace 直接 deleteSelection；Escape 按分层顺序退 AI 框选/文本编辑/隔离/连线/选区/工具</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>进入编辑器并选中一个画布节点（selection.length = 1）。</li><li>打开「设置」弹窗：立刻检查 document.activeElement——实测仍为 BODY.is-electron，不在弹窗内。</li><li>聚焦设置弹窗内任意按钮（非输入框），按 Delete：背景选中节点被删除，设置弹窗依然开着（deletedBehindModal = true）。</li><li>按 Esc 关闭设置弹窗：Modal 自己的 onClose 与编辑器全局 Escape 分支同时触发；背景是清空选区还是先退隔离态取决于当前编辑器分支状态（不同上下文实测到选区 1→0 或选区保持 1）。</li><li>改开底部状态栏「整理与体检」弹窗，在弹窗打开状态下按 Esc：modalOpenAfterEsc = true，但背景选区 selAfterEsc 从 1 变为 0。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>设置弹窗打开时焦点</th><td>activeInsideOnOpen = false，activeElement = BODY.is-electron</td></tr><tr><th>设置弹窗内按 Delete</th><td>deletedBehindModal = true（背景节点被删除，弹窗保持打开）</td></tr><tr><th>整理与体检弹窗按 Esc</th><td>modalOpenAfterEsc = true，selBeforeEsc = 1 → selAfterEsc = 0</td></tr></tbody></table></div>
+        </div>
+      </div>
+      <figure class="ev-fig"><img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/ZbPpbWZ61omUwYx8PBec72r9npd" alt="设置弹窗打开时的界面" loading="lazy" /><figcaption>设置弹窗视觉上有模态遮罩，但键盘焦点仍留在背景 BODY，Delete/Escape 监听与编辑器全局快捷键并行响应。</figcaption></figure>
+      <div class="impact-box"><b>影响判断：</b>用户打开设置或体检弹窗本意是“不碰画布”，却可能误删正在设计的图层或丢失当前选区/进入状态；Tidy 弹窗则造成“按 Esc 屏幕一闪（选区没了）但弹窗纹丝不动”的强烈失控感。这是桌面编辑器典型的模态框契约破坏。</div>
+      <div class="fix-box"><h4>修复建议</h4><ul class="fix-list"><li>在通用 Modal 挂载时保存 previouslyFocusedElement，自动聚焦弹窗内第一个可交互元素（或 .modal 容器设 tabIndex=-1 后聚焦）；监听 keydown 时处理 Tab 焦点陷阱、Escape 时 e.preventDefault() + e.stopPropagation() 并 stopImmediatePropagation，关闭后恢复焦点。</li><li>提供统一的 modalOpenCount / useModalScope 信号，所有弹窗（含 TidyDialog、DataPanel 导入弹窗）打开期间统一禁用 useEditorShortcuts；或者快捷键 handler 开头先判断 `e.target.closest(&quot;.modal&quot;) || document.querySelector(&quot;.modal-mask&quot;)`。</li><li>让 TidyDialog 直接复用 common.tsx 的 Modal（或接入同一 useModalKeyboard hook），补齐 Escape 关闭、焦点管理与背景 inert。</li></ul></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p1" id="BUG-05" data-pri="P1" data-cat="组件与样式" data-search="bug-05 p1 组件与样式 删除被交互引用的目标节点时不联动清理或提示，留下悬空交互并阻断导出 按钮 b 配了对图层 a 的「隐藏」动作，直接删除图层 a：连线仍残留，danglingrefs 报 1 条，导出 gate 的 links 与 interactions（block 级）失败，必须手动去“整理与体检”清理。 src/model/store.ts:2046 deleteselection：只清理以被删节点为 sourcenodeid 或 targetframeid 的连线，遗漏动作步骤里的目标节点引用 src/model/store.ts:751 deletepage 的连线清理同样遗漏 showhide.nodeid 等动作参数引用 src/model/store.ts:6477 prunedangling() 已具备清理悬空 links / steps 的能力，但删除流程未自动调用或引导">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P1</span>
+          <span class="bug-id">BUG-05</span>
+          <span class="cat-tag">组件与样式</span>
+          <span class="ev-tag">store 交互链路实测 + runGate 导出前门禁验证</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>删除被交互引用的目标节点时不联动清理或提示，留下悬空交互并阻断导出</h3>
+      <p class="ic-summary">按钮 B 配了对图层 A 的「隐藏」动作，直接删除图层 A：连线仍残留，danglingRefs 报 1 条，导出 gate 的 links 与 interactions（block 级）失败，必须手动去“整理与体检”清理。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/model/store.ts:2046</code><span>deleteSelection：只清理以被删节点为 sourceNodeId 或 targetFrameId 的连线，遗漏动作步骤里的目标节点引用</span></li><li><code>src/model/store.ts:751</code><span>deletePage 的连线清理同样遗漏 showhide.nodeId 等动作参数引用</span></li><li><code>src/model/store.ts:6477</code><span>pruneDangling() 已具备清理悬空 links / steps 的能力，但删除流程未自动调用或引导</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>在同一画板放两个节点：按钮 B 与图层 A；给 B 添加动作「隐藏 A」（hide，showhide.nodeId = A.id）。</li><li>选中 A 并按 Delete（或右栏删除），调用 store.danglingRefs() 查看悬空引用。</li><li>调用 runGate / 点击导出 HTML 查看门禁结果；随后手动执行 store.pruneDangling() 再跑一次 gate 对比。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>删除 A 后</th><td>剩余连线 leftoverLinkCount = 1，danglingRefsCount = 1（step 0，action = hide，targetId 指向已不存在的 A）</td></tr><tr><th>清理前 gate 失败项</th><td>links（fail：1 条连线缺少来源或关键参数）与 interactions（severity=block：1 处问题：隐藏：目标图层已删除）</td></tr><tr><th>手动 pruneDangling 后</th><td>返回 { links: 1, steps: 0 }，阻断项消失，仅剩与测试场景无关的 warn</td></tr></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="impact-box"><b>影响判断：</b>用户在图层树里删一个图层不会意识到后台动作里还引用着它；直到最后一步「导出 HTML」才被门禁硬拦下来，若坏引用数量多，排查成本很高（尤其 show/hide/toggle/settext/setimage/transform/list/float 和 then 后续步骤都可能藏引用）。</div>
+      <div class="fix-box"><h4>修复建议</h4><ul class="fix-list"><li>删除节点（deleteSelection / deletePage）前先用 danglingRefs 预演：若删除会产生新悬空引用，弹出非阻断但明确的确认提示“有 N 个交互正在引用该对象，删除时将一并移除相关动作步骤”，确认后同事务调用 pruneDangling()（保证一次 Ctrl+Z 可完整恢复对象与连线）。</li><li>若不弹窗自动清理，至少在删除后在画布底部给出可点击的「有 N 条悬空交互，点击清理」提示，而不是等到导出才报错。</li></ul></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p2" id="BUG-06" data-pri="P2" data-cat="键盘与弹窗" data-search="bug-06 p2 键盘与弹窗 工作台新建原型弹窗内按 ctrl+k，焦点逃逸到弹窗外背景搜索框 在工作台「新建原型」弹窗的名称输入框里按 ctrl+k，弹窗仍开着，但输入焦点被移到背景顶栏的「搜索本地文件…」输入框。 src/ui/workspace.tsx:115-125 工作台全局 keydown 只判断 ctrl/cmd + n / o / k（120 行 key === &quot;k&quot;），未检查是否有对话框打开，也未检查 typing 目标">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P2</span>
+          <span class="bug-id">BUG-06</span>
+          <span class="cat-tag">键盘与弹窗</span>
+          <span class="ev-tag">Electron 真窗口键盘事件复现</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>工作台新建原型弹窗内按 Ctrl+K，焦点逃逸到弹窗外背景搜索框</h3>
+      <p class="ic-summary">在工作台「新建原型」弹窗的名称输入框里按 Ctrl+K，弹窗仍开着，但输入焦点被移到背景顶栏的「搜索本地文件…」输入框。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/ui/Workspace.tsx:115-125</code><span>工作台全局 keydown 只判断 Ctrl/Cmd + n / o / k（120 行 key === &quot;k&quot;），未检查是否有对话框打开，也未检查 typing 目标</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>在工作台点右上角「新建原型」打开对话框，光标位于默认聚焦的「未命名原型」名称输入框内（activeInModal = true）。</li><li>按 Ctrl+K，读取 document.activeElement 的 placeholder 及是否仍在 .modal 内。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>按 Ctrl+K 前</th><td>modalOpen=true，activeInModal=true，placeholder=&quot;未命名原型&quot;</td></tr><tr><th>按 Ctrl+K 后</th><td>modalOpen=true，activeInModal=false，activeElement.placeholder=&quot;搜索本地文件…&quot;</td></tr></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="impact-box"><b>影响判断：</b>键盘用户或习惯用 Ctrl+K 搜索的人会在弹窗未关闭的情况下把焦点移进被遮罩的背景层，接下来输入的文字进入背景搜索框而非新建工程名称，视觉焦点与实际操作对象分离。</div>
+      <div class="fix-box"><h4>修复建议</h4><ol class="fix-list"><li>在工作台全局快捷键入口先判断 `document.querySelector(&quot;.modal-mask&quot;)` 非空时直接放行（只让 Modal 自身处理 Esc/Enter）；在输入框 typing 态也不要把 Ctrl+K 劫持到另一个输入框。</li></ol></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p2" id="BUG-07" data-pri="P2" data-cat="组件与样式" data-search="bug-07 p2 组件与样式 普通分组显示“按钮样式”，可写入 styleid 但外观不变；“新建样式”静默无反应 无 control/table/presetid/stylecat 的普通 group 被 isstylablenode 判定为不可样式化（false），右栏却仍渲染样式行并回退成 button 分类；点击按钮样式写入 styleid（幽灵绑定），新建样式则直接 return null 且无任何提示。 src/model/stylecategories.ts:299,324 resolvestylecategory 对普通 group 返回 null；isstylablenode 明确返回 false，但 ui 未调用它 src/ui/inspector.tsx 单选对象无条件渲染 stylerow（右栏样式区块） src/ui/stylepanel.tsx:228 const category = store.stylecategoryof(target) ?? &quot;button&quot; —— 分类为空时硬回退成 button src/model/store.ts:5327-5333, 5361-5362 bindstyle 分类拦截条件 `style.category &amp;&amp; cat &amp;&amp; ...` 在 cat=null 时放行；createstylefromnode 遇到 !cat 直接 return null 不弹提示">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P2</span>
+          <span class="bug-id">BUG-07</span>
+          <span class="cat-tag">组件与样式</span>
+          <span class="ev-tag">模型判定函数 + DOM 样式面板 + store 绑定结果交叉验证</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>普通分组显示“按钮样式”，可写入 styleId 但外观不变；“新建样式”静默无反应</h3>
+      <p class="ic-summary">无 control/table/presetId/styleCat 的普通 group 被 isStylableNode 判定为不可样式化（false），右栏却仍渲染样式行并回退成 button 分类；点击按钮样式写入 styleId（幽灵绑定），新建样式则直接 return null 且无任何提示。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/model/styleCategories.ts:299,324</code><span>resolveStyleCategory 对普通 group 返回 null；isStylableNode 明确返回 false，但 UI 未调用它</span></li><li><code>src/ui/Inspector.tsx</code><span>单选对象无条件渲染 StyleRow（右栏样式区块）</span></li><li><code>src/ui/StylePanel.tsx:228</code><span>const category = store.styleCategoryOf(target) ?? &quot;button&quot; —— 分类为空时硬回退成 button</span></li><li><code>src/model/store.ts:5327-5333, 5361-5362</code><span>bindStyle 分类拦截条件 `style.category &amp;&amp; cat &amp;&amp; ...` 在 cat=null 时放行；createStyleFromNode 遇到 !cat 直接 return null 不弹提示</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>在画布上用两个普通矩形编组（无 presetId、无 control、无 table），选中该 group。</li><li>查看右栏「样式」区的徽标与 data-style-category；点击下拉中的第一个样式（如 seed-btn-1 / 样式1）。</li><li>检查 group 根与子矩形的 styleId、fill 是否变化，以及样式引用计数。</li><li>解除绑定后点击「+ 新建样式」，观察样式库数量与底部提示。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>isStylableNode(group)</th><td>false；resolveStyleCategory = null</td></tr><tr><th>右栏实际呈现</th><td>data-style-category=&quot;button&quot;，右上角徽标“按钮样式”，列出 4 个按钮样式</td></tr><tr><th>点击样式后</th><td>group.styleId = &quot;seed-btn-1&quot; 已写入，但根节点和子矩形 fill 均保持原值（纯幽灵绑定）</td></tr><tr><th>新建样式点击后</th><td>样式库条数不变，createStyleFromNode 返回 null，界面保留旧提示无任何新反馈</td></tr></tbody></table></div>
+        </div>
+      </div>
+      <figure class="ev-fig"><img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/Cl9nbEP9qojnUxxeum4crl51nfh" alt="普通分组被选中后右栏显示按钮样式徽标" loading="lazy" /><figcaption>实测选中“普通分组（无母版无控件）”时，右栏样式徽标显示为“按钮样式”，位置与尺寸区正常显示圆角 0。</figcaption></figure>
+      <div class="impact-box"><b>影响判断：</b>普通分组被套上“按钮样式”标签本身就让分类体系混乱；更隐蔽的是 styleId 被写入后会虚增样式引用计数（“模板样式都有组件在引用”检查被误导），而外观完全不变，用户以为绑了样式生效或新建成功，后续排查样式来源时非常困惑。这与用户正在推行的“上百个原型统一主题样式”目标直接冲突。</div>
+      <div class="fix-box"><h4>修复建议</h4><ul class="fix-list"><li>在 Inspector / StyleRow 外层接入 `isStylableNode(node)`：普通 group 不显示组件样式行，或明确提示“普通分组不支持组件样式，请选中组件根节点”。</li><li>移除 StylePanel.tsx:228 的 `?? &quot;button&quot;` 兜底；bindStyle 在 `!cat` 时与分类不一致一样计入 skipped 并给出提示，绝不写入 styleId。</li><li>createStyleFromNode 在 `!cat` 时调用 `showHint(&quot;该对象不属于可样式化组件，无法据此新建样式&quot;)`，不再静默失败。</li></ul></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p2" id="BUG-08" data-pri="P2" data-cat="组件与样式" data-search="bug-08 p2 组件与样式 组件库连续点击同一预设 100% 原位重叠，第二次插入看起来像没反应 点击插入（不传 at 坐标）固定放在 `frame.y + 24` 与水平居中位置，两次点“主要按钮”生成两个不同 id 的节点，但坐标完全相同（均为 [540, 24]）。 src/model/store.ts:3020-3024 无 at 落点时：x = frame.x + max(24, (frame.w - preset.w)/2)，y = frame.y + 24，无错位或避让逻辑">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P2</span>
+          <span class="bug-id">BUG-08</span>
+          <span class="cat-tag">组件与样式</span>
+          <span class="ev-tag">store.insertPreset 两次调用坐标实测</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>组件库连续点击同一预设 100% 原位重叠，第二次插入看起来像没反应</h3>
+      <p class="ic-summary">点击插入（不传 at 坐标）固定放在 `frame.y + 24` 与水平居中位置，两次点“主要按钮”生成两个不同 id 的节点，但坐标完全相同（均为 [540, 24]）。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/model/store.ts:3020-3024</code><span>无 at 落点时：x = frame.x + max(24, (frame.w - preset.w)/2)，y = frame.y + 24，无错位或避让逻辑</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>进入编辑器，在左侧「组件」库连续单击「主要按钮」两次。</li><li>读取两次插入产生的不同节点 id 的 x、y、w、h。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>两次插入节点 id</th><td>不同（n_5ftnumuy03、n_5fw7yq3unn）——确实各插入了一个</td></tr><tr><th>位置与尺寸</th><td>pos1 = [540, 24]，pos2 = [540, 24]，sameXY = true，sameSize = true</td></tr></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="impact-box"><b>影响判断：</b>连续搭一组按钮或表单时，用户点两下只看到画板上有一个组件（后一个严丝合缝盖住前一个），容易以为点击没生效而继续猛点，事后移动最上层才发现底下叠了 3、4 个组件。</div>
+      <div class="fix-box"><h4>修复建议</h4><ol class="fix-list"><li>点击插入无 at 坐标时加入级联偏移（例如默认落点叠加 `count % 8 * 24` 的 dx/dy，或检测目标框已被刚插入的同类组件占据时自动向下错开一行），拖放 `at` 落点逻辑保持不变。</li></ol></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p2" id="BUG-09" data-pri="P2" data-cat="保存与文件" data-search="bug-09 p2 保存与文件 仅切换页面就把 .as 标脏；仅打开查看后返回就改写 updatedat，污染“按修改时间”排序 activepageid 存在 doc 里且 setactivepage 调 schedulesave 把 filedirty 置 true；flushsave 固定调 savedoc(doc, true) 刷新 updatedat，连 openpath 第 76 行注释写着“touch=false”的前一句都在对旧 store 调 flushsave()。 src/model/store.ts:688-708 setactivepage 切换当前页后调用 schedulesave() src/model/store.ts:458-460 schedulesave 同时把 dirty 与 filedirty 都设为 true src/model/store.ts:472-478 flushsave 固定调用 savedoc(this.doc, true)（touch=true 会刷新 doc.meta.updatedat） src/model/storage.ts:71-75 savedoc(doc, touch=true) 时执行 doc.meta.updatedat = new date().toisostring() src/ui/app.tsx:74-77 注释写“touch=false：打开文件本身不算一次编辑”，但第 76 行对旧 storeref 调的是 flushsave()（内部 touch=true）">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P2</span>
+          <span class="bug-id">BUG-09</span>
+          <span class="cat-tag">保存与文件</span>
+          <span class="ev-tag">store 标志位 + localStorage updatedAt 前后差值实测</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>仅切换页面就把 .as 标脏；仅打开查看后返回就改写 updatedAt，污染“按修改时间”排序</h3>
+      <p class="ic-summary">activePageId 存在 doc 里且 setActivePage 调 scheduleSave 把 fileDirty 置 true；flushSave 固定调 saveDoc(doc, true) 刷新 updatedAt，连 openPath 第 76 行注释写着“touch=false”的前一句都在对旧 store 调 flushSave()。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/model/store.ts:688-708</code><span>setActivePage 切换当前页后调用 scheduleSave()</span></li><li><code>src/model/store.ts:458-460</code><span>scheduleSave 同时把 dirty 与 fileDirty 都设为 true</span></li><li><code>src/model/store.ts:472-478</code><span>flushSave 固定调用 saveDoc(this.doc, true)（touch=true 会刷新 doc.meta.updatedAt）</span></li><li><code>src/model/storage.ts:71-75</code><span>saveDoc(doc, touch=true) 时执行 doc.meta.updatedAt = new Date().toISOString()</span></li><li><code>src/ui/App.tsx:74-77</code><span>注释写“touch=false：打开文件本身不算一次编辑”，但第 76 行对旧 storeRef 调的是 flushSave()（内部 touch=true）</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>打开工程并调用 markFileSaved（模拟刚保存完，fileDirty=false）。仅点击切换一个页签（不移动任何图层），读取 fileDirty。</li><li>打开一个本地草稿/工程但不做任何编辑，点返回工作台，对比前后 doc.meta.updatedAt，并观察工作台「最近使用」卡片排序。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>仅切换页面后</th><td>dirtyAfterSwitchOnly = true（磁盘 .as 被标为未保存，返回时触发保存确认）</td></tr><tr><th>仅打开查看再返回</th><td>updatedAt 发生变化（例如 06:29:02.402Z → 06:29:02.406Z）</td></tr><tr><th>工作台排序影响</th><td>“最近使用”按 updatedAt 排序且标注“按修改时间”（截图 ws-greeting 中可见），只看过没改的文件被顶到最前</td></tr></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="impact-box"><b>影响判断：</b>把“视口/当前页状态”“本地草稿缓存写入时间”“用户业务内容修改时间”“磁盘 .as 落盘状态”四件事混在 dirty 与 updatedAt 两个字段里：用户只看了一眼文件就被记录成“刚修改过”，且平白多一次未保存弹窗。</div>
+      <div class="fix-box"><h4>修复建议</h4><ul class="fix-list"><li>把 activePageId、视口缩放、选中态等纯 UI 浏览状态与内容修改分离：切换页面只写 localStorage 浏览偏好，不置 fileDirty、不刷新 updatedAt。</li><li>saveDoc 的 touch 参数严格对应“内容是否变更”：flushSave（草稿持久化）默认传 touch=false，只有真实编辑操作才在 commit 时更新 doc.meta.updatedAt。openPath 对旧 store 仅在 dirty 时才 flushSave。</li></ul></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p2" id="BUG-10" data-pri="P2" data-cat="保存与文件" data-search="bug-10 p2 保存与文件 从磁盘打开已有 .as 后，顶栏把“打开那一刻的当前时钟”显示为“已保存 hh:mm” openpath 只调用 next.setfilepath，从未调用 markfilesaved，savedat 保持 0；顶栏用 `store.savedat || date.now()` 兜底，结果“已保存 14:29”恰好就是测试当时的钟表时间。 src/ui/app.tsx:70-78 openpath 创建新 editorstore 后只 setfilepath(result.path)，未初始化 savedat src/ui/editorchrome.tsx:74 clocktime(store.savedat || date.now()) 把 savedat=0 替换成当前系统时间">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P2</span>
+          <span class="bug-id">BUG-10</span>
+          <span class="cat-tag">保存与文件</span>
+          <span class="ev-tag">从磁盘路径打开流程实测（与当前时钟对比）</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>从磁盘打开已有 .as 后，顶栏把“打开那一刻的当前时钟”显示为“已保存 HH:mm”</h3>
+      <p class="ic-summary">openPath 只调用 next.setFilePath，从未调用 markFileSaved，savedAt 保持 0；顶栏用 `store.savedAt || Date.now()` 兜底，结果“已保存 14:29”恰好就是测试当时的钟表时间。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/ui/App.tsx:70-78</code><span>openPath 创建新 EditorStore 后只 setFilePath(result.path)，未初始化 savedAt</span></li><li><code>src/ui/EditorChrome.tsx:74</code><span>clockTime(store.savedAt || Date.now()) 把 savedAt=0 替换成当前系统时间</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>从工作台「打开工程」或最近文件选择一个磁盘上已存在的 .as。</li><li>查看顶栏文件名右侧的“已保存 HH:mm”，与当前系统时钟和 store.savedAt 对比。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>store 状态</th><td>filePath = &quot;D:/Audit/opened-from-disk.as&quot;，fileDirty = false，savedAt = 0</td></tr><tr><th>界面文字 vs 当前时间</th><td>saveStateLabel = &quot;opened-from-disk.as · 已保存 14:29&quot;，测试读取当前时钟 currentClockNow = &quot;14:29&quot;</td></tr></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="impact-box"><b>影响判断：</b>刚打开的文件并没有执行过保存动作，却被明确告知“已保存 14:29”。与 BUG-02 叠加后，用户对顶栏保存状态基本失去信任——无论真保存假保存都显示一个看似合理的时间。</div>
+      <div class="fix-box"><h4>修复建议</h4><ol class="fix-list"><li>新增显式状态文案：未发生本次会话写入且 fileDirty=false 时显示“已打开 · 与磁盘一致”（或读取文件 mtime 显示“上次修改 HH:mm”），只有真正完成一次 project:save 后才显示“已保存 HH:mm:ss”。</li></ol></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p2" id="BUG-11" data-pri="P2" data-cat="布局与文案" data-search="bug-11 p2 布局与文案 1180px 级窄宽下浮动工具坞「设计 / 原型」被压成竖排单字断行（开不开 ai 都复现） 内容宽 1184px 时，“设计”与“原型”按钮宽度只剩约 43.7px，white-space 为 normal，两字换行成竖排，按钮高度被撑到约 39.7px（常规单行约 25px）。ai 面板打开时中央画布进一步缩至 496px，但无 ai 时也同样断字。 src/styles/app.css:974-981 .mode-tabs button 未设 white-space:nowrap 与 flex-shrink:0 src/styles/app.css:1007-1009, 5397-5400 .mode-dock / .float-dock 内 .mode-tabs button 只调了 padding 和 font-size，未防收缩换行 src/styles/app.css:5368-5382 .float-dock 为 position:absolute 居中布局，内部 flex 子项被横向压缩时没有溢出/折叠策略">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P2</span>
+          <span class="bug-id">BUG-11</span>
+          <span class="cat-tag">布局与文案</span>
+          <span class="ev-tag">三档窗口宽度实测 getBoundingClientRect + 干净截图</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>1180px 级窄宽下浮动工具坞「设计 / 原型」被压成竖排单字断行（开不开 AI 都复现）</h3>
+      <p class="ic-summary">内容宽 1184px 时，“设计”与“原型”按钮宽度只剩约 43.7px，white-space 为 normal，两字换行成竖排，按钮高度被撑到约 39.7px（常规单行约 25px）。AI 面板打开时中央画布进一步缩至 496px，但无 AI 时也同样断字。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/styles/app.css:974-981</code><span>.mode-tabs button 未设 white-space:nowrap 与 flex-shrink:0</span></li><li><code>src/styles/app.css:1007-1009, 5397-5400</code><span>.mode-dock / .float-dock 内 .mode-tabs button 只调了 padding 和 font-size，未防收缩换行</span></li><li><code>src/styles/app.css:5368-5382</code><span>.float-dock 为 position:absolute 居中布局，内部 flex 子项被横向压缩时没有溢出/折叠策略</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>将编辑器窗口内容宽度调整到约 1184px（例如 1920 屏 125% 缩放或笔记本分屏场景），保持普通「属性」右栏打开，查看顶部浮动工具坞。</li><li>再点击顶栏「✦ AI」展开 AI 面板（右栏从普通宽度加宽到 344px），再次测量按钮矩形。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>AI 面板打开时三档内宽对比</th><td>内宽 1443 → 中央画布 755px；内宽 1282 → 594px；内宽 1184 → 496px（左栏 288 + 左轨 56 + AI 右栏 344）</td></tr><tr><th>1184 宽下按钮实测</th><td>文字“设计”宽 43.75px、高 39.70px，whiteSpace = normal；工具坞 scrollW=342 ≈ clientW=342（内容被压缩在坞内换行而非横向溢出）</td></tr><tr><th>页面整体溢出情况</th><td>左栏、右栏、顶栏、底栏及 document 均无横向溢出（docOverflowX = false）</td></tr></tbody></table></div>
+        </div>
+      </div>
+      <figure class="ev-fig"><img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/YkjSbFC3WoeL4gxlliHc6VYIn4f" alt="1184px 宽度下浮动工具坞设计与原型按钮竖排断字特写" loading="lazy" /><figcaption>1184px 内容宽度下浮动工具坞特写：「设计」「原型」按钮被压成竖排两行文字。</figcaption></figure>
+      <div class="impact-box"><b>影响判断：</b>“设 / 计”“原 / 型”两行单字破坏专业工具质感，也抬高整个浮动工具坞遮住更多画布上方区域。桌面原型工具的核心用户常有双屏半屏窗口，1180–1280 宽度属于高频场景。</div>
+      <div class="fix-box"><h4>修复建议</h4><ol class="fix-list"><li>给 `.mode-tabs button` 加 `white-space: nowrap; flex-shrink: 0;`，给 `.float-dock` 加 `max-width: calc(100% - 32px)`；窗口宽度低于阈值（如中央区 &lt;620px）时把模式按钮的 padding 收紧到 `4px 8px` 或收起为仅图标分段，保证文字永不折行。</li></ol></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p2" id="BUG-12" data-pri="P2" data-cat="数据与导入" data-search="bug-12 p2 数据与导入 csv 导入预览用 split(&quot;,&quot;) 数列数，与下方“支持引号内逗号”文案自相矛盾 导入数据集弹窗顶部写着支持“引号内逗号”，但预览列数用 `l.split(&quot;,&quot;)` 计算，输入 `&quot;产品a,一期&quot;,100` 被显示为“已识别 3 行 × 3 列”（实际应为 2 列）。 src/ui/datapanel.tsx:202 预览列数：`l.includes(&quot;\t&quot;) ? l.split(&quot;\t&quot;).length : l.split(&quot;,&quot;).length` 未处理引号包裹的逗号">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P2</span>
+          <span class="bug-id">BUG-12</span>
+          <span class="cat-tag">数据与导入</span>
+          <span class="ev-tag">真实弹窗输入 CSV 后读取「已识别」文案</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>CSV 导入预览用 split(&quot;,&quot;) 数列数，与下方“支持引号内逗号”文案自相矛盾</h3>
+      <p class="ic-summary">导入数据集弹窗顶部写着支持“引号内逗号”，但预览列数用 `l.split(&quot;,&quot;)` 计算，输入 `&quot;产品A,一期&quot;,100` 被显示为“已识别 3 行 × 3 列”（实际应为 2 列）。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/ui/DataPanel.tsx:202</code><span>预览列数：`l.includes(&quot;\t&quot;) ? l.split(&quot;\t&quot;).length : l.split(&quot;,&quot;).length` 未处理引号包裹的逗号</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>选中一个表格或打开数据面板，进入「导入数据集」弹窗。</li><li>在文本框粘贴：第一行 `产品,金额`，第二行 `&quot;产品A,一期&quot;,100`，第三行 `&quot;产品B,二期&quot;,200`（共 3 行，期望 2 列）。</li><li>读取弹窗内“已识别 … 行 × … 列”的文案。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>输入数据实际结构</th><td>3 行（含表头）× 2 列（第一列含英文逗号并被双引号包裹）</td></tr><tr><th>弹窗实际显示</th><td>“已识别 3 行 × 3 列· 支持 Tab / 逗号 / 引号内逗号 / CRLF / BOM”（注意用的是“已识别”字样，搜“预览”字样匹配不到）</td></tr><tr><th>底层真实导入解析器</th><td>支持引号内逗号——所以这是预览统计误导，不是导入数据真的错列</td></tr></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="impact-box"><b>影响判断：</b>用户一看到自己 2 列的数据被“识别为 3 列”，会误判导入功能不支持引号转义或数据有问题，不敢点「导入」。</div>
+      <div class="fix-box"><h4>修复建议</h4><ol class="fix-list"><li>弹窗预览直接复用底层正式导入解析器（与点击「导入」完全同一函数），先解析出二维数组再统计行数与最大列数，确保预览与最终落库结果 100% 一致。</li></ol></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p3" id="BUG-13" data-pri="P3" data-cat="组件与样式" data-search="bug-13 p3 组件与样式 右栏「旋转」输入框永远写死为 0° 且禁用只读 节点 rotation 字段为 35 时，右栏位置与尺寸区「旋转」框依然显示 &quot;0°&quot;，且 disabled 不可编辑。模型和 schema 都有 rotation 字段，唯独属性面板没接。 src/ui/inspector.tsx:721 &lt;input value=&quot;0°&quot; disabled readonly /&gt; —— 硬编码字符串，未读取 node.rotation">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P3</span>
+          <span class="bug-id">BUG-13</span>
+          <span class="cat-tag">组件与样式</span>
+          <span class="ev-tag">store 设置 rotation=35 后读取右栏 DOM</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>右栏「旋转」输入框永远写死为 0° 且禁用只读</h3>
+      <p class="ic-summary">节点 rotation 字段为 35 时，右栏位置与尺寸区「旋转」框依然显示 &quot;0°&quot;，且 disabled 不可编辑。模型和 Schema 都有 rotation 字段，唯独属性面板没接。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/ui/Inspector.tsx:721</code><span>&lt;input value=&quot;0°&quot; disabled readOnly /&gt; —— 硬编码字符串，未读取 node.rotation</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>任意选中一个矩形，在 store 中将其 rotation 设为 35（或通过未来的旋转手柄/AI 设置 rotation）。</li><li>查看右栏「位置与尺寸」展开后的「旋转」输入框 value。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>实测值</th><td>nodeRotation = 35，inspectorRotationValue = &quot;0°&quot;，disabled = true</td></tr></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="impact-box"><b>影响判断：</b>若后续通过 CLI/AI（node.update）或主组件实例给节点加了旋转，画布可能有旋转但属性面板显示 0°，也无法在界面里微调回正。当前没有旋转手柄时影响有限，故列为 P3。</div>
+      <div class="fix-box"><h4>修复建议</h4><ol class="fix-list"><li>改为 `&lt;NumBox label=&quot;旋转&quot; value={node.rotation ?? 0} onChange={(v) =&gt; updateNode(node.id, { rotation: v })} /&gt;`，或若暂不支持编辑旋转，至少显示真实角度并标注只读原因。</li></ol></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p3" id="BUG-14" data-pri="P3" data-cat="布局与文案" data-search="bug-14 p3 布局与文案 左侧图标轨「收藏」在编辑器里显示为可用，点击却完全无动作 工作台上 star（收藏（p1））正常禁用；进入编辑器后 editoronly 让它变成可点击的高亮可用态，但 editor 的 onrail 只处理 files/layers/components/data，没有 star 分支。 src/ui/shell.tsx:14 菜单项定义 { key: &quot;star&quot;, icon: &quot;star&quot;, label: &quot;收藏（p1）&quot;, editoronly: true } —— 在工作台禁用，进编辑器反而启用 src/ui/editor.tsx onrail 回调只处理 files / layers / components / data，未处理 star">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P3</span>
+          <span class="bug-id">BUG-14</span>
+          <span class="cat-tag">布局与文案</span>
+          <span class="ev-tag">DOM 点击测试 + Shell / Editor 路由核对</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>左侧图标轨「收藏」在编辑器里显示为可用，点击却完全无动作</h3>
+      <p class="ic-summary">工作台上 star（收藏（P1））正常禁用；进入编辑器后 editorOnly 让它变成可点击的高亮可用态，但 Editor 的 onRail 只处理 files/layers/components/data，没有 star 分支。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/ui/Shell.tsx:14</code><span>菜单项定义 { key: &quot;star&quot;, icon: &quot;star&quot;, label: &quot;收藏（P1）&quot;, editorOnly: true } —— 在工作台禁用，进编辑器反而启用</span></li><li><code>src/ui/Editor.tsx</code><span>onRail 回调只处理 files / layers / components / data，未处理 star</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>在工作台观察左轨「收藏」图标为禁用态；进入编辑器后鼠标悬停并点击该星星图标。</li><li>检查左栏内容、选区与提示是否有任何变化。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>实测点击结果</th><td>starEnabled = true，title = “收藏（P1）”；点击后左栏面板与当前选区均无变化</td></tr></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="impact-box"><b>影响判断：</b>同样标着“P1”未开放能力的「资源」页签在面板内是带 P1 灰徽标的明确占位，而左轨「收藏」给了可点外观却不响应，用户会怀疑软件卡死。</div>
+      <div class="fix-box"><h4>修复建议</h4><ol class="fix-list"><li>与左轨其它未开放项保持一致的禁用态（加上 `aria-disabled` 与“规划中”提示），或在 onRail 中跳转到组件库的收藏过滤视图；短期内最省事是禁用。</li></ol></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p3" id="BUG-15" data-pri="P3" data-cat="布局与文案" data-search="bug-15 p3 布局与文案 按快捷键 i 提示“组件库在右侧面板”，实际「组件」页签在左栏 快捷键 i 的画布气泡写着“组件库在右侧面板：切到「组件」页签后单击即可插入”，但组件库明明在左栏（与图层/数据/资源并列），右栏只有「属性 / ai」。 src/ui/shortcuts.ts:294-296 case 'i': store.showhint('组件库在右侧面板：切到「组件」页签后单击即可插入')">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P3</span>
+          <span class="bug-id">BUG-15</span>
+          <span class="cat-tag">布局与文案</span>
+          <span class="ev-tag">按 I 键实测画布提示文案 + 面板结构核对</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>按快捷键 I 提示“组件库在右侧面板”，实际「组件」页签在左栏</h3>
+      <p class="ic-summary">快捷键 I 的画布气泡写着“组件库在右侧面板：切到「组件」页签后单击即可插入”，但组件库明明在左栏（与图层/数据/资源并列），右栏只有「属性 / AI」。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/ui/shortcuts.ts:294-296</code><span>case 'I': store.showHint('组件库在右侧面板：切到「组件」页签后单击即可插入')</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>编辑器内焦点置于 body，按键盘 `i` 键。</li><li>读取 `.as-canvas-hint` 文本，并对照左右两栏实际页签。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>实测提示原文</th><td>“组件库在右侧面板：切到「组件」页签后单击即可插入”（panelLHasComponentsTab = true，右栏无组件页签）</td></tr></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="impact-box"><b>影响判断：</b>新用户按快捷键求助，却被指到没有「组件」页签的右栏，徒增学习成本。属于一句话即可修好的引导错误。</div>
+      <div class="fix-box"><h4>修复建议</h4><ol class="fix-list"><li>把文案改为“组件库在左侧面板：切到「组件」页签后单击即可插入”；更好的做法是按 I 时直接 `onRail(&quot;components&quot;)` 帮用户切到左栏组件页签并显示气泡确认。</li></ol></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p3" id="BUG-16" data-pri="P3" data-cat="布局与文案" data-search="bug-16 p3 布局与文案 修改设置里的「显示称呼」后，首页问候变了，左下角头像仍写死为「李」 把 displayname 设为“王”并保存，工作台主标题变成“下午好，王”，但左侧图标轨底部头像仍显示橙色圆形“李”，title 为“本地用户”。 src/ui/shell.tsx:63 左轨底部头像区域硬编码渲染文字「李」，未读取 settings.displayname">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P3</span>
+          <span class="bug-id">BUG-16</span>
+          <span class="cat-tag">布局与文案</span>
+          <span class="ev-tag">设置 displayName 保存后工作台实测</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>修改设置里的「显示称呼」后，首页问候变了，左下角头像仍写死为「李」</h3>
+      <p class="ic-summary">把 displayName 设为“王”并保存，工作台主标题变成“下午好，王”，但左侧图标轨底部头像仍显示橙色圆形“李”，title 为“本地用户”。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/ui/Shell.tsx:63</code><span>左轨底部头像区域硬编码渲染文字「李」，未读取 settings.displayName</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>工作台右上角「设置」→ 显示称呼改为「王」→ 保存设置。</li><li>对比工作台问候大标题与左下角圆形头像字符。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>实测文本对比</th><td>heading = “下午好，王”，railAvatar = “李”，railTitle = “本地用户”</td></tr></tbody></table></div>
+        </div>
+      </div>
+      <figure class="ev-fig"><img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/W2erbMSgSoYNPxxqPKCc4SUVntg" alt="工作台问候为下午好王而左下角头像仍为李，同时右侧快捷键卡列出 F 和 R T 和 Space" loading="lazy" /><figcaption>同屏证据：右上问候为「下午好，王」，左下角橙色头像仍是「李」；右侧快捷键卡列出 F、R/T、Space 编辑态快捷键；底部 localStorage 说明在首屏滚动边界露出半行。</figcaption></figure>
+      <div class="impact-box"><b>影响判断：</b>个人身份展示前后不一致，视觉上像“把别人的账号和我的设置拼在了一起”。影响虽小，但出现在每次启动的第一屏。</div>
+      <div class="fix-box"><h4>修复建议</h4><ol class="fix-list"><li>头像字符取 `settings.displayName.trim().slice(0, 1) || &quot;李&quot;`，并通过 store/事件订阅让保存设置后 Shell 立即重渲染（无需刷新窗口）。</li></ol></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p3" id="BUG-17" data-pri="P3" data-cat="布局与文案" data-search="bug-17 p3 布局与文案 工作台首页快捷键卡列出 f / r / t / space，但在首页按这些键毫无反应 右侧「快捷键」卡把 ctrl n、ctrl k 与 f（插入画板）、r/t（矩形/文本）、space（拖动画布）混排在一起，未标注“仅编辑器内生效”；而工作台全局键盘只处理 ctrl+n/o/k。 src/ui/workspace.tsx:113-125 工作台全局快捷键仅处理带 ctrl/cmd 修饰键的 n、o、k src/ui/workspace.tsx 右侧 `.ws1-side` 的 `.kbd-box` 同时展示 f、r/t、space 与 ctrl n、ctrl k，无适用范围分组说明">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P3</span>
+          <span class="bug-id">BUG-17</span>
+          <span class="cat-tag">布局与文案</span>
+          <span class="ev-tag">工作台源码监听范围与界面卡片逐项对照</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>工作台首页快捷键卡列出 F / R / T / Space，但在首页按这些键毫无反应</h3>
+      <p class="ic-summary">右侧「快捷键」卡把 Ctrl N、Ctrl K 与 F（插入画板）、R/T（矩形/文本）、Space（拖动画布）混排在一起，未标注“仅编辑器内生效”；而工作台全局键盘只处理 Ctrl+N/O/K。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/ui/Workspace.tsx:113-125</code><span>工作台全局快捷键仅处理带 Ctrl/Cmd 修饰键的 n、o、k</span></li><li><code>src/ui/Workspace.tsx</code><span>右侧 `.ws1-side` 的 `.kbd-box` 同时展示 F、R/T、Space 与 Ctrl N、Ctrl K，无适用范围分组说明</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>停在工作台首页（未进入编辑器），依次按 F、R、T 与 Space 键。</li><li>观察是否有任何工具切换或画布动作（工作台本身也没有画布）。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>实测行为</th><td>F / R / T / Space 在工作台均无响应；只有 Ctrl N / Ctrl K / Ctrl O 有效</td></tr></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="impact-box"><b>影响判断：</b>新用户在启动台照着快捷键卡练习操作发现一半按键无效，误以为键盘监听坏了。另外顶栏「从模板新建」和「+ 新建原型」都打开同一个新建对话框入口，两个按钮职责区分也不够直观。</div>
+      <div class="fix-box"><h4>修复建议</h4><ol class="fix-list"><li>把快捷键卡分为「工作台」（Ctrl N 新建、Ctrl K 搜索、Ctrl O 打开）和「进入编辑器后」（F 画板、R 矩形、T 文字、Space 平移）两组，或在第二组右上角加 10px 说明“编辑器内”；同时让「从模板新建」直接打开模板选择默认 Tab，与「新建原型」（默认空白/最近模板）形成明确差异。</li></ol></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p3" id="BUG-18" data-pri="P3" data-cat="无障碍与兼容" data-search="bug-18 p3 无障碍与兼容 键盘与读屏可访问性欠账：11 个按钮无可访问名称、8 个开关按钮脱离文字标签、多处纯鼠标点击区 编辑态可见按钮中有 3 个 14×14 图层折叠 mini 按钮和 8 个 switch 开关没有 accessible name；switch 组件只接 on/onchange/disabled 也无法传 aria-label。文档重命名、页面行、组件卡片与图层树项均无 tabindex。 src/ui/common.tsx:53-61 switch 组件签名只有 { on, onchange, disabled }，渲染 `&lt;button aria-pressed={on}&gt;`，外部传入文字只是同级兄弟 span，未形成 label 关联 src/ui/inspector.tsx 多个 `&lt;div&gt;文字说明&lt;/div&gt;&lt;input&gt;` 结构中 div 不是 `&lt;label&gt;`，input 也没有 aria-label / aria-labelledby">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P3</span>
+          <span class="bug-id">BUG-18</span>
+          <span class="cat-tag">无障碍与兼容</span>
+          <span class="ev-tag">DOM 可访问名称与 tabindex 全量扫描</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>键盘与读屏可访问性欠账：11 个按钮无可访问名称、8 个开关按钮脱离文字标签、多处纯鼠标点击区</h3>
+      <p class="ic-summary">编辑态可见按钮中有 3 个 14×14 图层折叠 mini 按钮和 8 个 Switch 开关没有 accessible name；Switch 组件只接 on/onChange/disabled 也无法传 aria-label。文档重命名、页面行、组件卡片与图层树项均无 tabindex。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/ui/common.tsx:53-61</code><span>Switch 组件签名只有 { on, onChange, disabled }，渲染 `&lt;button aria-pressed={on}&gt;`，外部传入文字只是同级兄弟 span，未形成 label 关联</span></li><li><code>src/ui/Inspector.tsx</code><span>多个 `&lt;div&gt;文字说明&lt;/div&gt;&lt;input&gt;` 结构中 div 不是 `&lt;label&gt;`，input 也没有 aria-label / aria-labelledby</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>进入编辑器选中按钮或输入框预设并展开属性面板。</li><li>遍历可见 `&lt;button&gt;` 检查 innerText / aria-label / title / aria-labelledby 均为空的情况；检查 input/select 关联 label 及主要点击区的 tabIndex。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>无 accessible name 按钮</th><td>共 11 个：3 个图层树 `button.mini`（14×14 折叠箭头）+ 8 个 `button.switch`（自适应宽、自适应高、胶囊、纯图标、加载中、选中态、禁用、点击即提交表单）</td></tr><tr><th>未程序化关联标签的输入框/下拉</th><td>共 8 个（含计算宽度 W、计算高度 H、字段名、按钮文字、样式变体、图标字符等；搜索框仅有 placeholder 无 aria-label）</td></tr><tr><th>不可 Tab 聚焦的点击区</th><td>顶栏文档重命名 `span.nm`、页面行 `.page-row`、组件卡、图层树 `.lay[role=&quot;treeitem&quot;]`（有 role 却无 tabindex，也无方向键导航）</td></tr></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="impact-box"><b>影响判断：</b>屏幕阅读器读这 8 个开关只会念“按钮，已按下/未按下”，用户不知道是什么开关；纯键盘用户无法切页、选中图层或重命名文档。对于内部金融平台产品团队自身长期使用的工具，键盘效率与无障碍值得补齐。</div>
+      <div class="fix-box"><h4>修复建议</h4><ul class="fix-list"><li>给 Switch 增加必填/推荐的 `label` 或 `ariaLabel` 属性并渲染 `aria-label={label}`；8 个调用处传入对应的“自适应宽度”等文字。</li><li>图层折叠 `mini` 按钮补 `aria-label={expanded ? &quot;收起子图层&quot; : &quot;展开子图层&quot;}`；NumBox / 属性行使用 `&lt;label&gt;` 包裹或传 aria-label。</li><li>给 `.page-row`、`.lay`、文档名 `.nm` 加 `tabIndex={0}` 与 `onKeyDown`（Enter 选中/重命名，图层树上下键移动）。</li></ul></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p3" id="BUG-19" data-pri="P3" data-cat="无障碍与兼容" data-search="bug-19 p3 无障碍与兼容 大量辅助与标签文字低于 11px（9–10.5px），中文阅读负担偏重 工作台标签 9.5px、模板副标题 9px、状态框 10px、状态栏宽松胶囊 10.5px；编辑器组件徽标实测 8.5px、分类/标签 9–10.5px。中文小字号在 100%/125% 缩放下笔画发虚。 src/styles/app.css:5515-5527 .ws1-label 及 span 字号 9.5px src/styles/app.css:5810-5832 .tpl-row small 9px；.stat-box 与数字 10px src/styles/app.css:4335-4345 .st-loose 按钮 font-size: 10.5px（颜色 #b43636 属于专门的宽松模式语义色，非颜色错乱）">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P3</span>
+          <span class="bug-id">BUG-19</span>
+          <span class="cat-tag">无障碍与兼容</span>
+          <span class="ev-tag">computedStyle 字号扫描 + CSS 规则核对</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>大量辅助与标签文字低于 11px（9–10.5px），中文阅读负担偏重</h3>
+      <p class="ic-summary">工作台标签 9.5px、模板副标题 9px、状态框 10px、状态栏宽松胶囊 10.5px；编辑器组件徽标实测 8.5px、分类/标签 9–10.5px。中文小字号在 100%/125% 缩放下笔画发虚。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/styles/app.css:5515-5527</code><span>.ws1-label 及 span 字号 9.5px</span></li><li><code>src/styles/app.css:5810-5832</code><span>.tpl-row small 9px；.stat-box 与数字 10px</span></li><li><code>src/styles/app.css:4335-4345</code><span>.st-loose 按钮 font-size: 10.5px（颜色 #b43636 属于专门的宽松模式语义色，非颜色错乱）</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>在工作台和编辑器界面遍历可见元素，收集 getComputedStyle(el).fontSize 且高度 &gt; 0 的文本节点。</li><li>按 &lt;11px 统计并人工核对代表性类名。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>代表字号</th><td>8.5px（部分组件徽标）、9px（.tpl-row small / 部分标签）、9.5px（.ws1-label）、10px（.stat-box / 快捷键行）、10.5px（.st-loose）</td></tr><tr><th>对比常规基线</th><td>主面板正文多为 12–13px，中文正文可读底线建议 ≥12px，辅助说明 ≥11px</td></tr></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="impact-box"><b>影响判断：</b>页面信息密度看似高，但小字标签长时间阅读容易疲劳，低分屏或外接显示器缩放不匹配时尤其明显。</div>
+      <div class="fix-box"><h4>修复建议</h4><ol class="fix-list"><li>建立最小字号令牌：正文/标签 ≥12px，辅助说明 ≥11px，仅非关键装饰徽标可保留 10px；把 `.ws1-label`、`.tpl-row small`、`.stat-box` 统一上调 1–1.5px 并微调行高（不会造成已验证的横向溢出）。</li></ol></div>
+    </div>
+  </details>
+
+  <details class="issue-card pri-p3" id="BUG-20" data-pri="P3" data-cat="无障碍与兼容" data-search="bug-20 p3 无障碍与兼容 残缺/外部 .as 缺 radius 字段时解码不补默认值，右栏圆角显示 nan 而门禁照常通过 docs/as.schema.json 把 radius 列为 scenenode 必填字段，但 decodeproject 的 validateprojectdoc 只校验顶层 5 个字段，不补齐节点缺省值。删除一个矩形的 radius 后文件能打开，右栏圆角输入框变成 &quot;nan&quot;。 src/model/projectfile.ts:38-55 validateprojectdoc 只检查 id、pages、nodes、prototype 四个顶层形状 + d.id 字符串；withschema 只补 schemaversion docs/as.schema.json ($defs.scenenode.required) required 列表明确包含 &quot;rotation&quot;、&quot;fill&quot;、&quot;stroke&quot;、&quot;radius&quot;、&quot;shadow&quot; 等 16 个字段 src/ui/inspector.tsx:46 numbox 直接 math.round(value)，当 value 为 undefined 时得到 nan 并渲染进输入框">
+    <summary>
+      <div class="ic-head">
+        <div class="ic-badges">
+          <span class="pri-badge">P3</span>
+          <span class="bug-id">BUG-20</span>
+          <span class="cat-tag">无障碍与兼容</span>
+          <span class="ev-tag">合法 .as 删字段解码测试 + 真窗口属性面板读取</span>
+        </div>
+        <span class="ic-toggle" aria-hidden="true">展开详情</span>
+      </div>
+      <h3>残缺/外部 .as 缺 radius 字段时解码不补默认值，右栏圆角显示 NaN 而门禁照常通过</h3>
+      <p class="ic-summary">docs/as.schema.json 把 radius 列为 SceneNode 必填字段，但 decodeProject 的 validateProjectDoc 只校验顶层 5 个字段，不补齐节点缺省值。删除一个矩形的 radius 后文件能打开，右栏圆角输入框变成 &quot;NaN&quot;。</p>
+    </summary>
+    <div class="ic-body">
+      <div class="sec-blk">
+        <h4>代码位置与根因链路</h4>
+        <ul class="loc-list"><li><code>src/model/projectFile.ts:38-55</code><span>validateProjectDoc 只检查 id、pages、nodes、prototype 四个顶层形状 + d.id 字符串；withSchema 只补 schemaVersion</span></li><li><code>docs/as.schema.json ($defs.SceneNode.required)</code><span>required 列表明确包含 &quot;rotation&quot;、&quot;fill&quot;、&quot;stroke&quot;、&quot;radius&quot;、&quot;shadow&quot; 等 16 个字段</span></li><li><code>src/ui/Inspector.tsx:46</code><span>NumBox 直接 Math.round(value)，当 value 为 undefined 时得到 NaN 并渲染进输入框</span></li></ul>
+      </div>
+      <div class="two-col">
+        <div class="sec-blk">
+          <h4>复现步骤</h4>
+          <ol class="step-list"><li>用 `createBlankDoc` 生成合法文档并 `encodeProject`，向其中一个矩形附加 `radius: 0` 后再从 JSON 中删掉该矩形的 `radius` 字段。</li><li>通过真实打开 `.as` 流程（decodeProject → EditorStore）加载，选中该矩形并展开几何区，读取圆角 `.nb input` 的值。</li><li>对该文档执行 exportHtml 与 runGate，检查门禁结果与导出 CSS 中是否有数值 NaN。</li></ol>
+        </div>
+        <div class="sec-blk">
+          <h4>实测数据</h4>
+          <div class="tbl-wrap"><table class="kv-tbl"><tbody><tr><th>解码后节点属性</th><td>hasOwnRadius = false，node.radius === undefined</td></tr><tr><th>真窗口属性面板圆角框值</th><td>&quot;NaN&quot;（原生 createNode 生成的节点圆角则正常显示 &quot;0&quot;）</td></tr><tr><th>门禁与导出 HTML</th><td>runGate 全部项 pass=true（structure 显示“引用完整”）；导出 CSS 中数值 NaN 匹配数为 0（导出器对 falsy radius 做了 falsy 分支跳过），问题集中在编辑器内显示/后续编辑</td></tr></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="impact-box"><b>影响判断：</b>手改 JSON 的工程或早期外部脚本生成的残缺 `.as` 一旦进来，属性面板出现 NaN 容易让人误以为整个文件损坏；且编辑器内部后续若有对 radius 做数学运算的路径可能把 NaN 扩散进模型。</div>
+      <div class="fix-box"><h4>修复建议</h4><ol class="fix-list"><li>在 decodeProject 或 `new EditorStore(doc)` 的迁移入口对节点统一执行默认值归一（复用 createNode 默认表：radius ?? 0、rotation ?? 0、opacity ?? 1、visible ?? true 等）；NumBox 增加防御 `Number.isFinite(value) ? Math.round(value) : 0`。不必为此放开顶层严格校验。</li></ol></div>
+    </div>
+  </details>
+      </div>
+      <div class="empty-state" id="emptyState">没有符合当前筛选条件的问题，试试清空关键词或切换严重度。</div>
+    </section>
+
+    <!-- ===== 视图：根因与路线 ===== -->
+    <section class="section" id="roadmap">
+      <div class="sec-head"><div><h2>根因归纳与建议修复路线</h2><p>把 20 项问题收敛到 5 个系统性根因，先修地基再修表面，避免头疼医头。</p></div></div>
+
+      <div class="diagram-box">
+        <h3 style="margin:0 0 10px;font-size:15px">系统性根因图解：为什么多个弹窗会同时响应同一个按键？</h3>
+        <svg class="flow-svg" viewBox="0 0 1040 240" role="img" aria-label="弹窗与全局快捷键并行监听示意图">
+          <rect x="20" y="86" width="165" height="68" rx="12" fill="#1E3A8A"/>
+          <text x="102" y="115" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">用户按下按键</text>
+          <text x="102" y="136" text-anchor="middle" fill="#CFDBF9" font-size="11">Delete / Esc / Ctrl+K</text>
+          <g stroke="#64748B" stroke-width="1.6" fill="none" marker-end="url(#arr)">
+            <line x1="185" y1="120" x2="285" y2="44"/><line x1="185" y1="120" x2="285" y2="120"/><line x1="185" y1="120" x2="285" y2="196"/>
+          </g>
+          <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748B"/></marker></defs>
+          <rect x="290" y="16" width="300" height="58" rx="10" fill="#EFF6FF" stroke="#93C5FD"/>
+          <text x="305" y="39" fill="#1E40AF" font-size="13" font-weight="700">监听者 A：Modal window.keydown</text>
+          <text x="305" y="60" fill="#3B4E6E" font-size="11.5">只处理 Escape 关闭弹窗，未拦截/阻止冒泡</text>
+          <rect x="290" y="91" width="300" height="58" rx="10" fill="#FEF2F2" stroke="#FCA5A5"/>
+          <text x="305" y="114" fill="#B91C1C" font-size="13" font-weight="700">监听者 B：useEditorShortcuts</text>
+          <text x="305" y="135" fill="#7F1D1D" font-size="11.5">enabled 漏了设置/体检/导入弹窗 → 照常删节点</text>
+          <rect x="290" y="166" width="300" height="58" rx="10" fill="#FFFBEB" stroke="#FCD34D"/>
+          <text x="305" y="189" fill="#B45309" font-size="13" font-weight="700">监听者 C：Workspace 全局 Ctrl+K</text>
+          <text x="305" y="210" fill="#78350F" font-size="11.5">不判弹窗是否打开 → 焦点移向背景搜索框</text>
+          <g stroke="#DC2626" stroke-width="1.6" fill="none" stroke-dasharray="4 3"><line x1="590" y1="45" x2="680" y2="95"/><line x1="590" y1="120" x2="680" y2="120"/><line x1="590" y1="195" x2="680" y2="145"/></g>
+          <rect x="685" y="70" width="335" height="102" rx="12" fill="#0F1B36"/>
+          <text x="852" y="104" text-anchor="middle" fill="#FCA5A5" font-size="14" font-weight="700">结果：一次按键，多处并行生效</text>
+          <text x="852" y="128" text-anchor="middle" fill="#DCE6FA" font-size="12">弹窗关没关看各自分支，画布却已被修改</text>
+          <text x="852" y="151" text-anchor="middle" fill="#93C5FD" font-size="11.5">修复：统一 Modal Hook + 快捷键总开关感知全部弹窗</text>
+        </svg>
+      </div>
+
+      <div class="two-col">
+        <div class="panel">
+          <h3 style="margin:0 0 10px;font-size:16px">五大系统性根因</h3>
+          <ol style="margin:0;padding-left:20px;font-size:13px;color:var(--ink2);line-height:1.85">
+            <li><b>“本地草稿”与“磁盘 .as”边界模糊：</b>scheduleSave/flushSave 只管 localStorage，却改 fileDirty/savedAt 语义，部分 UI 又用 filePath 是否存在判断已保存（BUG-02、03、09、10）。</li>
+            <li><b>缺少统一模态层（Modal Layer）契约：</b>通用 Modal 只管视觉遮罩和自身 Esc，没有全局弹窗注册表驱动快捷键禁用，也没有焦点管理；Tidy 弹窗还绕开通用 Modal 手写了一套（BUG-04、06）。</li>
+            <li><b>新特性默认值改动波及既有契约：</b>自适应宽度功能上线时把 input/input-row 设为默认 autoW 且插入即执行，覆盖了预设原本的视觉宽度；isStylableNode 新判断函数也没接到既有 UI/绑定流程（BUG-01、07）。</li>
+            <li><b>删除与数据结构变更缺少“引用预演”：</b>有现成的 pruneDangling 清理函数，但删除节点时只按 source/targetFrame 粗删连线（BUG-05）。</li>
+            <li><b>硬编码常量与测试断言随迭代腐化：</b>版本号 0.2.3、ops 数 29、预设数 49、按钮搜索数 5、app.quit 无条件退出等共同让自动化反馈失真（TE-01～05、BUG-13/15/16）。</li>
+          </ol>
+        </div>
+        <div class="panel">
+          <h3 style="margin:0 0 10px;font-size:16px">推荐分阶段落地顺序</h3>
+          <div class="step-list">
+            <p style="margin:0 0 8px"><b style="color:#DC2626">第 0 步（先修测量仪，约半天）：</b>给 UI 验收脚本统一失败退出码（TE-01），修掉/隔离过期断言（TE-02/03）和 README 正则误报（TE-04），让测试红绿可信。</p>
+            <p style="margin:0 0 8px"><b style="color:#DC2626">第 1 阶段（P1 止血，约 1–2 天）：</b>按 BUG-01 → BUG-02 → BUG-03 → BUG-04 → BUG-05 顺序修复。其中 BUG-01 只需去掉 input/input-row 的 defaultAutoW 即立刻见效；BUG-02/03/10 同属保存状态源，建议一起把“文件落盘时间 / 草稿写入时间 / 内容修改时间”拆开建模。</p>
+            <p style="margin:0 0 8px"><b style="color:#D97706">第 2 阶段（P2 体验收口，约 3–5 天）：</b>普通分组样式门禁与幽灵绑定（BUG-07）建议在平台主题样式正式铺量前完成；随后处理插入级联错位、updatedAt/脏标记、窄宽工具坞 nowrap 与 CSV 预览复用正式解析器。</p>
+            <p style="margin:0"><b style="color:#2563EB">第 3 阶段（P3 与长期治理）：</b>Switch 可访问标签、文档小字号令牌上调、旋转字段接入 NumBox、残缺工程字段迁移归一、收藏入口禁用或实现，并把 R25 R3 取点改为 boxNodeId 中心。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:16px">
+        <h3 style="margin:0 0 10px;font-size:15px">建议新增的防回归断言（可直接写进 scripts/verify-*.mjs）</h3>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>对应问题</th><th>自动化断言（通过条件）</th></tr></thead>
+          <tbody>
+            <tr><td><code>BUG-01</code></td><td>对 PRESETS 中所有 category === "input" 的预设执行 store.insertPreset 后，断言 boxNode.w === presetPrevBoxW 且 boxNode.w &gt;= 280（对 input-row 则 &gt;= 380），或明确测试其 autoW 默认关闭。</td></tr>
+            <tr><td><code>BUG-02</code></td><td>fileDirty=true 返回工作台 → 点「继续编辑」后，断言顶栏文本不含“已保存”或 fileDirty===true；再次返回时必须触发 confirm 拦截。</td></tr>
+            <tr><td><code>BUG-03</code></td><td>聚焦任意 input 派发 Ctrl+S，等待主进程保存 Promise 完成后断言 saveCallCount 增加 1 且 fileDirty===false。</td></tr>
+            <tr><td><code>BUG-04</code></td><td>逐个打开所有弹窗组件，断言 document.activeElement 在 .modal 内；在弹窗内聚焦按钮派发 Delete，断言选中节点仍存活且选区不变；派发 Escape，断言弹窗关闭且选区保持不变。</td></tr>
+            <tr><td><code>BUG-05</code></td><td>配置 hide/settext/then 多步动作后删除目标节点，断言 danglingRefs().length === 0 且 runGate 中 links / interactions 均为 pass。</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- ===== 视图：测试门禁 ===== -->
+    <section class="section" id="tests">
+      <div class="sec-head"><div><h2>测试门禁、假绿假红与元数据问题（6 项）</h2><p>这部分不计入 20 项产品 Bug，但直接决定后续每次改代码能否被自动验收保护。</p></div></div>
+      <div class="te-grid">
+        <div class="te-card h-high"><div class="te-top"><span class="te-id">TE-01</span><span class="te-lv">高危</span></div><h3>8 个核心 Electron 验收脚本末尾无条件 app.quit()，断言失败也返回进程退出码 0（假绿门禁）</h3><p>实测运行 verify-ui3.cjs，脚本内部输出 pass:18/20、fail 2，进程退出码却是 0。静态扫描 scripts/*.cjs 末尾 14 行，发现 10 个脚本末尾调用 app.quit() 且未设置 process.exitCode / process.exit，其中属于验收门禁的至少有 verify-ui2.cjs、verify-ui3.cjs、verify-proto-ui.cjs、verify-r9-ui.cjs、verify-r14-run.cjs、verify-r14-ui.cjs、verify-r15-run.cjs、verify-r15-ui.cjs（另两个 audit-r10 / shot-full 属于探针工具）。</p><div class="te-fix"><b>整改建议：</b>封装统一的 `finish(report)`：先把完整 JSON 结果写盘后，用 `app.exit(report.fail &gt; 0 ? 1 : 0)` 退出；CI 或批跑脚本同时检查退出码与落盘 JSON 中的 fail 字段（双保险，防止单进程退出路径绕过断言）。</div></div><div class="te-card h-mid"><div class="te-top"><span class="te-id">TE-02</span><span class="te-lv">中</span></div><h3>verify-ui3.cjs 失败项本身是过期断言：预设总数写死 49（现库 54），“按钮”搜索期望 5 条（现 10 条）</h3><p>与 TE-01 叠加后形成一个荒诞局面：脚本内容判失败（18/20），进程却告诉调用方成功（exit 0）。那 2 项失败也不是产品 Bug：当前预设库明确为 54 个（组件库 UI 徽标也显示 54）；“按钮”关键字命中 10 条符合当前命名（主要/次要/文字/危险/图标/带图标/分段/页码按钮等）。</p><div class="te-fix"><b>整改建议：</b>把期望数量从硬编码 49 改为从 PRESETS.length 读取；搜索断言改为验证“包含预期的核心按钮项且结果均与关键字相关”，不要写死会随新增组件变化的条数。</div></div><div class="te-card h-mid"><div class="te-top"><span class="te-id">TE-03</span><span class="te-lv">中</span></div><h3>verify:form（15 项失败）、verify-table、verify-style-entry、verify-ctl-text 的失败主要是旧选择器/旧样本/缺 fixture 造成的假红</h3><p>逐一排查源码与实测对照：① verify-form.mjs 匹配旧运行时的 ASOAR_INPUT_ID 正则、写死 70KB 体积预算、缺少 legacy 基线 fixture，15 项失败不能折算成 15 个产品 Bug；② verify-table.cjs 在错误步骤/旧 DOM 位置找表格样式下拉，而现表格内置主题在 TablePanel 的 select[data-table-theme]，命名样式走右栏 .style-pop——自写巡检实测 54/54 预设样式下拉与分类严格匹配；③ verify-style-entry.cjs 因旧节点选择器返回 undefined 抛异常；④ verify-ctl-text.cjs 期望某 placeholder 出现省略号截断，实测 clipped:false 且导出 fits:true（文本样本在该宽度下本就不超长，且导出 CSS 已包含 text-overflow:ellipsis 规则）。</p><div class="te-fix"><b>整改建议：</b>清理失效脚本：把 verify-form 对运行时特征的断言更新到当前控件渲染结构，并提供显式 legacy fixture；为样式入口与表格下拉测试使用稳定的 data-* 语义定位符，不依赖 DOM 顺序与 fixed 数量。</div></div><div class="te-card h-mid"><div class="te-top"><span class="te-id">TE-04</span><span class="te-lv">中</span></div><h3>组件能力元数据漂移：workspaceReadme.ts 写 CAPABILITIES.ops = 29，实际 asoard ops 已 41 个（verify:readme 真失败）</h3><p>src/shared/workspaceReadme.ts:25 的 CAPABILITIES.ops = 29 过期，实测 `asoard ops --json` 返回 41 个 op。这个 README 会被自动同步到各 AI 工作目录，导致外部 AI 按“只有 29 个 op”理解工具能力，漏用新 op。同时 verify-workspace-readme 测试自身把 ACTIONS 正则数成了 13 条（实际 ACTIONS=25、TRIGGERS=12，已用 esbuild 在内存里真实 import 验证；PRESETS=54 也正确），所以该脚本既有真实计数漂移、又有测试正则误报。</p><div class="te-fix"><b>整改建议：</b>CAPABILITIES.ops 不要在源码手写死数字，构建/测试时从 ops 注册表推导，或至少在新增 op 的提交检查里做一致性断言；测试侧统计 actions 改为直接 import 注册表对象取 Object.keys(ACTIONS).length，不用正则猜源码。</div></div><div class="te-card "><div class="te-top"><span class="te-id">TE-05</span><span class="te-lv">低</span></div><h3>版本号双轨硬编码：package.json / app:info 为 0.3.1，新建工程 meta.appVersion 仍写死 0.2.3</h3><p>package.json 版本为 0.3.1，Electron 的 app:info 也返回 0.3.1；但 src/model/doc.ts:490 和 src/cli/core/session.ts:40 新建文档时都硬编码 `appVersion: &quot;0.2.3&quot;`。目前 exporter 对 presenter 兼容判断阈值是 `&lt; 0.1.6`，0.2.3 不会触发兼容分支；但外部按 meta.appVersion 追溯文件来源、做版本迁移或统计时会拿到错误版本号。</p><div class="te-fix"><b>整改建议：</b>通过 Vite/esbuild `define` 注入统一 `__APP_VERSION__`（取自 package.json version），渲染层、doc.ts 模板、CLI session 与主进程 app:info 共用同一个版本常量。</div></div><div class="te-card "><div class="te-top"><span class="te-id">TE-06</span><span class="te-lv">归因说明</span></div><h3>R25 唯一失败项（R3 控件层序命中）根因是产品 BUG-01 的输入框 autoW 收缩，不是控件层序算法错</h3><p>verify-r25.mjs:314 的静态 DOM 顺序断言（C3 的控件层排在遮罩 M2 之后）是通过的；运行时脚本 verify-r25-run.cjs:85 取 C3 组根 bounding rect 的几何中心做 elementFromPoint。由于 `input` 预设被 BUG-01 的 autoW 从 320 缩到 96（组根只剩 200），组根中心在 x+100 处，恰好超出输入框右边界 x+96 约 4px（实测中心 613.01，输入框右边界 609.01），加上 .asr-ctl 根 pointer-events:none，鼠标事件落到了下层遮罩 M2（DIV.asr-n，nid=n_qduhtempjs）。反向的“先画控件 C2 后画遮罩 M”命中测试通过，层序方向本身没有问题。</p><div class="te-fix"><b>整改建议：</b>先修 BUG-01 恢复输入框正常默认宽度；同时把 R3 测试命中点改为读取 C3 的 control.boxNodeId 对应输入框元素的 rect 中心，这样测的才是“控件层是否盖住遮罩”，而不是“组根留白处归谁”。</div></div>
+      </div>
+      <div class="panel">
+        <h3 style="margin:0 0 12px;font-size:16px">本次实际跑过的回归套件结果甄别总表</h3>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>测试命令 / 脚本</th><th>实测进程退出码</th><th>脚本输出 / 实测现象</th><th>本次审查判定</th></tr></thead>
+          <tbody>
+            <tr><td><code>npm run typecheck</code></td><td>0</td><td>tsc --noEmit 通过，0 错误</td><td><span class="status-pill ok">真实通过</span></td></tr><tr><td><code>verify:export / verify:proto</code></td><td>0</td><td>导出静态检查通过；原型交互模型 36/36 通过</td><td><span class="status-pill ok">真实通过</span></td></tr><tr><td><code>verify:r14 / r15 / r17（模型侧）</code></td><td>0</td><td>模型测试全部退出码 0</td><td><span class="status-pill ok">真实通过</span></td></tr><tr><td><code>verify:r12:cli / verify:r12:mcp</code></td><td>0</td><td>CLI 与 MCP 主链路 0 退出码</td><td><span class="status-pill ok">真实通过</span></td></tr><tr><td><code>编辑器 / 特性 / UX / 快捷键 / AI / 粘贴 / 表单 UI 既有套件</code></td><td>0</td><td>verify-editor、features、ux、shortcuts、verify-ai-ui、verify-paste-ui、verify-form-ui 通过</td><td><span class="status-pill ok">真实通过</span></td></tr><tr><td><code>verify:proto 之外的 verify:ui3.cjs</code></td><td>0（进程）</td><td>脚本内部 pass:18/20，失败 2 项（预设数 49、按钮数 5 为旧期望）</td><td><span class="status-pill warn">进程假绿 + 断言假红（TE-01/02）</span></td></tr><tr><td><code>verify:form</code></td><td>非 0</td><td>报 15 项失败（旧正则、70KB 体积预算、缺 legacy fixture）</td><td><span class="status-pill warn">假红为主，不代表 15 个产品 Bug（TE-03）</span></td></tr><tr><td><code>verify:readme</code></td><td>非 0</td><td>CAPABILITIES.ops=29 与实际 41 不符；测试正则把 actions 错数成 13（实为 25）</td><td><span class="status-pill bad">真实元数据漂移 + 测试正则误报（TE-04）</span></td></tr><tr><td><code>verify-table.cjs</code></td><td>非 0 / 断言失败</td><td>表格样式下拉找不到预期节点；实测 54/54 下拉分类过滤正确</td><td><span class="status-pill warn">脚本顺序/旧选择器假红</span></td></tr><tr><td><code>verify-style-entry.cjs</code></td><td>异常退出</td><td>旧节点选择器找不到节点，抛 undefined 异常</td><td><span class="status-pill warn">脚本过期（TE-03）</span></td></tr><tr><td><code>verify-ctl-text.cjs</code></td><td>断言失败</td><td>样本 placeholder 实测不超长（clipped:false，导出 fits:true）</td><td><span class="status-pill warn">样本与截断预期过期</span></td></tr><tr><td><code>verify-r14-run.cjs</code></td><td>0（无条件 quit）</td><td>run14.log 8 组运行时结果人工逐条核对均符合预期</td><td><span class="status-pill ok">本次结果真实通过，但退出码机制不可靠（TE-01）</span></td></tr><tr><td><code>verify-r25-run.cjs</code></td><td>非 0</td><td>53 项过 52 项；唯一失败 R3 已归因输入框 autoW 收缩</td><td><span class="status-pill warn">产品 BUG-01 连带触发 + 测试取点方式脆弱（TE-06）</span></td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- ===== 视图：假阳性排除 ===== -->
+    <section class="section" id="excluded">
+      <div class="sec-head"><div><h2>假阳性排除与现象澄清（7 项）</h2><p>深检过程中出现过这些看似异常的表象，经源码与对照实验逐一证伪，避免给后续修复带来误导。</p></div></div>
+      <div class="ex-grid">
+        <div class="ex-card"><div class="ex-head"><span class="ex-code">E-01 已排除</span><span>“原生分组/文本圆角出现 NaN”</span></div><p>第一轮自建脚本用普通对象手工拼节点、漏传 radius，渲染时 Math.round(undefined) 得到 NaN。标准 createNode 会给所有节点默认 radius:0，原生文本实测圆角值为字符串 &quot;0&quot;。只有外部残缺文件删掉必填 radius 才会复现（已单列为低优先级兼容项 BUG-20）。</p></div><div class="ex-card"><div class="ex-head"><span class="ex-code">E-02 已排除</span><span>“草稿根本没有写进 localStorage”</span></div><p>第一轮脚本误读键名 `asoar.docs.v1`（多打了一个 o），而 storage.ts 实际键名是 `asor.docs.v1`（对应 UI 顶部 `asor` 前缀统计）。改用正确键名并结合“继续编辑后标记节点仍在内存”可确认草稿确实被保存和恢复了；真正缺陷是恢复后误标已保存（BUG-02）。</p></div><div class="ex-card"><div class="ex-head"><span class="ex-code">E-03 已排除</span><span>“54 个组件有 12 个缩略图丢失 / 样式下拉过滤失效”</span></div><p>脚本只数了卡片内的 canvas/svg 数量得到 42，忽略了其余 12 张卡片采用 DOM/文字预览，人工读图确认 54 张卡片预览均正常。样式下拉方面，用正确交互顺序实测 54/54 个预设下拉项数与分类条目数完全一致（menuMatches:54）。</p></div><div class="ex-card"><div class="ex-head"><span class="ex-code">E-04 已排除</span><span>“状态栏三个按钮异常变成暗红色”</span></div><p>「展开滚动区 / 显示隐藏层 / 整理与体检」的暗红文字 #b43636 + 淡红底 rgba(229,72,77,0.1) 来自专门的 `.st-loose` 样式（“宽松模式”提示胶囊），属于有意设计的警示语义，不是主题错乱。仅有 10.5px 字号偏小问题已并入 BUG-19。</p></div><div class="ex-card"><div class="ex-head"><span class="ex-code">E-05 已排除</span><span>“工作台底部 localStorage 说明文字被永久裁掉一半”</span></div><p>该容器 `.ws1` 本身是 `overflow-y:auto`（app.css:5448）且可以向下滚动看到完整内容，不是永久裁死。截图里首屏停在滚动起点、底部露出半行，属于滚动容器的边缘状态，顺带可优化内边距但不算独立 Bug。</p></div><div class="ex-card"><div class="ex-head"><span class="ex-code">E-06 已排除</span><span>“AI 面板打开导致画板深色背景消失、画面发白”</span></div><p>干净对照截图显示画面发白且带淡淡文字残影时，画布中央同时存在“正在加载画布引擎…”加载态；待 CanvasKit WASM 引擎就绪后（无论开不开 AI 面板），深蓝色头部、卡片与图表均完整清晰渲染（见下方正向证据图）。属于加载过渡期的视觉观感不佳（建议后续用不透明骨架层替代半透残字叠加），不是 AI 面板弄坏画布填充。</p></div><div class="ex-card"><div class="ex-head"><span class="ex-code">E-07 已排除</span><span>“某次 1440px 截图左栏 Tab 与内容错位 / 窗口控件选择器大小写异常”</span></div><p>一次 AI 面板打开过程中的 1440px 截图出现过瞬态重绘不一致，但在干净独立窗口和 1180/1280 三档复测中均未最小复现，按工程严谨原则不作为产品缺陷上报。另外脚本早期偶发查询与 selector 大小写问题属于测试写法细节，已修正。</p></div>
+      </div>
+    </section>
+
+    <!-- ===== 视图：正向通过项 ===== -->
+    <section class="section" id="passed">
+      <div class="sec-head"><div><h2>组件、页面与导出运行时：确认通过的正向结论</h2><p>问题集中在局部状态与交互契约，不代表整体架构失控。以下是通过实测确认的健康面。</p></div></div>
+      <div class="panel">
+        <div class="tbl-wrap"><table>
+          <thead><tr><th style="width:23%">检查维度</th><th>实测证据与结论</th><th style="width:90px">结果</th></tr></thead>
+          <tbody><tr><td><b>TypeScript 类型检查</b></td><td>npm run typecheck 零错误通过</td><td><span class="status-pill ok">通过</span></td></tr><tr><td><b>原型交互模型</b></td><td>verify:proto 36/36 通过；CLI / MCP 回归（r12）全过</td><td><span class="status-pill ok">通过</span></td></tr><tr><td><b>54 个组件预设全量深检</b></td><td>54/54 插入成功、54/54 选中后右栏属性面板正常渲染、54/54 样式下拉数量与分类严格匹配；issues:[]</td><td><span class="status-pill ok">通过</span></td></tr><tr><td><b>54 预设汇总导出门禁</b></td><td>gate 阻断项为 0；仅有可达性（测试页未连线）、1 个默认隐藏浮窗未挂打开动作、游离色值 3 类非阻断 warn</td><td><span class="status-pill ok">通过</span></td></tr><tr><td><b>汇总导出离线运行时</b></td><td>导出 HTML 281,580 字节；在全新离线窗口打开：5 帧、1 个在场帧、25 个 .asr-ctl 控件根、418 个 [data-nid] 节点、runtimeErrors:[]</td><td><span class="status-pill ok">通过</span></td></tr><tr><td><b>R14 运行时交互（8 组）</b></td><td>passthrough 命中 f2、frameLink 跳 asr-n、coverBox 回起始帧、queue 文本变“已点击 1”、显隐 display:none、transform translate(30px,10px) opacity .4、列表排序 A/B/C、快捷键跳 f2 —— 人工核对全部符合预期</td><td><span class="status-pill ok">通过</span></td></tr><tr><td><b>R25 运行时其余 52 项</b></td><td>组/面板显隐级联与占位层不泄漏、遮罩后画压控件、转场 fixed 浮层与位移收尾、宽/窄视口面板对齐、表格分页与升降序排序、行内上下文动作、多选下拉搜索与 Esc 收起、独立滚动容器 —— 全部通过</td><td><span class="status-pill ok">通过</span></td></tr><tr><td><b>Ajv 2020-12 官方 Schema 校验</b></td><td>docs/as.schema.json 正式编译成功；createDoc 的 mobile / web / blank 三模板及含表格、控件、按钮、浮窗的复杂文档 4/4 全部符合 Schema（ok:true, errors:[]）</td><td><span class="status-pill ok">通过</span></td></tr><tr><td><b>空页面插入保护</b></td><td>新建 0 画板空页后点击组件库不生成任何游离对象（nodesAddedByClick:0），清晰显示提示“先选中一个画板，或在画布上画一个画板，再插入预设组件”</td><td><span class="status-pill ok">通过</span></td></tr><tr><td><b>AI 面板布局与无横向溢出</b></td><td>AI 打开后右栏按设计加宽为 344px（.panel-r.ai-wide），在 1443 / 1282 / 1184 三档内宽下左栏、右栏、顶栏、底栏与文档均无横向溢出（docOverflowX=false）</td><td><span class="status-pill ok">通过</span></td></tr><tr><td><b>运行稳定性与控制台</b></td><td>干净巡检全流程（21 个综合场景）crashErrors:[]、consoleErrors:[]；无渲染进程崩溃与未捕获异常</td><td><span class="status-pill ok">通过</span></td></tr><tr><td><b>既有 UI 验收通过面</b></td><td>verify-editor、features、ux、shortcuts、verify-ai-ui、verify-paste-ui、verify-form-ui 等真窗口套件通过</td><td><span class="status-pill ok">通过</span></td></tr></tbody>
+        </table></div>
+        <div class="pass-figs">
+          <figure class="ev-fig" style="margin:0">
+            <img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/Gj9ebPybgodzYsxJ4c9cytUxnZf" alt="54 预设汇总导出 HTML 离线运行时首屏渲染正常" loading="lazy" />
+            <figcaption>正向证据：54 个预设汇总导出 HTML（281.6 KB）在全新离线窗口打开，首屏持仓画板、卡片、折线与底部 Tab 完整渲染，runtimeErrors 为空。</figcaption>
+          </figure>
+          <figure class="ev-fig" style="margin:0">
+            <img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/WXc4b6w80ojMokxkCzLcFk0NnVb" alt="AI 面板打开后画布完整渲染且无页面横向溢出" loading="lazy" />
+            <figcaption>正向证据：AI 面板打开后的干净完整画布渲染（引擎加载完成后）——深蓝渐变头部、持仓收益与列表全部正常，布局无横向溢出；顶部「设计/原型」断字属于 BUG-11。</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 视图：方法 ===== -->
+    <section class="section" id="method">
+      <div class="sec-head"><div><h2>检查方法、环境基准与安全边界</h2><p>保证结论可复核、测试零污染，也明确本次未覆盖的边界。</p></div></div>
+      <div class="two-col">
+        <div class="panel">
+          <h3 style="margin:0 0 10px;font-size:15px">审查范围与方法</h3>
+          <ul style="margin:0;padding-left:18px;font-size:13px;color:var(--ink2);line-height:1.85">
+            <li><b>源码静态审查：</b>覆盖 src/model（store、doc、presets、control、styleCategories、projectFile、storage、table）、src/export/exporter.ts、src/ui（App、Editor、Workspace、Shell、EditorChrome、Inspector、StylePanel、DataPanel、TidyDialog、common、shortcuts）及 src/styles/app.css。</li>
+            <li><b>既有测试套件回归：</b>运行 typecheck、模型测试、CLI/MCP 测试及 20 余个 Electron 真窗口测试脚本，逐个甄别退出码与真实结果差异。</li>
+            <li><b>两套独立自建 Electron 巡检 + 3 轮定向补证探针：</b>用 esbuild 内存打包模型/导出器注入页面，只读 React Fiber 获取真实 EditorStore，配合真实 DOM click 与 KeyboardEvent 操作。</li>
+            <li><b>导出运行时独立验证：</b>生成离线 HTML 后在全新 BrowserWindow 加载，用 elementFromPoint 与 elementsFromPoint 检查真实鼠标命中层，用 Ajv 2020 校验官方 Schema。</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3 style="margin:0 0 10px;font-size:15px">零污染保障与未覆盖边界</h3>
+          <ul style="margin:0;padding-left:18px;font-size:13px;color:var(--ink2);line-height:1.85">
+            <li><b>业务源码零修改：</b>仓库原本存在大量用户未提交修改，本次审查全程未改动 src/ 任何文件；仅在仓库 .verify/ 目录留下测试日志。</li>
+            <li><b>文件与配置隔离：</b>Electron 巡检全部使用独立 --user-data-dir；拦截主进程 project:save、project:open、export:saveHtml 与 workspace:syncReadme IPC 到内存虚拟盘，未读取或覆盖用户真实 .as 文件。</li>
+            <li><b>构建产物基准：</b>测试加载的 dist（14:12）与 dist-electron（14:13）晚于当时最新源码修改（14:08），即为当前工作区最新代码构建结果。</li>
+            <li><b>未覆盖项：</b>① AI 模型真实联网对话与计划应用（测试环境显示“未连接模型”，AI 面板仅验证布局、静态交互与既有 verify-ai-ui 套件）；② 全新安装包打包覆盖流程（本次仅检查不重新打包）；③ 长时间内存泄漏压测与超大（&gt;50MB）工程压力测试。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer-note">Asoar 组件、页面与交互深度检查报告 · 生成于 2026-12-23 · 所有数值均来自本次实测或源码核对 · 报告为自包含单文件 HTML</div>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+(function(){
+  var state = { pri: 'ALL', cat: 'ALL', q: '' };
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.issue-card'));
+  var search = document.getElementById('issueSearch');
+  var catSel = document.getElementById('issueCat');
+  var chips = Array.prototype.slice.call(document.querySelectorAll('.chip[data-pri]'));
+  var toastTimer = null;
+
+  function toast(msg){
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('on'); }, 2400);
+  }
+
+  function applyFilter(){
+    var shown = 0;
+    var q = state.q.trim().toLowerCase();
+    cards.forEach(function(c){
+      var okP = state.pri === 'ALL' || c.getAttribute('data-pri') === state.pri;
+      var okC = state.cat === 'ALL' || c.getAttribute('data-cat') === state.cat;
+      var okQ = !q || (c.getAttribute('data-search') || '').indexOf(q) !== -1;
+      var visible = okP && okC && okQ;
+      c.style.display = visible ? '' : 'none';
+      if(visible) shown++;
+    });
+    document.getElementById('filterCount').textContent = '当前显示 ' + shown + ' / ' + cards.length + ' 项';
+    document.getElementById('emptyState').style.display = shown === 0 ? 'block' : 'none';
+  }
+
+  chips.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      state.pri = btn.getAttribute('data-pri');
+      chips.forEach(function(b){ b.classList.toggle('active', b === btn); });
+      applyFilter();
+    });
+  });
+  search.addEventListener('input', function(){ state.q = search.value; applyFilter(); });
+  search.addEventListener('keydown', function(e){
+    if(e.key === 'Escape'){ search.value = ''; state.q = ''; applyFilter(); }
+  });
+  catSel.addEventListener('change', function(){ state.cat = catSel.value; applyFilter(); });
+
+  document.getElementById('expandVisible').addEventListener('click', function(){
+    var visibleCards = cards.filter(function(c){ return c.style.display !== 'none'; });
+    var allOpen = visibleCards.every(function(c){ return c.open; });
+    visibleCards.forEach(function(c){ c.open = !allOpen; });
+    document.getElementById('expandVisible').textContent = allOpen ? '展开全部可见' : '收起全部可见';
+  });
+
+  function visibleMeta(){
+    var pri = state.pri, cat = state.cat, q = state.q.trim().toLowerCase();
+    var allMeta = [{"id":"BUG-01","pri":"P1","category":"组件与样式","title":"输入框类预设默认开启 autoW，一插入画布底框就从 320/420px 塌缩到 96/92px","summary":"“输入框”预设标称宽 320px，插入后底框仅 96px；“行内输入框”底框从 420px 缩到 92px。标签仍宽 200px、组根缩为 200/312px，表单视觉比例失衡，可点击区域同步缩小。","locations":["src/model/store.ts:3055-3069","src/model/store.ts:3411-3413","src/model/presets.ts:445-470"],"impact":"这是当前未提交的自适应宽高改动引入的显性组件回归：用户只是想把标准宽度输入框放进表单，得到的却是一个只有约 3 个字宽的窄条，且多个输入框并排/上下排布时长短不一。同时，由于导出运行时 \u003cinput> 覆盖在 boxNodeId 上而组根更宽，点击组根右半部分空白会穿透给下层对象——R25 运行时套件唯一的失败项（R3）正是由此触发，而非控件 z-index 顺序写反。","fix":["取消 store.ts:3059 对 input / input-row 的 defaultAutoW 自动开启，预设插入默认保留设计师给定的 320px / 420px 输入底框宽度。","若产品希望保留 autoW 能力：仅在用户手动打开开关或修改文案时生效，并为输入底框设置合理的最小宽度（例如不小于预设 boxW 或 200px），让组根宽度跟随底框而非标签宽度。","为「组件预设默认插入尺寸快照」补一条模型回归：除显式声明自适应的按钮外，所有输入框预设插入后 boxW 必须等于 prevBoxW。"]},{"id":"BUG-02","pri":"P1","category":"保存与文件","title":"从本地草稿“继续编辑”把未落盘内容伪装成“已保存到 .as”，再次离开不再提示","summary":"有未写入 .as 的修改返回工作台后点「继续编辑」，编辑器把草稿标成 fileDirty=false、savedAt=0，顶栏显示“file-1.as · 已保存 14:29”，再返回工作台直接离开且零确认。","locations":["src/ui/App.tsx:99-111","src/model/store.ts:400","src/ui/EditorChrome.tsx:74"],"impact":"这是本次检查中最危险的数据丢失链路：草稿确认弹窗已经明确警告“继续会丢失这些修改”，但草稿恢复后界面立刻改口说“已保存”，用户据此认为 .as 已写入而放心关闭软件或覆盖打开其它文件，最终磁盘上的 .as 仍是旧版本。","fix":["区分三种状态：磁盘已同步（filePath && !fileDirty && savedAt>0）、仅有本地草稿未写文件（draftOnly 或 fileDirty=true）、从未绑定文件（!filePath）。openLocal 恢复草稿若来自非保存快照，应保留 fileDirty=true 并显示“本地草稿（未写入文件）”。","顶栏不要使用 savedAt || Date.now() 伪造保存时间；savedAt 为 0 时显示“尚未写入文件”或“已打开 · 未修改”。","confirmDiscard / 关窗拦截除了看 fileDirty，还应把“仅存在于 localStorage、未写入绑定 .as 的新修改”纳入判断。"]},{"id":"BUG-03","pri":"P1","category":"保存与文件","title":"输入框聚焦时按 Ctrl+S 只写本地草稿，却提示“已保存到本地”，.as 文件未写入","summary":"焦点在任意 input/textarea 内按 Ctrl+S：主进程保存调用为 0 次、文件脏标记仍为 true、顶栏仍写“未保存到文件”，但画布气泡弹出“已保存到本地”。","locations":["src/ui/shortcuts.ts:151-156","src/ui/shortcuts.ts:220-222","src/model/store.ts:472-478"],"impact":"用户改完属性最常处的状态就是光标还在输入框里，此时习惯性按 Ctrl+S 会收到“已保存”的正反馈。一旦随后直接关窗（若未再触发正确的文件保存确认或误以为已保存）极易丢失 .as 修改。","fix":["输入态 Ctrl+S 同样调用 actions.onSave() 保存到文件（输入框内编辑本身已有单独失焦提交，不应把 Ctrl+S 降级为仅草稿暂存）。","若确需保留“仅写草稿”行为，提示文案必须严格写成“已暂存本地草稿（.as 未保存）”，不能出现模糊的“已保存到本地”。"]},{"id":"BUG-04","pri":"P1","category":"键盘与弹窗","title":"编辑器弹窗键盘隔离失效：Delete 穿透删除背景节点，Esc 穿透改背景状态；整理弹窗按 Esc 关不掉","summary":"通用 Modal 没有初始焦点、焦点陷阱或背景隔离；编辑器快捷键总开关漏了设置、整理与体检、数据集导入弹窗。实测设置弹窗开着时按 Delete 删除了背景选中节点；整理弹窗按 Esc 弹窗未关、背景选区却被清空。","locations":["src/ui/common.tsx:21-49","src/ui/Editor.tsx:110","src/ui/TidyDialog.tsx:49","src/ui/shortcuts.ts:214-219, 364-373"],"impact":"用户打开设置或体检弹窗本意是“不碰画布”，却可能误删正在设计的图层或丢失当前选区/进入状态；Tidy 弹窗则造成“按 Esc 屏幕一闪（选区没了）但弹窗纹丝不动”的强烈失控感。这是桌面编辑器典型的模态框契约破坏。","fix":["在通用 Modal 挂载时保存 previouslyFocusedElement，自动聚焦弹窗内第一个可交互元素（或 .modal 容器设 tabIndex=-1 后聚焦）；监听 keydown 时处理 Tab 焦点陷阱、Escape 时 e.preventDefault() + e.stopPropagation() 并 stopImmediatePropagation，关闭后恢复焦点。","提供统一的 modalOpenCount / useModalScope 信号，所有弹窗（含 TidyDialog、DataPanel 导入弹窗）打开期间统一禁用 useEditorShortcuts；或者快捷键 handler 开头先判断 `e.target.closest(\".modal\") || document.querySelector(\".modal-mask\")`。","让 TidyDialog 直接复用 common.tsx 的 Modal（或接入同一 useModalKeyboard hook），补齐 Escape 关闭、焦点管理与背景 inert。"]},{"id":"BUG-05","pri":"P1","category":"组件与样式","title":"删除被交互引用的目标节点时不联动清理或提示，留下悬空交互并阻断导出","summary":"按钮 B 配了对图层 A 的「隐藏」动作，直接删除图层 A：连线仍残留，danglingRefs 报 1 条，导出 gate 的 links 与 interactions（block 级）失败，必须手动去“整理与体检”清理。","locations":["src/model/store.ts:2046","src/model/store.ts:751","src/model/store.ts:6477"],"impact":"用户在图层树里删一个图层不会意识到后台动作里还引用着它；直到最后一步「导出 HTML」才被门禁硬拦下来，若坏引用数量多，排查成本很高（尤其 show/hide/toggle/settext/setimage/transform/list/float 和 then 后续步骤都可能藏引用）。","fix":["删除节点（deleteSelection / deletePage）前先用 danglingRefs 预演：若删除会产生新悬空引用，弹出非阻断但明确的确认提示“有 N 个交互正在引用该对象，删除时将一并移除相关动作步骤”，确认后同事务调用 pruneDangling()（保证一次 Ctrl+Z 可完整恢复对象与连线）。","若不弹窗自动清理，至少在删除后在画布底部给出可点击的「有 N 条悬空交互，点击清理」提示，而不是等到导出才报错。"]},{"id":"BUG-06","pri":"P2","category":"键盘与弹窗","title":"工作台新建原型弹窗内按 Ctrl+K，焦点逃逸到弹窗外背景搜索框","summary":"在工作台「新建原型」弹窗的名称输入框里按 Ctrl+K，弹窗仍开着，但输入焦点被移到背景顶栏的「搜索本地文件…」输入框。","locations":["src/ui/Workspace.tsx:115-125"],"impact":"键盘用户或习惯用 Ctrl+K 搜索的人会在弹窗未关闭的情况下把焦点移进被遮罩的背景层，接下来输入的文字进入背景搜索框而非新建工程名称，视觉焦点与实际操作对象分离。","fix":"在工作台全局快捷键入口先判断 `document.querySelector(\".modal-mask\")` 非空时直接放行（只让 Modal 自身处理 Esc/Enter）；在输入框 typing 态也不要把 Ctrl+K 劫持到另一个输入框。"},{"id":"BUG-07","pri":"P2","category":"组件与样式","title":"普通分组显示“按钮样式”，可写入 styleId 但外观不变；“新建样式”静默无反应","summary":"无 control/table/presetId/styleCat 的普通 group 被 isStylableNode 判定为不可样式化（false），右栏却仍渲染样式行并回退成 button 分类；点击按钮样式写入 styleId（幽灵绑定），新建样式则直接 return null 且无任何提示。","locations":["src/model/styleCategories.ts:299,324","src/ui/Inspector.tsx","src/ui/StylePanel.tsx:228","src/model/store.ts:5327-5333, 5361-5362"],"impact":"普通分组被套上“按钮样式”标签本身就让分类体系混乱；更隐蔽的是 styleId 被写入后会虚增样式引用计数（“模板样式都有组件在引用”检查被误导），而外观完全不变，用户以为绑了样式生效或新建成功，后续排查样式来源时非常困惑。这与用户正在推行的“上百个原型统一主题样式”目标直接冲突。","fix":["在 Inspector / StyleRow 外层接入 `isStylableNode(node)`：普通 group 不显示组件样式行，或明确提示“普通分组不支持组件样式，请选中组件根节点”。","移除 StylePanel.tsx:228 的 `?? \"button\"` 兜底；bindStyle 在 `!cat` 时与分类不一致一样计入 skipped 并给出提示，绝不写入 styleId。","createStyleFromNode 在 `!cat` 时调用 `showHint(\"该对象不属于可样式化组件，无法据此新建样式\")`，不再静默失败。"]},{"id":"BUG-08","pri":"P2","category":"组件与样式","title":"组件库连续点击同一预设 100% 原位重叠，第二次插入看起来像没反应","summary":"点击插入（不传 at 坐标）固定放在 `frame.y + 24` 与水平居中位置，两次点“主要按钮”生成两个不同 id 的节点，但坐标完全相同（均为 [540, 24]）。","locations":["src/model/store.ts:3020-3024"],"impact":"连续搭一组按钮或表单时，用户点两下只看到画板上有一个组件（后一个严丝合缝盖住前一个），容易以为点击没生效而继续猛点，事后移动最上层才发现底下叠了 3、4 个组件。","fix":"点击插入无 at 坐标时加入级联偏移（例如默认落点叠加 `count % 8 * 24` 的 dx/dy，或检测目标框已被刚插入的同类组件占据时自动向下错开一行），拖放 `at` 落点逻辑保持不变。"},{"id":"BUG-09","pri":"P2","category":"保存与文件","title":"仅切换页面就把 .as 标脏；仅打开查看后返回就改写 updatedAt，污染“按修改时间”排序","summary":"activePageId 存在 doc 里且 setActivePage 调 scheduleSave 把 fileDirty 置 true；flushSave 固定调 saveDoc(doc, true) 刷新 updatedAt，连 openPath 第 76 行注释写着“touch=false”的前一句都在对旧 store 调 flushSave()。","locations":["src/model/store.ts:688-708","src/model/store.ts:458-460","src/model/store.ts:472-478","src/model/storage.ts:71-75","src/ui/App.tsx:74-77"],"impact":"把“视口/当前页状态”“本地草稿缓存写入时间”“用户业务内容修改时间”“磁盘 .as 落盘状态”四件事混在 dirty 与 updatedAt 两个字段里：用户只看了一眼文件就被记录成“刚修改过”，且平白多一次未保存弹窗。","fix":["把 activePageId、视口缩放、选中态等纯 UI 浏览状态与内容修改分离：切换页面只写 localStorage 浏览偏好，不置 fileDirty、不刷新 updatedAt。","saveDoc 的 touch 参数严格对应“内容是否变更”：flushSave（草稿持久化）默认传 touch=false，只有真实编辑操作才在 commit 时更新 doc.meta.updatedAt。openPath 对旧 store 仅在 dirty 时才 flushSave。"]},{"id":"BUG-10","pri":"P2","category":"保存与文件","title":"从磁盘打开已有 .as 后，顶栏把“打开那一刻的当前时钟”显示为“已保存 HH:mm”","summary":"openPath 只调用 next.setFilePath，从未调用 markFileSaved，savedAt 保持 0；顶栏用 `store.savedAt || Date.now()` 兜底，结果“已保存 14:29”恰好就是测试当时的钟表时间。","locations":["src/ui/App.tsx:70-78","src/ui/EditorChrome.tsx:74"],"impact":"刚打开的文件并没有执行过保存动作，却被明确告知“已保存 14:29”。与 BUG-02 叠加后，用户对顶栏保存状态基本失去信任——无论真保存假保存都显示一个看似合理的时间。","fix":"新增显式状态文案：未发生本次会话写入且 fileDirty=false 时显示“已打开 · 与磁盘一致”（或读取文件 mtime 显示“上次修改 HH:mm”），只有真正完成一次 project:save 后才显示“已保存 HH:mm:ss”。"},{"id":"BUG-11","pri":"P2","category":"布局与文案","title":"1180px 级窄宽下浮动工具坞「设计 / 原型」被压成竖排单字断行（开不开 AI 都复现）","summary":"内容宽 1184px 时，“设计”与“原型”按钮宽度只剩约 43.7px，white-space 为 normal，两字换行成竖排，按钮高度被撑到约 39.7px（常规单行约 25px）。AI 面板打开时中央画布进一步缩至 496px，但无 AI 时也同样断字。","locations":["src/styles/app.css:974-981","src/styles/app.css:1007-1009, 5397-5400","src/styles/app.css:5368-5382"],"impact":"“设 / 计”“原 / 型”两行单字破坏专业工具质感，也抬高整个浮动工具坞遮住更多画布上方区域。桌面原型工具的核心用户常有双屏半屏窗口，1180–1280 宽度属于高频场景。","fix":"给 `.mode-tabs button` 加 `white-space: nowrap; flex-shrink: 0;`，给 `.float-dock` 加 `max-width: calc(100% - 32px)`；窗口宽度低于阈值（如中央区 \u003c620px）时把模式按钮的 padding 收紧到 `4px 8px` 或收起为仅图标分段，保证文字永不折行。"},{"id":"BUG-12","pri":"P2","category":"数据与导入","title":"CSV 导入预览用 split(\",\") 数列数，与下方“支持引号内逗号”文案自相矛盾","summary":"导入数据集弹窗顶部写着支持“引号内逗号”，但预览列数用 `l.split(\",\")` 计算，输入 `\"产品A,一期\",100` 被显示为“已识别 3 行 × 3 列”（实际应为 2 列）。","locations":["src/ui/DataPanel.tsx:202"],"impact":"用户一看到自己 2 列的数据被“识别为 3 列”，会误判导入功能不支持引号转义或数据有问题，不敢点「导入」。","fix":"弹窗预览直接复用底层正式导入解析器（与点击「导入」完全同一函数），先解析出二维数组再统计行数与最大列数，确保预览与最终落库结果 100% 一致。"},{"id":"BUG-13","pri":"P3","category":"组件与样式","title":"右栏「旋转」输入框永远写死为 0° 且禁用只读","summary":"节点 rotation 字段为 35 时，右栏位置与尺寸区「旋转」框依然显示 \"0°\"，且 disabled 不可编辑。模型和 Schema 都有 rotation 字段，唯独属性面板没接。","locations":["src/ui/Inspector.tsx:721"],"impact":"若后续通过 CLI/AI（node.update）或主组件实例给节点加了旋转，画布可能有旋转但属性面板显示 0°，也无法在界面里微调回正。当前没有旋转手柄时影响有限，故列为 P3。","fix":"改为 `\u003cNumBox label=\"旋转\" value={node.rotation ?? 0} onChange={(v) => updateNode(node.id, { rotation: v })} />`，或若暂不支持编辑旋转，至少显示真实角度并标注只读原因。"},{"id":"BUG-14","pri":"P3","category":"布局与文案","title":"左侧图标轨「收藏」在编辑器里显示为可用，点击却完全无动作","summary":"工作台上 star（收藏（P1））正常禁用；进入编辑器后 editorOnly 让它变成可点击的高亮可用态，但 Editor 的 onRail 只处理 files/layers/components/data，没有 star 分支。","locations":["src/ui/Shell.tsx:14","src/ui/Editor.tsx"],"impact":"同样标着“P1”未开放能力的「资源」页签在面板内是带 P1 灰徽标的明确占位，而左轨「收藏」给了可点外观却不响应，用户会怀疑软件卡死。","fix":"与左轨其它未开放项保持一致的禁用态（加上 `aria-disabled` 与“规划中”提示），或在 onRail 中跳转到组件库的收藏过滤视图；短期内最省事是禁用。"},{"id":"BUG-15","pri":"P3","category":"布局与文案","title":"按快捷键 I 提示“组件库在右侧面板”，实际「组件」页签在左栏","summary":"快捷键 I 的画布气泡写着“组件库在右侧面板：切到「组件」页签后单击即可插入”，但组件库明明在左栏（与图层/数据/资源并列），右栏只有「属性 / AI」。","locations":["src/ui/shortcuts.ts:294-296"],"impact":"新用户按快捷键求助，却被指到没有「组件」页签的右栏，徒增学习成本。属于一句话即可修好的引导错误。","fix":"把文案改为“组件库在左侧面板：切到「组件」页签后单击即可插入”；更好的做法是按 I 时直接 `onRail(\"components\")` 帮用户切到左栏组件页签并显示气泡确认。"},{"id":"BUG-16","pri":"P3","category":"布局与文案","title":"修改设置里的「显示称呼」后，首页问候变了，左下角头像仍写死为「李」","summary":"把 displayName 设为“王”并保存，工作台主标题变成“下午好，王”，但左侧图标轨底部头像仍显示橙色圆形“李”，title 为“本地用户”。","locations":["src/ui/Shell.tsx:63"],"impact":"个人身份展示前后不一致，视觉上像“把别人的账号和我的设置拼在了一起”。影响虽小，但出现在每次启动的第一屏。","fix":"头像字符取 `settings.displayName.trim().slice(0, 1) || \"李\"`，并通过 store/事件订阅让保存设置后 Shell 立即重渲染（无需刷新窗口）。"},{"id":"BUG-17","pri":"P3","category":"布局与文案","title":"工作台首页快捷键卡列出 F / R / T / Space，但在首页按这些键毫无反应","summary":"右侧「快捷键」卡把 Ctrl N、Ctrl K 与 F（插入画板）、R/T（矩形/文本）、Space（拖动画布）混排在一起，未标注“仅编辑器内生效”；而工作台全局键盘只处理 Ctrl+N/O/K。","locations":["src/ui/Workspace.tsx:113-125","src/ui/Workspace.tsx"],"impact":"新用户在启动台照着快捷键卡练习操作发现一半按键无效，误以为键盘监听坏了。另外顶栏「从模板新建」和「+ 新建原型」都打开同一个新建对话框入口，两个按钮职责区分也不够直观。","fix":"把快捷键卡分为「工作台」（Ctrl N 新建、Ctrl K 搜索、Ctrl O 打开）和「进入编辑器后」（F 画板、R 矩形、T 文字、Space 平移）两组，或在第二组右上角加 10px 说明“编辑器内”；同时让「从模板新建」直接打开模板选择默认 Tab，与「新建原型」（默认空白/最近模板）形成明确差异。"},{"id":"BUG-18","pri":"P3","category":"无障碍与兼容","title":"键盘与读屏可访问性欠账：11 个按钮无可访问名称、8 个开关按钮脱离文字标签、多处纯鼠标点击区","summary":"编辑态可见按钮中有 3 个 14×14 图层折叠 mini 按钮和 8 个 Switch 开关没有 accessible name；Switch 组件只接 on/onChange/disabled 也无法传 aria-label。文档重命名、页面行、组件卡片与图层树项均无 tabindex。","locations":["src/ui/common.tsx:53-61","src/ui/Inspector.tsx"],"impact":"屏幕阅读器读这 8 个开关只会念“按钮，已按下/未按下”，用户不知道是什么开关；纯键盘用户无法切页、选中图层或重命名文档。对于内部金融平台产品团队自身长期使用的工具，键盘效率与无障碍值得补齐。","fix":["给 Switch 增加必填/推荐的 `label` 或 `ariaLabel` 属性并渲染 `aria-label={label}`；8 个调用处传入对应的“自适应宽度”等文字。","图层折叠 `mini` 按钮补 `aria-label={expanded ? \"收起子图层\" : \"展开子图层\"}`；NumBox / 属性行使用 `\u003clabel>` 包裹或传 aria-label。","给 `.page-row`、`.lay`、文档名 `.nm` 加 `tabIndex={0}` 与 `onKeyDown`（Enter 选中/重命名，图层树上下键移动）。"]},{"id":"BUG-19","pri":"P3","category":"无障碍与兼容","title":"大量辅助与标签文字低于 11px（9–10.5px），中文阅读负担偏重","summary":"工作台标签 9.5px、模板副标题 9px、状态框 10px、状态栏宽松胶囊 10.5px；编辑器组件徽标实测 8.5px、分类/标签 9–10.5px。中文小字号在 100%/125% 缩放下笔画发虚。","locations":["src/styles/app.css:5515-5527","src/styles/app.css:5810-5832","src/styles/app.css:4335-4345"],"impact":"页面信息密度看似高，但小字标签长时间阅读容易疲劳，低分屏或外接显示器缩放不匹配时尤其明显。","fix":"建立最小字号令牌：正文/标签 ≥12px，辅助说明 ≥11px，仅非关键装饰徽标可保留 10px；把 `.ws1-label`、`.tpl-row small`、`.stat-box` 统一上调 1–1.5px 并微调行高（不会造成已验证的横向溢出）。"},{"id":"BUG-20","pri":"P3","category":"无障碍与兼容","title":"残缺/外部 .as 缺 radius 字段时解码不补默认值，右栏圆角显示 NaN 而门禁照常通过","summary":"docs/as.schema.json 把 radius 列为 SceneNode 必填字段，但 decodeProject 的 validateProjectDoc 只校验顶层 5 个字段，不补齐节点缺省值。删除一个矩形的 radius 后文件能打开，右栏圆角输入框变成 \"NaN\"。","locations":["src/model/projectFile.ts:38-55","docs/as.schema.json ($defs.SceneNode.required)","src/ui/Inspector.tsx:46"],"impact":"手改 JSON 的工程或早期外部脚本生成的残缺 `.as` 一旦进来，属性面板出现 NaN 容易让人误以为整个文件损坏；且编辑器内部后续若有对 radius 做数学运算的路径可能把 NaN 扩散进模型。","fix":"在 decodeProject 或 `new EditorStore(doc)` 的迁移入口对节点统一执行默认值归一（复用 createNode 默认表：radius ?? 0、rotation ?? 0、opacity ?? 1、visible ?? true 等）；NumBox 增加防御 `Number.isFinite(value) ? Math.round(value) : 0`。不必为此放开顶层严格校验。"}];
+    return allMeta.filter(function(m){
+      var okP = pri === 'ALL' || m.pri === pri;
+      var okC = cat === 'ALL' || m.category === cat;
+      var okQ = !q || (m.id + ' ' + m.title + ' ' + m.summary + ' ' + m.locations.join(' ')).toLowerCase().indexOf(q) !== -1;
+      return okP && okC && okQ;
+    });
+  }
+
+  document.getElementById('copyVisible').addEventListener('click', function(){
+    var list = visibleMeta();
+    var text = 'Asoar 深度检查筛选结果（共 ' + list.length + ' 项）\n\n' + list.map(function(m){
+      return m.id + ' [' + m.pri + '·' + m.category + '] ' + m.title + '\n位置：' + m.locations.join('；') + '\n摘要：' + m.summary;
+    }).join('\n\n');
+    var done = function(){ toast('已复制 ' + list.length + ' 条问题摘要'); };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done).catch(function(){ fallbackCopy(text); done(); });
+    } else { fallbackCopy(text); done(); }
+  });
+  function fallbackCopy(text){
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch(e) {}
+    document.body.removeChild(ta);
+  }
+
+  document.getElementById('downloadJson').addEventListener('click', function(){
+    var blob = new Blob([JSON.stringify(visibleMeta(), null, 2)], { type: 'application/json;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = 'asoar-audit-issues-' + new Date().toISOString().slice(0,10) + '.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+    toast('已开始下载当前筛选的 JSON 问题清单');
+  });
+
+  // 锚点跳转自动展开目标问题卡
+  Array.prototype.forEach.call(document.querySelectorAll('.jump-bug'), function(a){
+    a.addEventListener('click', function(){
+      var id = a.getAttribute('data-target');
+      var target = document.getElementById(id);
+      if(target){
+        state.pri = 'ALL'; state.cat = 'ALL'; state.q = '';
+        search.value = ''; catSel.value = 'ALL';
+        chips.forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-pri') === 'ALL'); });
+        applyFilter();
+        target.open = true;
+      }
+    });
+  });
+  if(location.hash){
+    var h = document.getElementById(location.hash.slice(1));
+    if(h && h.tagName === 'DETAILS') h.open = true;
+  }
+
+  // 打印前展开全部卡片，打印后恢复
+  var prevOpen = [];
+  window.addEventListener('beforeprint', function(){
+    prevOpen = cards.map(function(c){ return c.open; });
+    cards.forEach(function(c){ c.style.display = ''; c.open = true; });
+  });
+  window.addEventListener('afterprint', function(){
+    cards.forEach(function(c, i){ c.open = prevOpen[i]; });
+    applyFilter();
+  });
+
+  // 侧边导航 active 高亮
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav-link'));
+  var secs = navLinks.map(function(a){ return document.querySelector(a.getAttribute('href')); }).filter(Boolean);
+  if('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(en.isIntersecting){
+          navLinks.forEach(function(a){ a.classList.toggle('active', a.getAttribute('href') === '#' + en.target.id); });
+        }
+      });
+    }, { rootMargin: '-10% 0px -75% 0px' });
+    secs.forEach(function(s){ io.observe(s); });
+  }
+})();
+</script>
+</body>
+</html>

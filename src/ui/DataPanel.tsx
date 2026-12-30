@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { EditorStore } from '../model/store';
 import type { Dataset, DatasetField, DatasetFieldType } from '../model/types';
-import { DATASET_MAX_ROWS } from '../model/dataset';
+import { DATASET_MAX_ROWS, parseMatrix } from '../model/dataset';
 import { useStoreVersion } from '../model/useStore';
 import { Icon } from './Icon';
 import { Modal, Switch } from './common';
@@ -198,8 +198,11 @@ function ImportDialog({ store, onClose, onDone }: { store: EditorStore; onClose:
   useEffect(() => {
     window.setTimeout(() => ref.current?.focus(), 30);
   }, []);
-  const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n').filter((l) => l.trim() !== '');
-  const cols = lines.length ? Math.max(...lines.map((l) => (l.includes('\t') ? l.split('\t').length : l.split(',').length))) : 0;
+  // 与真正导入共用同一个解析器（parseMatrix 支持引号内逗号 / 引号内换行 / CRLF / BOM），
+  // 预览的行列数才与导入结果一致；旧实现用 split(',') 会把 "广州,华信" 算成两列。
+  const matrix = parseMatrix(text);
+  const rowsCount = matrix.length;
+  const cols = matrix.reduce((m, r) => Math.max(m, r.length), 0);
   return (
     <Modal title="导入数据集" onClose={onClose} width={560}>
       <div className="dp-import">
@@ -209,7 +212,7 @@ function ImportDialog({ store, onClose, onDone }: { store: EditorStore; onClose:
         </label>
         <label className="dp-i-row start-line">
           <span>首行为表头</span>
-          <Switch on={header} onChange={setHeader} />
+          <Switch on={header} onChange={setHeader} label="首行为表头" />
         </label>
         <textarea
           ref={ref}
@@ -219,7 +222,7 @@ function ImportDialog({ store, onClose, onDone }: { store: EditorStore; onClose:
           onChange={(e) => setText(e.target.value)}
         />
         <div className="dp-import-hint">
-          已识别 {lines.length} 行 × {cols} 列{lines.length > DATASET_MAX_ROWS ? `；超出上限，只取前 ${DATASET_MAX_ROWS} 行` : ''}
+          已识别 {rowsCount} 行 × {cols} 列{rowsCount > DATASET_MAX_ROWS ? `；超出上限，只取前 ${DATASET_MAX_ROWS} 行` : ''}
           <span>· 支持 Tab / 逗号 / 引号内逗号 / CRLF / BOM</span>
         </div>
         <div className="dp-import-actions">

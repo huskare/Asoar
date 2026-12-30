@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar · 0.4.0 发版说明（含版本号单一来源）</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;--violet:#6b4bd8;--violetbg:#efeafc;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;-webkit-font-smoothing:antialiased}
+  .page{max-width:1080px;margin:0 auto;padding:34px 24px 90px}
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,170,255,.24),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9db4dd}
+  .hero h1{margin:10px 0 12px;font-size:28px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:780px;font-size:14.5px;color:#cdd9ec}
+  .hero p b{color:#fff}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+  code,pre{font-family:"Cascadia Mono",Consolas,"Courier New",monospace}
+  code{background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12.5px}
+  .hero code{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.18);color:#e7eeff}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute)}
+  .kpi.ok b{color:var(--ok)}
+  @media (max-width:860px){.kpis{grid-template-columns:1fr 1fr}}
+  h2{font-size:19px;margin:40px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:12.5px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  .lead{color:var(--mute);margin:0 0 14px;font-size:13.5px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+  .card+.card{margin-top:12px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  tr:last-child td{border-bottom:0}
+  .pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}
+  .ok{background:var(--okbg);color:var(--ok)}
+  .new{background:var(--brand);color:#fff}
+  .foot{margin-top:34px;padding:16px 20px;border-radius:14px;background:#fff;border:1px dashed #c8d3ea;font-size:13px;color:var(--ink2)}
+  .foot b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hero">
+    <div class="eyebrow">Asoar · 0.4.0 发版说明 · 2026-12-24</div>
+    <h1>升到 0.4.0：六轮未发布一次发出 + 版本号单一来源</h1>
+    <p>12-16 之后把版本号停在 0.3.1 的是「发版才手动改」的惯例；这次先用 <code>npm run bump</code> 把 12-21 ~ 12-24 累计的 <b>6 轮「未发布」</b>合并成 <b>0.4.0</b>，再把版本号改成<b>只看 package.json 一处</b>，并重打 EXE + ZIP。</p>
+    <div class="hint">0.3.1 → 0.4.0 · CHANGELOG 合并 6 轮 · EXE 100.9 MB / ZIP 130.6 MB · 已校验版本 + 冒烟启动</div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi ok"><b>0.3.1 → 0.4.0</b><span>package.json + CHANGELOG + 包内 VersionInfo 一致</span></div>
+    <div class="kpi ok"><b>5 处 → 1 处</b><span>硬编码版本字面量全部改读 APP_VERSION</span></div>
+    <div class="kpi ok"><b>verify:version 5/5</b><span>新增 · 另有 verify:readme 15/15、r12 25/25</span></div>
+    <div class="kpi ok"><b>EXE + ZIP 齐</b><span>每次都出安装版与绿色版（含 0.4.0 改动）</span></div>
+  </div>
+
+  <h2><span class="no">1</span>这版 0.4.0 里有什么（6 轮「未发布」合并）</h2>
+  <div class="card">
+    <table>
+      <tr><th style="width:210px">轮次</th><th>主要内容</th></tr>
+      <tr><td>第二十八轮 · README 升级（12-24）</td><td>AI 工作目录 README 模板重做（9 节）、内容比对刷新、能力计数读注册表</td></tr>
+      <tr><td>第二十六轮 · 批次 A + B（12-23）</td><td>缺陷止血 9 项 + 观感与无障碍 10 项</td></tr>
+      <tr><td>编辑器内 AI 助手（12-22）</td><td>右栏 ✦ AI 页签、变更计划卡、OpenAI 兼容接入</td></tr>
+      <tr><td>第二十四轮 · README 自动维护（12-22）</td><td>README / AGENTS 分工、启动自动同步、设置页开关</td></tr>
+      <tr><td>第二十三轮 · 按钮控件（12-21）</td><td>第 10 类控件 button：变体 / 尺寸 / 图标 / 提交 / 按钮组</td></tr>
+      <tr><td>控件能力第二轮 · 方案 C 全量（12-21）</td><td>控件类型扩展、表单能力、预设 41 → 54 等</td></tr>
+    </table>
+  </div>
+
+  <h2><span class="no">2</span>版本号单一来源 + bump 脚本</h2>
+  <div class="card">
+    <table>
+      <tr><th style="width:250px">改动</th><th>说明</th></tr>
+      <tr><td>新增 <code>src/shared/version.ts</code></td><td>从 <code>package.json</code> 读 <code>APP_VERSION</code>（构建时内联）；替换 5 处硬编码：CLI <code>--version</code>、MCP <code>SERVER_INFO</code>、<code>asr://schema/op</code>、CLI 新建文档 <code>meta.appVersion</code>、空白文档模板 <code>meta.appVersion</code>；verify 的 mock 版本号也改读 package.json</td></tr>
+      <tr><td>新增 <code>npm run bump -- &lt;…&gt;</code></td><td><code>scripts/bump-version.mjs</code>：改 package.json.version，并把 CHANGELOG 顶部连续的「未发布」合并成 <code>## &lt;新版本&gt; — &lt;日期&gt;</code>（各轮变 <code>###</code> 小标题，正文保留）；支持 <code>patch / minor / major / x.y.z</code>、<code>--date</code>、<code>--dry</code>、<code>--no-changelog</code></td></tr>
+      <tr><td>新增 <code>npm run verify:version</code></td><td><code>scripts/verify-version.mjs</code> 5 条：package.json ↔ CHANGELOG 发版标题 ↔ <code>asoard version</code> / <code>--version</code> / <code>-v</code> ↔ <code>asoard ops --json</code> ↔ 新建文档 appVersion + list；并扫 <code>src/</code>、<code>electron/</code> 不得写死当前版本号</td></tr>
+      <tr><td>顺手修 CLI bug</td><td><code>asoard --version</code> 与 <code>asoard -v</code> 之前落进 help（打印了整段帮助文本）——现在都正确输出 <code>{ name, version, node }</code></td></tr>
+      <tr><td>规范落点</td><td><code>README.md</code>（发版命令 + 验证列表）、<code>AGENTS.md</code>（版本号约定：只在发版改、只改 package.json 一处）</td></tr>
+    </table>
+  </div>
+
+  <h2><span class="no">3</span>验证结果</h2>
+  <div class="card">
+    <table>
+      <tr><th style="width:250px">检查</th><th style="width:100px">结果</th><th>说明</th></tr>
+      <tr><td><code>npm run typecheck</code></td><td><span class="pill ok">通过</span></td><td>tsc --noEmit（0.4.0）</td></tr>
+      <tr><td><code>verify:version</code></td><td><span class="pill ok">5/5</span></td><td>含源码无硬编码当前版本号</td></tr>
+      <tr><td><code>verify:readme</code></td><td><span class="pill ok">15/15</span></td><td>随版本号 0.4.0 运行；plan.json 实跑通过</td></tr>
+      <tr><td><code>verify:readme:ui</code></td><td><span class="pill ok">5/5</span></td><td>真实 Electron 设置页 / 自动同步</td></tr>
+      <tr><td><code>verify:r12:cli</code> · <code>verify:r12:mcp</code></td><td><span class="pill ok">15/15 · 10/10</span></td><td>CLI / MCP 协议未受影响</td></tr>
+      <tr><td>包内核对（app.asar）</td><td><span class="pill ok">通过</span></td><td>package.json 版本 0.4.0；main.cjs 含 <code>20261224-1</code> / <code>capabilitiesFromSource</code>；渲染层 bundle 含 <code>0.4.0</code>；<code>dist-electron/asoard.cjs</code> 在包内</td></tr>
+      <tr><td>版本资源（VersionInfo）</td><td><span class="pill ok">0.4.0</span></td><td>安装包 EXE 与 ZIP 内 Asoar.exe 的 ProductVersion / FileVersion 均为 0.4.0</td></tr>
+      <tr><td>SHA256 比对</td><td><span class="pill ok">一致</span></td><td>交付目录与打包输出目录同文件</td></tr>
+      <tr><td>ZIP 冒烟</td><td><span class="pill ok">通过</span></td><td>解压启动，CDP 取到 page「Asoar」= <code>asr://app/index.html</code></td></tr>
+    </table>
+  </div>
+
+  <h2><span class="no">4</span>交付文件</h2>
+  <div class="card">
+    <table>
+      <tr><th style="width:420px">文件</th><th>说明</th></tr>
+      <tr><td><code>installer-build/Asoar-Setup-0.4.0-x64.exe</code></td><td>安装版（100.9 MB，未签名，首次运行需 SmartScreen「更多信息 → 仍要运行」）；装前先关掉运行中的 Asoar</td></tr>
+      <tr><td><code>installer-build/Asoar-0.4.0-win-x64.zip</code></td><td>绿色版（130.6 MB，解压即用）</td></tr>
+      <tr><td><code>installer-build/archive/</code></td><td>旧的 0.3.1 成品已移入归档</td></tr>
+    </table>
+  </div>
+
+  <div class="foot">
+    <b>两点提示：</b>① <code>installer-build/win-unpacked</code> 这个 0.3.1 的旧目录被系统句柄占用删不掉（不影响交付，交付的是上面 EXE / ZIP 两个文件）——重启后可删。<br/>
+    ② 装好 0.4.0 首次启动会把 <code>X:\OTC-项目\原型-Asoar\README.md</code> 的标记从 <code>v=0.4.0 t=20261224-1</code> 保持一致（内容一致则不变，不碰 mtime）。
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asoar 浮窗组件 · 设计图与效果方案</title>
+<style>
+  :root{
+    --bg:#101214; --surface:#181b1e; --surface-2:#1f2327; --line:#343a41;
+    --text:#f1ece4; --muted:#a8a29a; --faint:#7b7d80;
+    --accent:#ff6b2c; --accent-soft:rgba(255,107,44,.14);
+    --mock-bg:#f4f6fa; --mock-surface:#fff; --mock-ink:#141a26;
+    --mock-muted:#6b7789; --mock-line:#e3e8f0; --mock-brand:#3e6be0;
+    --mono:"JetBrains Mono","Cascadia Mono","Consolas",ui-monospace,monospace;
+    --sans:"Source Han Sans SC","Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;
+    --sp-1:4px;--sp-2:8px;--sp-3:16px;--sp-4:24px;--sp-5:40px;--sp-6:64px;
+    --shadow-2:0 8px 28px rgba(0,0,0,.32); --shadow-3:0 24px 64px rgba(0,0,0,.46);
+    --ease:cubic-bezier(.16,1,.3,1);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
+    font-size:14px;line-height:1.7;-webkit-font-smoothing:antialiased;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:radial-gradient(60rem 34rem at 92% -8%,rgba(255,107,44,.13),transparent 62%),
+               radial-gradient(46rem 30rem at -6% 24%,rgba(62,107,224,.14),transparent 58%);
+  }
+  body::after{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.045;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  main,header,footer{position:relative;z-index:1}
+  .wrap{max-width:1240px;margin:0 auto;padding:0 32px}
+
+  /* ---------- 头部 ---------- */
+  .site-head{padding:64px 0 40px;border-bottom:1px solid var(--line)}
+  .kicker{font:700 12px/1 var(--mono);letter-spacing:.18em;color:var(--accent);text-transform:uppercase}
+  h1{font:700 clamp(44px,7vw,78px)/1.02 var(--mono);letter-spacing:-.045em;margin:18px 0 12px}
+  h1 span{display:block;font-size:.3em;letter-spacing:.24em;color:var(--muted);margin-top:12px;font-weight:500}
+  .lede{max-width:720px;font-size:16px;color:var(--muted);line-height:1.8;margin:0}
+  .meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}
+  .chip{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font:500 11px/1.4 var(--mono);color:var(--muted);background:var(--surface)}
+  .chip.hot{border-color:#ff6b2c66;color:#ffb18a;background:var(--accent-soft)}
+
+  /* ---------- 章节 ---------- */
+  section{padding:52px 0;border-bottom:1px solid var(--line)}
+  .sec-head{display:flex;align-items:baseline;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+  .sec-no{font:700 12px/1 var(--mono);color:var(--accent);letter-spacing:.1em}
+  h2{font:700 clamp(22px,3vw,32px)/1.2 var(--mono);letter-spacing:-.03em;margin:0}
+  .sec-sub{color:var(--muted);font-size:13px;margin-left:auto;max-width:460px;text-align:right}
+  .arch-svg{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:14px;background:#131619}
+
+  /* ---------- 属性表 ---------- */
+  .spec-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:24px}
+  .card h3{font:700 15px/1.4 var(--mono);margin:0 0 18px;letter-spacing:-.01em}
+  table.spec{width:100%;border-collapse:collapse;font-size:13px}
+  table.spec th,table.spec td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  table.spec th{color:var(--muted);font-weight:500;width:38%}
+  table.spec code{font:500 12px/1.5 var(--mono);color:#ffd39b}
+  table.spec td:first-child code{color:#9ecbff}
+  pre{
+    margin:0;background:#0d0f11;border:1px solid var(--line);border-radius:10px;padding:18px;
+    font:12px/1.65 var(--mono);color:#d7d2c8;overflow:auto;white-space:pre;
+  }
+  pre .cm{color:#6f7880}.key{color:#9ecbff}.str{color:#ffd39b}
+  .note{margin-top:16px;color:var(--muted);font-size:12.5px}
+  .note strong{color:var(--text)}
+
+  /* ---------- 效果演示 ---------- */
+  .demo-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+  .stage{
+    position:relative;min-height:560px;overflow:hidden;border-radius:14px;
+    border:1px solid var(--line);background:var(--mock-bg);color:var(--mock-ink);
+    box-shadow:var(--shadow-2);
+  }
+  .app-top{
+    height:54px;background:#fff;border-bottom:1px solid var(--mock-line);
+    display:flex;align-items:center;justify-content:space-between;padding:0 20px;
+  }
+  .app-top strong{font-size:15px;letter-spacing:.01em}
+  .app-top .who{display:flex;align-items:center;gap:9px;color:var(--mock-muted);font-size:12px}
+  .avatar{width:26px;height:26px;border-radius:50%;background:var(--mock-brand);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+  .app-body{padding:22px}
+  .page-title{font-size:21px;font-weight:700;margin:0 0 4px;letter-spacing:-.02em}
+  .page-desc{color:var(--mock-muted);font-size:12px;margin:0 0 18px}
+  .filters{display:flex;gap:10px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+  .fake-input{
+    height:36px;min-width:170px;background:#fff;border:1px solid #dde4ee;border-radius:8px;
+    display:flex;align-items:center;padding:0 12px;color:#9aa5b8;font-size:12px;
+  }
+  .btn{
+    border:0;border-radius:8px;min-height:38px;padding:0 16px;font:600 13px/1 var(--sans);
+    cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  }
+  .btn:focus-visible,.seg button:focus-visible,.switch input:focus-visible+.track,.row-link:focus-visible,.float-x:focus-visible{
+    outline:2px solid var(--accent);outline-offset:2px
+  }
+  .btn-primary{background:var(--mock-brand);color:#fff;box-shadow:0 4px 12px rgba(62,107,224,.25)}
+  .btn-primary:hover{background:#335cd0}
+  .btn-ghost{background:#eef2f8;color:var(--mock-ink)}
+  .btn-ghost:hover{background:#e4eaf5}
+  .mock-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--mock-line);border-radius:10px;overflow:hidden;font-size:12px}
+  .mock-table th{background:#f4f6fa;color:#6b7789;font-weight:600;text-align:left;padding:11px 14px;border-bottom:1px solid var(--mock-line)}
+  .mock-table td{padding:12px 14px;border-bottom:1px solid #edf1f8}
+  .mock-table tr:last-child td{border-bottom:0}
+  .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600}
+  .badge.green{background:#e7f7f0;color:#0e9f6e}.badge.blue{background:#eaf0ff;color:#3e6be0}.badge.amber{background:#fff6e6;color:#a8700a}
+  .row-link{background:none;border:0;color:var(--mock-brand);font:600 12px/1 var(--sans);cursor:pointer;padding:6px 4px;min-height:32px}
+  .row-link:hover{text-decoration:underline}
+  .money{font-variant-numeric:tabular-nums;font-weight:600}
+
+  /* 浮层 */
+  .float-mask{
+    position:absolute;inset:0;z-index:40;background:rgba(20,26,38,.45);
+    opacity:0;visibility:hidden;transition:opacity 220ms ease,visibility 0s linear 220ms;
+  }
+  .float-mask.is-open{opacity:1;visibility:visible;transition:opacity 220ms ease}
+  .float-panel{
+    position:absolute;left:50%;top:50%;width:min(560px,calc(100% - 40px));
+    --bx:-50%;--by:-50%;--closed-dy:16px;--closed-scale:.96;--dur:240ms;
+    z-index:50;background:#fff;border-radius:14px;box-shadow:0 24px 64px rgba(20,26,38,.3);
+    opacity:0;visibility:hidden;pointer-events:none;
+    transform:translate(calc(var(--bx) + 0px),calc(var(--by) + var(--closed-dy))) scale(var(--closed-scale));
+    transition:opacity var(--dur) ease,transform var(--dur) var(--ease),visibility 0s linear var(--dur);
+    color:var(--mock-ink);
+  }
+  .float-panel.is-open{
+    opacity:1;visibility:visible;pointer-events:auto;
+    transform:translate(var(--bx),var(--by)) scale(1);
+    transition:opacity var(--dur) ease,transform var(--dur) var(--ease),visibility 0s;
+  }
+  .float-panel.topmost{z-index:90}
+  .float-panel.pos-bottom{left:50%;top:auto;bottom:20px;--bx:-50%;--by:0%}
+  .float-panel.pos-topright{left:auto;right:20px;top:20px;--bx:0%;--by:0%}
+  .float-panel.anim-none,.float-panel.anim-fade{--closed-dy:0px;--closed-scale:1}
+  .float-panel.anim-slide-up{--closed-dy:44px;--closed-scale:1}
+  .float-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 18px;border-bottom:1px solid var(--mock-line);background:#fbfcfe;border-radius:14px 14px 0 0;
+  }
+  .float-head strong{font-size:14px}
+  .float-head small{display:block;color:var(--mock-muted);font-size:11px;font-weight:400}
+  .float-x{
+    width:32px;height:32px;border:0;border-radius:8px;background:#eef2f8;color:var(--mock-muted);
+    font-size:18px;line-height:1;cursor:pointer
+  }
+  .float-x:hover{background:#e3e9f4;color:var(--mock-ink)}
+  .float-body{padding:16px 18px}
+  .float-tools{display:flex;gap:8px;margin-bottom:12px}
+  .float-tools .fake-input{height:30px;min-width:0;flex:1}
+  .float-table{width:100%;border-collapse:collapse;font-size:11px;border:1px solid var(--mock-line)}
+  .float-table th{background:#f4f6fa;color:#6b7789;text-align:left;padding:8px 10px;border-bottom:1px solid var(--mock-line)}
+  .float-table td{padding:8px 10px;border-bottom:1px solid #edf1f8}
+  .float-table tr:last-child td{border-bottom:0}
+  .float-foot{display:flex;justify-content:flex-end;gap:10px;padding:12px 18px;border-top:1px solid var(--mock-line);background:#fbfcfe;border-radius:0 0 14px 14px}
+  .float-foot .btn{min-height:34px;font-size:12px}
+  .toast{
+    position:absolute;right:20px;bottom:20px;z-index:60;background:#141a26;color:#fff;
+    border-radius:8px;padding:10px 14px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.24);
+    opacity:0;transform:translateY(8px);pointer-events:none;transition:.22s var(--ease)
+  }
+  .toast.show{opacity:1;transform:none}
+  .stage.edit-mode .float-panel:not(.is-open){
+    visibility:visible;opacity:.3;pointer-events:none;transition:none;
+    outline:2px dashed var(--mock-brand);outline-offset:3px;
+  }
+  .stage.edit-mode .float-panel:not(.is-open)::after{
+    content:"浮窗 · 默认隐藏（编辑态可见）";position:absolute;top:-27px;left:0;
+    background:var(--mock-brand);color:#fff;font:600 10px/1.4 var(--sans);
+    padding:4px 9px;border-radius:5px;white-space:nowrap
+  }
+
+  /* 属性面板 */
+  .props{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;position:sticky;top:16px}
+  .props h3{font:700 14px/1.4 var(--mono);margin:0 0 4px}
+  .props .hint{color:var(--faint);font-size:11px;margin:0 0 16px}
+  .field{margin-bottom:16px}
+  .field>label,.field .lbl{display:block;font:600 11px/1.4 var(--mono);color:var(--muted);letter-spacing:.06em;margin-bottom:8px}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#0f1214;border:1px solid var(--line);border-radius:9px;padding:4px}
+  .seg button{
+    border:0;background:transparent;color:var(--muted);cursor:pointer;border-radius:6px;
+    min-height:32px;font:600 11px/1 var(--sans)
+  }
+  .seg button.active{background:var(--accent);color:#fff}
+  select{
+    width:100%;min-height:36px;background:#0f1214;color:var(--text);border:1px solid var(--line);
+    border-radius:8px;padding:0 10px;font:13px/1 var(--sans)
+  }
+  .switch{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer;font-size:12.5px;color:var(--text)}
+  .switch input{position:absolute;width:1px;height:1px;opacity:0}
+  .track{position:relative;flex:0 0 auto;width:38px;height:22px;border-radius:11px;background:#2c3238;border:1px solid #414950;transition:.18s}
+  .track::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#98a0a8;transition:.18s var(--ease)}
+  .switch input:checked+.track{background:var(--accent-soft);border-color:var(--accent)}
+  .switch input:checked+.track::after{transform:translateX(16px);background:var(--accent)}
+  .props-actions{display:flex;gap:8px;margin:18px 0 14px}
+  .props-actions .btn{flex:1;min-height:40px}
+  .btn-dark{background:var(--accent);color:#1b1009}
+  .btn-dark:hover{background:#ff8550}
+  .btn-line{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .btn-line:hover{border-color:var(--muted)}
+  pre.state{font-size:10.5px;line-height:1.5;background:#0d0f11;max-height:190px;overflow:auto}
+
+  /* ---------- 落地清单 ---------- */
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  ul.check{list-style:none;padding:0;margin:0}
+  ul.check li{position:relative;padding:9px 0 9px 26px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+  ul.check li::before{content:"→";position:absolute;left:2px;color:var(--accent);font:700 12px/1.7 var(--mono)}
+  ul.check li b{color:var(--text);font-weight:600}
+  .files{font:12px/1.9 var(--mono);color:#9ecbff}
+  .files span{color:var(--faint)}
+  footer{padding:38px 0 60px;color:var(--faint);font-size:12px}
+  footer b{color:var(--muted)}
+
+  @media (max-width:980px){
+    .wrap{padding:0 20px}
+    .spec-grid,.demo-grid,.split{grid-template-columns:1fr}
+    .props{position:static}
+    .sec-sub{margin-left:0;text-align:left;max-width:none}
+    .stage{min-height:520px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition-duration:.01ms!important;scroll-behavior:auto}
+  }
+</style>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <div class="kicker">Asoar · Component Proposal · v0.1</div>
+    <h1>浮窗<span>FLOATING WINDOW</span></h1>
+    <p class="lede">给 Asoar 补一个真正能装东西的浮窗：和表格、控件一样待在画板里直接编辑，默认隐藏，由按钮或表格操作列触发；位置、遮罩、层级、关闭方式都作为可检查的属性写进 <code>.as</code>，预览和导出同源执行。</p>
+    <div class="meta-row">
+      <span class="chip hot">待确认 · 未动源码</span>
+      <span class="chip">方案 A：同画板浮窗容器</span>
+      <span class="chip">兼容现有 openmodal</span>
+      <span class="chip">2026-12-17</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ============ 01 设计图 ============ -->
+  <section id="design">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="sec-no">01</span>
+        <h2>设计图</h2>
+        <p class="sec-sub">编辑态 / 数据契约 / 导出运行时 —— 三段一条链。</p>
+      </div>
+
+      <svg class="arch-svg" viewBox="0 0 1200 560" role="img" aria-labelledby="archTitle archDesc">
+        <title id="archTitle">Asoar 浮窗组件架构图</title>
+        <desc id="archDesc">左侧为同画板内的浮窗容器编辑态，中间为 FloatSpec 数据契约与交互连线，右侧为导出运行时的浮层栈。</desc>
+        <defs>
+          <marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#ff8a4c"/>
+          </marker>
+          <style>
+            .a-t{font-family:"Source Han Sans SC","Microsoft YaHei","PingFang SC",sans-serif;fill:#efeae2}
+            .a-m{font-family:"JetBrains Mono","Cascadia Mono","Consolas",monospace;fill:#b9b2a6}
+            .a-h{font-family:"JetBrains Mono","Cascadia Mono","Consolas",monospace;fill:#ff8a4c;font-weight:700}
+            .a-k{font-family:"JetBrains Mono","Cascadia Mono","Consolas",monospace;fill:#9ecbff}
+            .a-v{font-family:"JetBrains Mono","Cascadia Mono","Consolas",monospace;fill:#ffd39b}
+            .a-surf{fill:#181b1e;stroke:#343a41;stroke-width:1.2}
+            .a-ghost{fill:#3e6be018;stroke:#6f9bff;stroke-width:1.6;stroke-dasharray:7 5}
+            .a-soft{fill:#2a3242;stroke:none}
+            .a-line{stroke:#3b424a;stroke-width:1}
+            .a-flow{fill:none;stroke:#ff8a4c;stroke-width:2;marker-end:url(#arrow2)}
+          </style>
+        </defs>
+
+        <text x="44" y="40" class="a-h" font-size="19">ASOAR / FLOATING WINDOW</text>
+        <text x="44" y="66" class="a-m" font-size="12">同一份 .as：画布可编辑 · 预览可点 · 导出可跑</text>
+
+        <text x="56" y="112" class="a-h" font-size="14">01 编辑态</text>
+        <text x="406" y="112" class="a-h" font-size="14">02 数据契约</text>
+        <text x="810" y="112" class="a-h" font-size="14">03 导出运行时</text>
+
+        <rect x="56" y="128" width="300" height="318" rx="12" class="a-surf"/>
+        <rect x="56" y="128" width="300" height="30" rx="12" class="a-soft"/>
+        <text x="72" y="148" class="a-m" font-size="11">画板 · 订单总览  1440 × 900</text>
+        <path d="M56 158 H356" class="a-line"/>
+        <rect x="76" y="176" width="128" height="8" rx="4" fill="#3a414a"/>
+        <rect x="76" y="194" width="260" height="6" rx="3" fill="#2f353d"/>
+        <rect x="76" y="208" width="230" height="6" rx="3" fill="#2f353d"/>
+
+        <rect x="84" y="238" width="244" height="138" rx="10" class="a-ghost"/>
+        <rect x="96" y="250" width="220" height="26" rx="6" fill="#3e6be0" opacity=".5"/>
+        <text x="106" y="267" class="a-t" font-size="11">订单明细</text>
+        <circle cx="302" cy="263" r="8" fill="#0f1216" stroke="#9ecbff" stroke-width="1.2"/>
+        <text x="299" y="267" class="a-m" font-size="10">×</text>
+        <path d="M96 292 H316 M96 312 H316 M96 332 H316 M96 352 H316" class="a-line"/>
+        <rect x="100" y="282" width="46" height="6" rx="3" fill="#6f9bff" opacity=".7"/>
+        <text x="96" y="371" class="a-m" font-size="10">表格 / 控件 / 关闭按钮 均在子树内</text>
+
+        <rect x="84" y="396" width="132" height="34" rx="8" fill="#3e6be0"/>
+        <text x="104" y="418" class="a-t" font-size="12">查看明细</text>
+        <path d="M150 396 C150 380 176 384 196 376" class="a-flow"/>
+        <text x="222" y="392" class="a-m" font-size="10">click → float.open</text>
+
+        <rect x="406" y="128" width="356" height="318" rx="12" class="a-surf"/>
+        <text x="424" y="156" class="a-m" font-size="11">group.float = { … }</text>
+        <g font-size="12">
+          <text x="424" y="186" class="a-k">defaultOpen</text><text x="560" y="186" class="a-v">false</text>
+          <text x="424" y="212" class="a-k">placement</text><text x="560" y="212" class="a-v">'center'</text>
+          <text x="424" y="238" class="a-k">mask</text><text x="560" y="238" class="a-v">true / 0.45</text>
+          <text x="424" y="264" class="a-k">closeOnMask</text><text x="560" y="264" class="a-v">true</text>
+          <text x="424" y="290" class="a-k">zIndex</text><text x="560" y="290" class="a-v">1000 → 9999</text>
+          <text x="424" y="316" class="a-k">topmost</text><text x="560" y="316" class="a-v">false</text>
+          <text x="424" y="342" class="a-k">animation</text><text x="560" y="342" class="a-v">'scale' / 240ms</text>
+          <text x="424" y="368" class="a-k">closeOnEsc</text><text x="560" y="368" class="a-v">true</text>
+        </g>
+        <path d="M424 388 H744" class="a-line"/>
+        <text x="424" y="410" class="a-m" font-size="10">link.add { action:"float.open", float:{nodeId} }</text>
+        <text x="424" y="430" class="a-m" font-size="10">link.add { action:"float.close", float:{nodeId} }</text>
+
+        <path d="M762 276 H806" class="a-flow"/>
+        <text x="770" y="266" class="a-m" font-size="10">导出</text>
+
+        <rect x="808" y="128" width="336" height="318" rx="12" class="a-surf"/>
+        <rect x="828" y="152" width="296" height="42" rx="8" fill="#22272d" stroke="#39414a"/>
+        <text x="842" y="178" class="a-m" font-size="11">页面内容 · z-index 0</text>
+        <rect x="828" y="206" width="296" height="42" rx="8" fill="#2a241f" stroke="#6a4a34"/>
+        <text x="842" y="232" class="a-m" font-size="11">遮罩层 · zIndex − 1 · 点击关闭</text>
+        <rect x="828" y="260" width="296" height="62" rx="8" fill="#1d2842" stroke="#6f9bff"/>
+        <text x="842" y="284" class="a-t" font-size="12">浮窗面板 · zIndex 1000</text>
+        <text x="842" y="304" class="a-m" font-size="10">子树原样渲染：表格 / 控件 / 文本</text>
+        <rect x="828" y="334" width="296" height="40" rx="8" fill="#22272d" stroke="#39414a"/>
+        <text x="842" y="359" class="a-m" font-size="11">Toast · z-index 60 · topmost 时压过它</text>
+        <text x="828" y="404" class="a-m" font-size="10">关闭：按钮 / 遮罩 / Esc / float.close</text>
+        <text x="828" y="424" class="a-m" font-size="10">互斥组：打开新的自动关掉同组浮窗</text>
+
+        <rect x="56" y="468" width="1088" height="54" rx="10" fill="#ff6b2c14" stroke="#ff6b2c55"/>
+        <text x="76" y="490" class="a-h" font-size="12">设计要点</text>
+        <text x="76" y="510" class="a-t" font-size="12">默认隐藏只用 float.defaultOpen，不改 node.visible —— 编辑态仍可选中、拖动、放表格；运行时才抬为浮层。</text>
+      </svg>
+
+      <p class="note"><strong>为什么不复用 <code>visible:false</code>：</strong>画布会直接不画这个节点，用户没法把表格拖进去，导出克隆出来的浮窗也会带着隐藏状态。默认隐藏必须是运行时的独立开关，和编辑可见性分开。</p>
+    </div>
+  </section>
+
+  <!-- ============ 02 属性契约 ============ -->
+  <section id="spec">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="sec-no">02</span>
+        <h2>属性契约</h2>
+        <p class="sec-sub">挂在浮窗 group 根节点上的 <code>float</code> 字段；全部带默认值，旧文档零迁移。</p>
+      </div>
+      <div class="spec-grid">
+        <div class="card">
+          <h3>FloatSpec</h3>
+          <table class="spec">
+            <thead><tr><th>字段</th><th>默认 / 含义</th></tr></thead>
+            <tbody>
+              <tr><td><code>defaultOpen</code></td><td><code>false</code> 首屏隐藏；编辑态以虚线幽灵显示</td></tr>
+              <tr><td><code>placement</code></td><td><code>center</code> ｜ top ｜ bottom ｜ left ｜ right ｜ custom（custom 用节点 x/y）</td></tr>
+              <tr><td><code>offset</code></td><td><code>{x:0,y:0}</code> 在定位基础上微调</td></tr>
+              <tr><td><code>mask</code></td><td><code>true</code> 是否压半透明遮罩</td></tr>
+              <tr><td><code>maskColor / maskOpacity</code></td><td><code>#141A26 / 0.45</code></td></tr>
+              <tr><td><code>closeOnMask</code></td><td><code>true</code> 点遮罩关闭</td></tr>
+              <tr><td><code>closeOnEsc</code></td><td><code>true</code> Esc 关闭最上层浮窗</td></tr>
+              <tr><td><code>zIndex</code></td><td><code>1000</code> 遮罩用 zIndex−1</td></tr>
+              <tr><td><code>topmost</code></td><td><code>false</code> true 时提升到 9999，压过 toast 等所有浮层</td></tr>
+              <tr><td><code>animation / duration</code></td><td><code>scale / 240</code>：none ｜ fade ｜ scale ｜ slide-up ｜ slide-right</td></tr>
+              <tr><td><code>lockScroll</code></td><td><code>true</code> 打开时锁背景滚动（页面模式才有意义）</td></tr>
+              <tr><td><code>exclusiveGroup</code></td><td>可选；同组浮窗互斥，打开新的自动关旧的</td></tr>
+              <tr><td><code>closeButtonId</code></td><td>可选；指向浮窗内叶子节点，供面板提示与 gate 校验</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3>交互连线（link.add 透传）</h3>
+<pre><span class="cm">// 触发：页面按钮 / 表格操作列均可</span>
+{ <span class="key">"op"</span>: <span class="str">"link.add"</span>,
+  <span class="key">"node"</span>: <span class="str">"&lt;按钮叶子 id&gt;"</span>,
+  <span class="key">"action"</span>: <span class="str">"float.open"</span>,
+  <span class="key">"float"</span>: { <span class="key">"nodeId"</span>: <span class="str">"&lt;浮窗根 id&gt;"</span> },
+  <span class="key">"transition"</span>: <span class="str">"fade"</span> }
+
+{ <span class="key">"op"</span>: <span class="str">"link.add"</span>,
+  <span class="key">"node"</span>: <span class="str">"&lt;关闭按钮叶子 id&gt;"</span>,
+  <span class="key">"action"</span>: <span class="str">"float.close"</span>,
+  <span class="key">"float"</span>: { <span class="key">"nodeId"</span>: <span class="str">"&lt;浮窗根 id&gt;"</span> } }
+
+<span class="cm">// 新建浮窗 + 塞一张真表格进去</span>
+{ <span class="key">"op"</span>:<span class="str">"preset.insert"</span>, <span class="key">"preset"</span>:<span class="str">"float-window"</span>,
+  <span class="key">"frame"</span>:<span class="str">"$0"</span>, <span class="key">"at"</span>:[420,180] }
+{ <span class="key">"op"</span>:<span class="str">"preset.insert"</span>, <span class="key">"preset"</span>:<span class="str">"table"</span>,
+  <span class="key">"frame"</span>:<span class="str">"$1"</span>, <span class="key">"at"</span>:[24,72] }
+{ <span class="key">"op"</span>:<span class="str">"table.bind"</span>, <span class="key">"table"</span>:<span class="str">"$2"</span>,
+  <span class="key">"dataset"</span>:<span class="str">"$3"</span>, <span class="key">"pageSize"</span>:5 }
+</pre>
+          <p class="note"><strong>关键改动：</strong><code>preset.insert</code> 的 <code>frame</code> 扩展为「容器（画板或浮窗根）」，<code>at</code> 仍相对容器左上角。这样表格走原有的 <code>preset → dataset → table.bind</code> 流程，不需要第二套表格实现。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 03 效果演示 ============ -->
+  <section id="demo">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="sec-no">03</span>
+        <h2>效果方案 · 可交互</h2>
+        <p class="sec-sub">点「查看明细」或表格里的「查看」；右侧属性可实时切换，ESC / 点遮罩可关。</p>
+      </div>
+
+      <div class="demo-grid">
+        <div class="stage" id="stage">
+          <div class="app-top">
+            <strong>订单总览</strong>
+            <div class="who"><span class="avatar">李</span> 李工 · 管理员</div>
+          </div>
+          <div class="app-body">
+            <h3 class="page-title">持仓订单</h3>
+            <p class="page-desc">共 3 笔订单，点「查看」打开浮窗看明细。</p>
+            <div class="filters">
+              <div class="fake-input">订单号 / 项目名称</div>
+              <div class="fake-input">全部状态</div>
+              <button class="btn btn-primary" data-open-float>查看明细浮窗</button>
+            </div>
+            <table class="mock-table">
+              <thead><tr><th>订单号</th><th>项目名称</th><th>状态</th><th>金额</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr><td>DD001</td><td>稳健增利债券 A</td><td><span class="badge green">已完成</span></td><td class="money">¥320,000.00</td><td><button class="row-link" data-open-float>查看</button></td></tr>
+                <tr><td>DD002</td><td>科创 50ETF</td><td><span class="badge blue">进行中</span></td><td class="money">¥512,380.00</td><td><button class="row-link" data-open-float>查看</button></td></tr>
+                <tr><td>DD003</td><td>现金管理 7 天</td><td><span class="badge amber">待确认</span></td><td class="money">¥166,000.00</td><td><button class="row-link" data-open-float>查看</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="toast" id="toast">系统通知 · 导出完成</div>
+          <div class="float-mask" id="floatMask" aria-hidden="true"></div>
+
+          <section class="float-panel pos-center anim-scale" id="floatPanel" role="dialog" aria-modal="true" aria-labelledby="floatTitle" aria-hidden="true">
+            <div class="float-head">
+              <div><strong id="floatTitle">订单明细</strong><small>DD001 · 稳健增利债券 A</small></div>
+              <button class="float-x" id="floatClose" aria-label="关闭浮窗">×</button>
+            </div>
+            <div class="float-body">
+              <div class="float-tools"><div class="fake-input">搜索交易流水</div><button class="btn btn-ghost">筛选</button></div>
+              <table class="float-table">
+                <thead><tr><th>日期</th><th>类型</th><th>金额</th><th>状态</th></tr></thead>
+                <tbody>
+                  <tr><td>2026-12-14</td><td>申购</td><td class="money">320,000.00</td><td><span class="badge green">已确认</span></td></tr>
+                  <tr><td>2026-12-15</td><td>派息</td><td class="money">1,284.60</td><td><span class="badge green">已到账</span></td></tr>
+                  <tr><td>2026-12-16</td><td>赎回</td><td class="money">48,000.00</td><td><span class="badge amber">处理中</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="float-foot">
+              <button class="btn btn-ghost" id="floatCancel">取消</button>
+              <button class="btn btn-primary" id="floatConfirm">确认</button>
+            </div>
+          </section>
+        </div>
+
+        <aside class="props" aria-label="浮窗属性面板">
+          <h3>FLOAT · 属性</h3>
+          <p class="hint">对应右栏面板；改动即时作用于左侧演示</p>
+
+          <div class="field">
+            <span class="lbl">位置 PLACEMENT</span>
+            <div class="seg" id="placeSeg">
+              <button type="button" data-place="center" class="active">居中</button>
+              <button type="button" data-place="bottom">底部</button>
+              <button type="button" data-place="topright">右上</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="lbl" for="animSel">动效 ANIMATION</label>
+            <select id="animSel">
+              <option value="scale">scale · 缩放淡入</option>
+              <option value="fade">fade · 纯淡入</option>
+              <option value="slide-up">slide-up · 上滑</option>
+              <option value="none">none · 即时</option>
+            </select>
+          </div>
+
+          <label class="switch">遮罩 mask <input type="checkbox" data-toggle="mask" checked><span class="track"></span></label>
+          <label class="switch">点遮罩关闭 closeOnMask <input type="checkbox" data-toggle="closeOnMask" checked><span class="track"></span></label>
+          <label class="switch">Esc 关闭 closeOnEsc <input type="checkbox" data-toggle="closeOnEsc" checked><span class="track"></span></label>
+          <label class="switch">置顶 topmost <input type="checkbox" data-toggle="topmost"><span class="track"></span></label>
+          <label class="switch">默认隐藏 defaultOpen=false <input type="checkbox" data-toggle="defaultHidden" checked><span class="track"></span></label>
+          <label class="switch">编辑态幽灵预览 <input type="checkbox" data-toggle="editMode"><span class="track"></span></label>
+
+          <div class="props-actions">
+            <button class="btn btn-dark" id="openBtn">打开浮窗</button>
+            <button class="btn btn-line" id="closeBtn">关闭</button>
+          </div>
+          <pre class="state" id="stateOut" aria-live="polite"></pre>
+        </aside>
+      </div>
+      <p class="note">演示里的 Toast 固定在 <code>z-index:60</code>。打开「置顶」后浮窗会压过它，用来直观看 <code>topmost</code> 的效果；浮窗内的表格就是标准 <code>table</code> 预设，不是另画的一份。</p>
+    </div>
+  </section>
+
+  <!-- ============ 04 落地方案 ============ -->
+  <section id="plan">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="sec-no">04</span>
+        <h2>落地方案与验收</h2>
+        <p class="sec-sub">确认后才动源码；下面是准备改的点和验收口径。</p>
+      </div>
+      <div class="split">
+        <div class="card">
+          <h3>改动清单</h3>
+          <ul class="check">
+            <li><b>types.ts</b>：新增 <code>FloatSpec</code>，<code>SceneNode.float?</code>，动作 <code>float.open/close/toggle</code></li>
+            <li><b>presets.ts</b>：新增 <code>float-window</code>（标题栏 + 关闭按钮 + 内容区），挂在根 group 上</li>
+            <li><b>store.ts / ops.ts</b>：浮窗初始化；<code>float.config</code> 新 op；<code>preset.insert</code> 的 frame 允许传浮窗容器</li>
+            <li><b>exporter.ts</b>：运行时把浮窗子树提升为浮层，生成遮罩、层级、动画、关闭监听；旧 <code>openmodal</code> 内部复用</li>
+            <li><b>prototype.ts / gate</b>：新动作的描述、参数校验、<code>float-unreachable</code> 提示（无触发且默认隐藏）</li>
+            <li><b>authoring.ts / ai-authoring.md / as.schema.json</b>：op、动作、字段三处同步，保证 AI 可发现</li>
+            <li><b>编辑器右栏 / 画布</b>：属性面板 + 默认隐藏的虚线幽灵态</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>验收口径</h3>
+          <ul class="check">
+            <li>浮窗里能放标准表格并 <code>table.bind</code>，重绑数据不错位</li>
+            <li>默认隐藏：导出首屏看不到；点按钮 / 表格操作列能打开</li>
+            <li>遮罩开关、点遮罩关闭、Esc 关闭、关闭按钮四种行为各自生效</li>
+            <li>置顶开启后浮窗压过 toast；关闭后层级恢复，不影响后续交互</li>
+            <li>居中 / 底部 / 右上三种定位在 390×844 与 1440×900 都不越界</li>
+            <li><code>asoard gate</code> 无 block；<code>export --png</code> 截图目检通过</li>
+            <li>打开旧文档零迁移：原弹窗画板与 <code>openmodal</code> 行为不变</li>
+          </ul>
+          <p class="note"><strong>备选方案 B：</strong>只升级现有「弹窗画板」（给 openmodal 加 zIndex / 默认隐藏 / 预设），改动小得多，但浮窗内容必须在另一个画板里编辑，不能在原页面就地摆表格。若要赶时间可选 B。</p>
+          <p class="files">涉及文件 <span>→ src/model/{types,presets,store,prototype}.ts · src/export/exporter.ts · src/cli/core/ops.ts · src/mcp/authoring.ts · docs/{ai-authoring.md,as.schema.json}</span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap"><b>Asoar 浮窗组件设计稿 v0.1</b> · 本页仅为方案确认用，尚未修改任何源码。确认后按 §04 落地。</div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (sel) { return document.querySelector(sel); };
+  var stage = $('#stage');
+  var panel = $('#floatPanel');
+  var mask = $('#floatMask');
+  var toast = $('#toast');
+  var stateOut = $('#stateOut');
+  var toastTimer = null;
+
+  var state = {
+    mask: true, closeOnMask: true, closeOnEsc: true,
+    topmost: false, defaultHidden: true, editMode: false,
+    placement: 'center', animation: 'scale', open: false
+  };
+
+  var placeButtons = Array.prototype.slice.call(document.querySelectorAll('[data-place]'));
+
+  function render() {
+    panel.classList.toggle('is-open', state.open);
+    panel.classList.toggle('topmost', state.topmost);
+    mask.classList.toggle('is-open', state.open && state.mask);
+    stage.classList.toggle('edit-mode', state.editMode);
+
+    panel.classList.remove(
+      'pos-center', 'pos-bottom', 'pos-topright',
+      'anim-none', 'anim-fade', 'anim-scale', 'anim-slide-up'
+    );
+    panel.classList.add('pos-' + state.placement, 'anim-' + state.animation);
+    panel.setAttribute('aria-hidden', state.open ? 'false' : 'true');
+
+    placeButtons.forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-place') === state.placement);
+    });
+
+    stateOut.textContent = JSON.stringify({
+      defaultOpen: !state.defaultHidden,
+      placement: state.placement === 'topright' ? 'custom(右上)' : state.placement,
+      mask: state.mask,
+      closeOnMask: state.closeOnMask,
+      closeOnEsc: state.closeOnEsc,
+      topmost: state.topmost,
+      animation: state.animation,
+      duration: 240
+    }, null, 2);
+  }
+
+  function openFloat() {
+    state.open = true;
+    render();
+    window.setTimeout(function () { $('#floatClose').focus(); }, 60);
+  }
+
+  function closeFloat() {
+    state.open = false;
+    render();
+  }
+
+  function flashToast(text) {
+    toast.textContent = text;
+    toast.classList.add('show');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { toast.classList.remove('show'); }, 1800);
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-open-float]'), function (btn) {
+    btn.addEventListener('click', openFloat);
+  });
+  $('#openBtn').addEventListener('click', openFloat);
+  $('#closeBtn').addEventListener('click', closeFloat);
+  $('#floatClose').addEventListener('click', closeFloat);
+  $('#floatCancel').addEventListener('click', closeFloat);
+  $('#floatConfirm').addEventListener('click', function () {
+    closeFloat();
+    flashToast('浮窗已提交 · 数据来自表格与控件');
+  });
+
+  mask.addEventListener('click', function () {
+    if (state.closeOnMask) closeFloat();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && state.open && state.closeOnEsc) closeFloat();
+  });
+
+  placeButtons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.placement = b.getAttribute('data-place');
+      render();
+    });
+  });
+
+  $('#animSel').addEventListener('change', function (e) {
+    state.animation = e.target.value;
+    render();
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-toggle]'), function (input) {
+    input.addEventListener('change', function () {
+      var key = input.getAttribute('data-toggle');
+      state[key] = input.checked;
+      if (key === 'defaultHidden') {
+        if (input.checked) closeFloat(); else openFloat();
+      }
+      render();
+    });
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

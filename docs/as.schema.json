@@ -1,0 +1,1750 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://asoar.local/schema/as-1.0.0.json",
+  "title": "Asoar .as 工程文件（AI 作者版 Schema）",
+  "description": "面向 AI 生成与校验的 .as 结构定义。生成规则、工作流与设计规范见 docs/ai-authoring.md；优先使用 MCP / CLI ops 而不是手写本结构。",
+  "type": "object",
+  "required": [
+    "kind",
+    "schemaVersion",
+    "id",
+    "name",
+    "pages",
+    "nodes",
+    "assets",
+    "prototype",
+    "meta"
+  ],
+  "properties": {
+    "kind": {
+      "const": "asoar.project"
+    },
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string"
+    },
+    "pages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/Page"
+      }
+    },
+    "activePageId": {
+      "type": "string"
+    },
+    "nodes": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/SceneNode"
+      }
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Asset"
+      }
+    },
+    "prototype": {
+      "$ref": "#/$defs/Prototype"
+    },
+    "datasets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Dataset"
+      }
+    },
+    "styles": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number"
+        ]
+      }
+    },
+    "componentStyles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "template",
+              "local"
+            ]
+          },
+          "sourceKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "groupTag": {
+            "type": "string"
+          },
+          "slots": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category",
+          "slots"
+        ]
+      }
+    },
+    "platform": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "templateVersion": {
+          "type": "string"
+        }
+      }
+    },
+    "export": {
+      "type": "object",
+      "description": "第三十三轮：导出位置记忆。由导出流程自动维护（GUI 导出浮层 / asoard export / asr_export），旧文件可缺省。",
+      "properties": {
+        "lastHtml": {
+          "$ref": "#/$defs/ExportRecord"
+        }
+      }
+    },
+    "meta": {
+      "$ref": "#/$defs/DocMeta"
+    }
+  },
+  "$defs": {
+    "ExportRecord": {
+      "type": "object",
+      "description": "最后一次导出单文件 HTML 的本地位置（只记最后一条，不保留历史）。path 为权威字段，dir / fileName 由 path 派生；缺省或不合法视为“未记录”。",
+      "required": [
+        "path",
+        "dir",
+        "fileName",
+        "exportedAt",
+        "options"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "导出 HTML 的绝对路径（权威字段；覆盖导出写回这里）"
+        },
+        "dir": {
+          "type": "string",
+          "description": "所在目录（由 path 派生，与 path 保持一致）"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "文件名含扩展名（由 path 派生，与 path 保持一致）"
+        },
+        "exportedAt": {
+          "type": "string",
+          "description": "上次导出时间（本地 ISO 8601，带时区偏移），如 2026-12-29T18:20:31+08:00"
+        },
+        "options": {
+          "type": "object",
+          "description": "上次实际生效的导出选项；覆盖导出默认沿用这些选项（显式传参可覆盖并写回）",
+          "required": [
+            "shell",
+            "hotspots",
+            "watermark"
+          ],
+          "properties": {
+            "shell": { "type": "boolean" },
+            "hotspots": { "type": "boolean" },
+            "watermark": { "type": "boolean" },
+            "presenter": { "type": "boolean" },
+            "startFrameId": { "type": "string" }
+          }
+        },
+        "bytes": {
+          "type": "number",
+          "description": "上次导出产物字节数"
+        },
+        "appVersion": {
+          "type": "string",
+          "description": "执行上次导出的 Asoar 版本"
+        }
+      }
+    },
+    "Page": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "frameIds"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "frameIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "DocMeta": {
+      "type": "object",
+      "required": [
+        "createdAt",
+        "updatedAt",
+        "appVersion"
+      ],
+      "properties": {
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        },
+        "appVersion": {
+          "type": "string"
+        }
+      }
+    },
+    "Asset": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "mime",
+        "dataUrl",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "const": "image"
+        },
+        "mime": {
+          "type": "string"
+        },
+        "dataUrl": {
+          "type": "string",
+          "pattern": "^data:"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "FillValue": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "from",
+            "to",
+            "angle"
+          ],
+          "properties": {
+            "type": {
+              "const": "linear"
+            },
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "angle": {
+              "type": "number"
+            }
+          }
+        }
+      ]
+    },
+    "Stroke": {
+      "type": "object",
+      "required": [
+        "color",
+        "width"
+      ],
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "Shadow": {
+      "oneOf": [
+        {
+          "enum": [
+            "none",
+            "sm",
+            "md",
+            "lg"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "x",
+            "y",
+            "blur",
+            "color"
+          ],
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "blur": {
+              "type": "number"
+            },
+            "color": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "TextStyle": {
+      "type": "object",
+      "required": [
+        "content"
+      ],
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "fontFamily": {
+          "type": "string"
+        },
+        "fontSize": {
+          "type": "number",
+          "minimum": 1
+        },
+        "fontWeight": {
+          "type": "number"
+        },
+        "italic": {
+          "type": "boolean"
+        },
+        "lineHeight": {
+          "type": "number",
+          "minimum": 0.5
+        },
+        "letterSpacing": {
+          "type": "number"
+        },
+        "color": {
+          "type": "string"
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "autoH": {
+          "type": "boolean"
+        }
+      },
+      "description": "文本样式：运行时有默认值（fontSize/fontWeight/lineHeight/letterSpacing/color/align 缺省照常用），只有 content 必填；用 text.set 改会补全全部字段。"
+    },
+    "SceneNode": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "name",
+        "parentId",
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "frame",
+            "group",
+            "rect",
+            "ellipse",
+            "line",
+            "text",
+            "image"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "parentId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 20000
+        },
+        "h": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 20000
+        },
+        "rotation": {
+          "type": "number"
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fill": {
+          "$ref": "#/$defs/FillValue"
+        },
+        "stroke": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Stroke"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shadow": {
+          "$ref": "#/$defs/Shadow"
+        },
+        "text": {
+          "$ref": "#/$defs/TextStyle"
+        },
+        "image": {
+          "type": "object",
+          "required": [
+            "assetId",
+            "fit"
+          ],
+          "properties": {
+            "assetId": {
+              "type": "string"
+            },
+            "fit": {
+              "enum": [
+                "cover",
+                "contain",
+                "fill"
+              ]
+            }
+          }
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4
+        },
+        "table": {
+          "$ref": "#/$defs/TableModel"
+        },
+        "control": {
+          "$ref": "#/$defs/ControlSpec"
+        },
+        "sizing": {
+          "type": "object",
+          "description": "组件尺寸自适应：autoW 宽度随内容（单行不换行），autoH 高度随内容；缺省=固定尺寸",
+          "properties": {
+            "autoW": {
+              "type": "boolean"
+            },
+            "autoH": {
+              "type": "boolean"
+            },
+            "maxW": {
+              "type": "number"
+            },
+            "maxH": {
+              "type": "number"
+            },
+            "prevW": {
+              "type": "number"
+            },
+            "prevH": {
+              "type": "number"
+            },
+            "prevBoxW": {
+              "type": "number"
+            },
+            "prevBoxH": {
+              "type": "number"
+            }
+          }
+        },
+        "bind": {
+          "type": "object",
+          "properties": {
+            "datasetId": {
+              "type": "string"
+            },
+            "row": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "field": {
+              "type": "string"
+            }
+          }
+        },
+        "isComponent": {
+          "type": "boolean"
+        },
+        "instanceOf": {
+          "type": "string"
+        },
+        "masterId": {
+          "type": "string"
+        },
+        "overrides": {
+          "type": "object"
+        },
+        "styleId": {
+          "type": "string"
+        },
+        "stateOf": {
+          "type": "string"
+        },
+        "stateKind": {
+          "enum": [
+            "base",
+            "empty",
+            "loading",
+            "error"
+          ]
+        },
+        "scroll": {
+          "enum": [
+            "none",
+            "x",
+            "y",
+            "both"
+          ]
+        },
+        "scrollReset": {
+          "type": "boolean"
+        },
+        "pin": {
+          "enum": [
+            "none",
+            "left",
+            "top"
+          ]
+        },
+        "panel": {
+          "type": "object"
+        },
+        "float": {
+          "$ref": "#/$defs/FloatSpec"
+        },
+        "list": {
+          "type": "object"
+        },
+        "page": {
+          "type": "object",
+          "required": [
+            "mode",
+            "align",
+            "fill"
+          ],
+          "properties": {
+            "mode": {
+              "const": "page"
+            },
+            "align": {
+              "enum": [
+                "center",
+                "left"
+              ]
+            },
+            "fill": {
+              "$ref": "#/$defs/FillValue"
+            },
+            "image": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "text"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "text"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "image"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "image"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "line"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "points",
+              "stroke"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "frame",
+                  "group"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "children"
+            ]
+          }
+        }
+      ]
+    },
+    "TableModel": {
+      "type": "object",
+      "required": [
+        "cols",
+        "header",
+        "headerCol",
+        "rowh",
+        "zebra",
+        "themeId",
+        "cells",
+        "rules",
+        "surface",
+        "rowFills"
+      ],
+      "properties": {
+        "cols": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "required": [
+              "w"
+            ],
+            "properties": {
+              "w": {
+                "type": "number",
+                "minimum": 56,
+                "maximum": 640
+              },
+              "align": {
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ]
+              },
+              "numeric": {
+                "type": "boolean"
+              },
+              "format": {
+                "enum": [
+                  "text",
+                  "status",
+                  "action",
+                  "amount",
+                  "date",
+                  "checkbox"
+                ],
+                "description": "列格式：状态标签 / 操作链接 / 金额 / 日期 / 多选框；优先用 table.column 配置"
+              },
+              "color": {
+                "type": "string"
+              },
+              "bold": {
+                "type": "boolean"
+              },
+              "bg": {
+                "type": "string"
+              },
+              "lock": {
+                "enum": [
+                  "none",
+                  "left",
+                  "right"
+                ],
+                "description": "锁定列：导出为 position:sticky，横向滚动时始终可见"
+              },
+              "dot": {
+                "type": "boolean"
+              },
+              "gap": {
+                "type": "number"
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "values",
+                    "color"
+                  ],
+                  "properties": {
+                    "values": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "color": {
+                      "type": "string"
+                    },
+                    "bold": {
+                      "type": "boolean"
+                    },
+                    "dot": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "color"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": "string"
+                    },
+                    "linkId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "amount": {
+                "type": "object",
+                "properties": {
+                  "thousand": {
+                    "type": "boolean"
+                  },
+                  "decimals": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6
+                  }
+                }
+              },
+              "dateFormat": {
+                "type": "string"
+              },
+              "checkbox": {
+                "type": "object",
+                "description": "多选框格式（format=checkbox）：原文命中 checkedValues 即勾选",
+                "properties": {
+                  "checkedValues": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "视为已勾选的原文值（trim + 忽略大小写）；缺省 是/✓/√/1/true/已选/选中/y/yes"
+                  },
+                  "showLabel": {
+                    "type": "boolean",
+                    "description": "框后是否显示原文；缺省 false（只显示框）"
+                  },
+                  "selectAll": {
+                    "type": "boolean",
+                    "description": "有表头时表头显示全选框；缺省 true（作用于当前页可见行）"
+                  },
+                  "interactive": {
+                    "type": "boolean",
+                    "description": "预览/导出可点击切换；缺省 true，false 只读展示"
+                  },
+                  "color": {
+                    "type": "string",
+                    "description": "勾选主色；缺省 #3E6BE0"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "header": {
+          "type": "boolean"
+        },
+        "headerCol": {
+          "type": "boolean"
+        },
+        "rowh": {
+          "type": "number",
+          "minimum": 24
+        },
+        "zebra": {
+          "type": "boolean"
+        },
+        "themeId": {
+          "type": "string",
+          "enum": [
+            "",
+            "table-line",
+            "table-zebra",
+            "table-plain",
+            "table-card",
+            "table-dark",
+            "table-finance",
+            "table-compact",
+            "table-mobile",
+            "table-system"
+          ]
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "surface": {
+          "type": "string"
+        },
+        "headerFill": {
+          "type": "string"
+        },
+        "rowFills": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "datasetId": {
+          "type": "string"
+        },
+        "fieldMap": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "pageSize": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pageIndex": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fontSize": {
+          "type": "number",
+          "minimum": 8,
+          "maximum": 32
+        },
+        "headerFontSize": {
+          "type": "number",
+          "minimum": 8,
+          "maximum": 32
+        },
+        "pager": {
+          "type": "boolean",
+          "description": "第二十五轮 R6：导出时在表格下方画自带翻页条（上一页/页码/下一页/共N条），并支持点表头排序；仅在绑定了数据集且 pageSize>0 时生效。"
+        }
+      }
+    },
+    "ControlSpec": {
+      "type": "object",
+      "required": [
+        "kind",
+        "name"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "input",
+            "textarea",
+            "select",
+            "switch",
+            "stepper",
+            "rating",
+            "slider",
+            "radio",
+            "checkbox",
+            "button"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "inputType": {
+          "enum": [
+            "text",
+            "textarea",
+            "date",
+            "datetime",
+            "time",
+            "number",
+            "select",
+            "password",
+            "email",
+            "tel",
+            "url"
+          ]
+        },
+        "readonly": {
+          "type": "boolean"
+        },
+        "labelGap": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 240
+        },
+        "label": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "minLen": {
+          "type": "number"
+        },
+        "maxLen": {
+          "type": "number"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number"
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "patternHint": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "value",
+              "label"
+            ],
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "nodeId": {
+                "type": "string"
+              },
+              "textNodeId": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "boxNodeId": {
+          "type": "string"
+        },
+        "textNodeId": {
+          "type": "string"
+        },
+        "labelNodeId": {
+          "type": "string"
+        },
+        "requiredNodeId": {
+          "type": "string"
+        },
+        "arrowNodeId": {
+          "type": "string"
+        },
+        "progressNodeId": {
+          "type": "string"
+        },
+        "knobNodeId": {
+          "type": "string"
+        },
+        "scoreNodeId": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "requiredMessage": {
+          "type": "string"
+        },
+        "validateOn": {
+          "enum": [
+            "blur",
+            "input",
+            "submit"
+          ]
+        },
+        "errorPos": {
+          "enum": [
+            "bottom",
+            "right"
+          ]
+        },
+        "showSuccess": {
+          "type": "boolean"
+        },
+        "decimals": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "minDate": {
+          "type": "string"
+        },
+        "maxDate": {
+          "type": "string"
+        },
+        "onLabel": {
+          "type": "string"
+        },
+        "offLabel": {
+          "type": "string"
+        },
+        "showValue": {
+          "type": "boolean"
+        },
+        "onChange": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "show",
+                        "hide",
+                        "toggle",
+                        "enable",
+                        "disable",
+                        "setvar"
+                      ]
+                    },
+                    "nodeId": {
+                      "type": "string"
+                    },
+                    "varName": {
+                      "type": "string"
+                    },
+                    "varValue": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "variant": {
+          "enum": [
+            "primary",
+            "secondary",
+            "ghost",
+            "text",
+            "danger",
+            "link"
+          ]
+        },
+        "size": {
+          "enum": [
+            "xs",
+            "sm",
+            "md",
+            "lg"
+          ]
+        },
+        "radius": {
+          "type": "number"
+        },
+        "pill": {
+          "type": "boolean"
+        },
+        "widthMode": {
+          "enum": [
+            "fixed",
+            "auto",
+            "block"
+          ]
+        },
+        "icon": {
+          "type": "string"
+        },
+        "iconPos": {
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "iconOnly": {
+          "type": "boolean"
+        },
+        "loading": {
+          "type": "boolean"
+        },
+        "selected": {
+          "type": "boolean"
+        },
+        "btnSel": {
+          "type": "object",
+          "properties": {
+            "fill": {},
+            "color": {
+              "type": "string"
+            }
+          }
+        },
+        "submit": {
+          "type": "boolean"
+        },
+        "btnGroup": {
+          "type": "string"
+        },
+        "btnBase": {
+          "type": "object",
+          "properties": {
+            "fill": {},
+            "stroke": {},
+            "color": {
+              "type": "string"
+            },
+            "fontSize": {
+              "type": "number"
+            },
+            "fontWeight": {
+              "type": "number"
+            },
+            "h": {
+              "type": "number"
+            },
+            "radius": {
+              "type": "number"
+            }
+          }
+        },
+        "multiple": {
+          "type": "boolean",
+          "description": "第二十五轮 R8：下拉多选（inputType=select）；选中值以逗号分隔存进 value。"
+        },
+        "filterable": {
+          "type": "boolean",
+          "description": "第二十五轮 R8：下拉可搜索；展开层顶部多一个关键字输入框筛选项。"
+        },
+        "selectAll": {
+          "type": "boolean",
+          "description": "第三十二轮：下拉多选展开层是否显示顶部「全选」行（缺省 true；false = 只有纯复选列表）。"
+        }
+      }
+    },
+    "Dataset": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "fields",
+        "rows",
+        "source",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "required": [
+              "key",
+              "label",
+              "type"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "text",
+                  "number",
+                  "money",
+                  "date",
+                  "status"
+                ]
+              }
+            }
+          }
+        },
+        "rows": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "source": {
+          "type": "string",
+          "description": "来源：'paste' 粘贴 / 'csv' 导入 / 'manual' 新建（历史文件可能是其它字符串，照原样保留）"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      }
+    },
+    "Prototype": {
+      "type": "object",
+      "required": [
+        "links"
+      ],
+      "properties": {
+        "startFrameId": {
+          "type": "string"
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PrototypeLink"
+          }
+        },
+        "variables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "value"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "varModes": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "varModeId": {
+          "type": "string"
+        },
+        "present": {
+          "type": "object"
+        }
+      }
+    },
+    "PrototypeStep": {
+      "type": "object",
+      "required": [
+        "action"
+      ],
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/ActionId"
+        },
+        "targetFrameId": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "scrollTo": {
+          "enum": [
+            "top",
+            "bottom"
+          ]
+        },
+        "setvar": {
+          "type": "object",
+          "required": [
+            "name",
+            "value"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "op": {
+              "enum": [
+                "set",
+                "toggle",
+                "inc"
+              ]
+            }
+          }
+        },
+        "when": {
+          "type": "object"
+        },
+        "cond": {
+          "type": "object"
+        },
+        "varMode": {
+          "type": "string"
+        },
+        "modal": {
+          "type": "object"
+        },
+        "variant": {
+          "type": "object"
+        },
+        "scrollin": {
+          "type": "object"
+        },
+        "panelState": {
+          "type": "object"
+        },
+        "submit": {
+          "type": "object",
+          "properties": {
+            "format": {
+              "enum": [
+                "json",
+                "csv",
+                "clipboard"
+              ]
+            }
+          }
+        },
+        "showhide": {
+          "type": "object"
+        },
+        "settext": {
+          "type": "object"
+        },
+        "setimage": {
+          "type": "object"
+        },
+        "transform": {
+          "type": "object"
+        },
+        "list": {
+          "type": "object"
+        },
+        "float": {
+          "type": "object",
+          "required": [
+            "nodeId"
+          ],
+          "properties": {
+            "nodeId": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "FloatSpec": {
+      "type": "object",
+      "description": "浮窗运行时配置；缺省字段走代码默认值，旧文档无需迁移。",
+      "properties": {
+        "defaultOpen": {
+          "type": "boolean"
+        },
+        "placement": {
+          "enum": [
+            "center",
+            "top",
+            "bottom",
+            "left",
+            "right",
+            "custom"
+          ]
+        },
+        "offset": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          }
+        },
+        "mask": {
+          "type": "boolean"
+        },
+        "maskColor": {
+          "type": "string"
+        },
+        "maskOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "closeOnMask": {
+          "type": "boolean"
+        },
+        "closeOnEsc": {
+          "type": "boolean"
+        },
+        "zIndex": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 9998
+        },
+        "topmost": {
+          "type": "boolean"
+        },
+        "animation": {
+          "enum": [
+            "none",
+            "fade",
+            "scale",
+            "slide-up",
+            "slide-right"
+          ]
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "lockScroll": {
+          "type": "boolean"
+        },
+        "exclusiveGroup": {
+          "type": "string"
+        },
+        "closeButtonId": {
+          "type": "string"
+        }
+      }
+    },
+    "ActionId": {
+      "enum": [
+        "navigate",
+        "back",
+        "url",
+        "scroll",
+        "none",
+        "variant",
+        "scrollin",
+        "setvar",
+        "setvarmode",
+        "cond",
+        "openmodal",
+        "switchmodal",
+        "closemodal",
+        "setstate",
+        "submit",
+        "show",
+        "hide",
+        "toggle",
+        "settext",
+        "setimage",
+        "transform",
+        "list",
+        "float.open",
+        "float.close",
+        "float.toggle"
+      ]
+    },
+    "TriggerId": {
+      "enum": [
+        "click",
+        "dblclick",
+        "longpress",
+        "hover",
+        "delay",
+        "drag",
+        "leave",
+        "down",
+        "up",
+        "hovering",
+        "keydown",
+        "load"
+      ]
+    },
+    "PrototypeLink": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/PrototypeStep"
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "sourceNodeId",
+            "trigger"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "sourceNodeId": {
+              "type": "string",
+              "description": "必须是叶子图元、frame，或带 tableAction 的表格根"
+            },
+            "trigger": {
+              "$ref": "#/$defs/TriggerId"
+            },
+            "triggerMs": {
+              "type": "number"
+            },
+            "passthrough": {
+              "type": "boolean"
+            },
+            "coverBox": {
+              "type": "boolean"
+            },
+            "key": {
+              "type": "string"
+            },
+            "then": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/PrototypeStep"
+              }
+            },
+            "label": {
+              "type": "string"
+            },
+            "transition": {
+              "type": "object",
+              "required": [
+                "type",
+                "duration"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "none",
+                    "dissolve",
+                    "fade",
+                    "slide",
+                    "push",
+                    "move",
+                    "smart",
+                    "move-out",
+                    "slide-out",
+                    "slide-left",
+                    "slide-right"
+                  ]
+                },
+                "duration": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "direction": {
+                  "enum": [
+                    "left",
+                    "right",
+                    "up",
+                    "down"
+                  ]
+                },
+                "easing": {
+                  "enum": [
+                    "linear",
+                    "ease-in",
+                    "ease-out",
+                    "ease-in-out",
+                    "ease-in-back",
+                    "ease-out-back",
+                    "ease-in-out-back",
+                    "custom",
+                    "soft",
+                    "fast",
+                    "spring",
+                    "slow",
+                    "custom-spring"
+                  ]
+                },
+                "bezier": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 4,
+                  "maxItems": 4
+                },
+                "spring": {
+                  "type": "object"
+                }
+              }
+            },
+            "tableAction": {
+              "type": "string",
+              "description": "表格操作列动作名（与 cols[].actions[].name 一致）；sourceNodeId 写表格根"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

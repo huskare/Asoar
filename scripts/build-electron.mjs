@@ -10,6 +10,7 @@ const common = {
   format: 'cjs',
   target: 'node22',
   external: ['electron'],
+  loader: { '.md': 'text' },
   sourcemap: false,
   logLevel: 'info',
 };

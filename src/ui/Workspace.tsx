@@ -4,6 +4,11 @@ import { Icon } from './Icon';
 import { relativeTime } from './format';
 import { NewDocDialog } from './NewDocDialog';
 import { Rail } from './Shell';
+import { SettingsDialog } from './SettingsDialog';
+import { AIGuideDialog } from './AIGuideDialog';
+import { loadSettings, type AppSettings } from '../model/settings';
+import { syncWorkspaceReadmeNow } from '../model/readmeSync';
+import { copyText } from './clipboard';
 
 /**
  * 第八轮：C1 启动台。
@@ -72,16 +77,55 @@ export function Workspace({
 }): JSX.Element {
   const [query, setQuery] = useState('');
   const [dialog, setDialog] = useState<TemplateKind | null>(null);
+  const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [copiedCfg, setCopiedCfg] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  // 复制 MCP 配置要用真实的 asoard 路径；主进程 app:info 给出，拿不到时退回示例路径。
+  const [asoardPath, setAsordPath] = useState('C:/path/to/Asoar/dist-electron/asoard.cjs');
+
+  useEffect(() => {
+    let alive = true;
+    window.asr
+      ?.info?.()
+      .then((info) => {
+        if (alive && info.asoardPath) setAsordPath(info.asoardPath);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const newTemplate = settings.defaultTemplate;
+
+  const copyMcpConfig = (): void => {
+    const cfg = {
+      mcpServers: {
+        asoar: {
+          command: 'node',
+          args: [asoardPath, 'mcp', '--workspace', settings.aiWorkspace || 'D:/Asoar/prototypes'],
+        },
+      },
+    };
+    void copyText(JSON.stringify(cfg, null, 2)).then((ok) => {
+      if (!ok) return;
+      setCopiedCfg(true);
+      window.setTimeout(() => setCopiedCfg(false), 1800);
+    });
+  };
 
   // 工作区侧快捷键：Ctrl+N 新建、Ctrl+O / Ctrl+K 定位搜索框。
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // 设置 / 新建 / AI 说明 / 新建原型等弹窗打开时，工作台快捷键不能在背后触发。
+      if (document.querySelector('.modal-mask')) return;
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const key = e.key.toLowerCase();
       if (key === 'n') {
         e.preventDefault();
-        setDialog('blank');
+        setDialog(newTemplate);
       } else if (key === 'o') {
         e.preventDefault();
         onOpenFile();
@@ -92,7 +136,7 @@ export function Workspace({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onOpenFile]);
+  }, [onOpenFile, newTemplate]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -113,7 +157,13 @@ export function Workspace({
 
   return (
     <div className="app">
-      <Rail active="files" onPick={() => undefined} editorOpen={false} />
+      <Rail
+        active="files"
+        onPick={() => undefined}
+        editorOpen={false}
+        onSettings={() => setSettingsOpen(true)}
+        userName={settings.displayName}
+      />
       <div className="app-main">
         <header className="ed-top ws-tb">
           <div className="tb-doc">
@@ -135,10 +185,22 @@ export function Workspace({
             <button type="button" className="btn" onClick={onOpenFile} title="打开 .as 工程（Ctrl+O）">
               <Icon name="folder" size={13} /> 打开工程
             </button>
-            <button type="button" className="btn" onClick={() => setDialog('mobile')}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setDialog('mobile')}
+              title="浏览全部模板（移动端 / Web 后台 / 空白画布），默认预览移动端模板"
+              data-ws-template
+            >
               从模板新建
             </button>
-            <button type="button" className="btn btn-primary" onClick={() => setDialog('mobile')} data-ws-new>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setDialog(newTemplate)}
+              title="按设置中的默认模板新建（Ctrl+N）"
+              data-ws-new
+            >
               <Icon name="plus" size={14} /> 新建原型
             </button>
           </div>
@@ -148,12 +210,20 @@ export function Workspace({
           <div className="ws1-head">
             <div>
               <h1>
-                {greeting}，李
+                {greeting}，{settings.displayName || '设计师'}
               </h1>
               <p>
                 {docs.length} 个项目 · {totalFrames} 个画板 · 全部保存在本机
               </p>
             </div>
+            <button
+              type="button"
+              className="btn ws-head-gear"
+              onClick={() => setSettingsOpen(true)}
+              title="偏好设置"
+            >
+              <Icon name="settings" size={13} /> 设置
+            </button>
           </div>
 
           {recentProjects.length > 0 && (
@@ -284,6 +354,37 @@ export function Workspace({
                   )}
                 </div>
                 ))}
+              <div className="ws-ai-card">
+                <div className="ws-ai-main">
+                  <span className="ws-ai-badge">
+                    <Icon name="code" size={15} />
+                  </span>
+                  <div className="ws-ai-txt">
+                    <b>用 AI 帮你画原型</b>
+                    <small>接入内置 MCP 服务或 asoard 命令行，让 AI 直接生成、修改 .as 工程，再回到界面微调和导出。</small>
+                  </div>
+                  <div className="ws-ai-acts">
+                    <button type="button" className="btn btn-sm btn-primary" onClick={() => setAiOpen(true)}>
+                      AI 使用说明
+                    </button>
+                    <button type="button" className="btn btn-sm" onClick={copyMcpConfig}>
+                      <Icon name={copiedCfg ? 'check' : 'copy'} size={12} /> {copiedCfg ? '已复制' : '复制 MCP 配置'}
+                    </button>
+                  </div>
+                </div>
+                <div className="ws-ai-steps">
+                  <span>
+                    <i>1</i> 把 MCP 配置粘进 AI 客户端
+                  </span>
+                  <span>
+                    <i>2</i> 用自然语言描述页面与流程
+                  </span>
+                  <span>
+                    <i>3</i> 打开生成的 .as 微调并导出
+                  </span>
+                </div>
+              </div>
+
               {recent.length > 0 && recent.length < 4 && (
                 <div className="ws-steps">
                   <div>
@@ -326,6 +427,30 @@ export function Workspace({
               ))}
 
               <div className="ws1-label" style={{ marginTop: 16 }}>
+                帮助与设置
+              </div>
+              <button type="button" className="ws-set-row" onClick={() => setSettingsOpen(true)}>
+                <span className="tpl-ic">
+                  <Icon name="settings" size={15} />
+                </span>
+                <span className="ws-set-txt">
+                  <b>偏好设置</b>
+                  <small>称呼 · 默认模板 · 动效 · AI 目录</small>
+                </span>
+                <Icon name="chevron-right" size={13} />
+              </button>
+              <button type="button" className="ws-set-row" onClick={() => setAiOpen(true)}>
+                <span className="tpl-ic">
+                  <Icon name="code" size={15} />
+                </span>
+                <span className="ws-set-txt">
+                  <b>AI 使用说明</b>
+                  <small>MCP 接入 · CLI · 提示词模板</small>
+                </span>
+                <Icon name="chevron-right" size={13} />
+              </button>
+
+              <div className="ws1-label" style={{ marginTop: 16 }}>
                 本机
               </div>
               <div className="stat-box">
@@ -346,6 +471,7 @@ export function Workspace({
                 快捷键
               </div>
               <div className="kbd-box">
+                <div className="kbd-kicker">工作台</div>
                 <div>
                   <span>新建原型</span>
                   <kbd>Ctrl N</kbd>
@@ -354,6 +480,11 @@ export function Workspace({
                   <span>搜索文件</span>
                   <kbd>Ctrl K</kbd>
                 </div>
+                <div>
+                  <span>打开工程</span>
+                  <kbd>Ctrl O</kbd>
+                </div>
+                <div className="kbd-kicker">进入编辑器后</div>
                 <div>
                   <span>插入画板</span>
                   <kbd>F</kbd>
@@ -381,6 +512,28 @@ export function Workspace({
         </footer>
       </div>
 
+      {settingsOpen && (
+        <SettingsDialog
+          onClose={() => setSettingsOpen(false)}
+          onChange={(next) => {
+            const dirChanged = next.aiWorkspace !== settings.aiWorkspace;
+            const reEnabled = next.autoSyncReadme && !settings.autoSyncReadme;
+            setSettings(next);
+            // 改过工作目录（或刚重新打开自动同步）才立即同步新目录；关掉自动同步则什么都不做。
+            if (next.autoSyncReadme && (dirChanged || reEnabled)) void syncWorkspaceReadmeNow();
+          }}
+        />
+      )}
+      {aiOpen && (
+        <AIGuideDialog
+          settings={settings}
+          onClose={() => setAiOpen(false)}
+          onOpenSettings={() => {
+            setAiOpen(false);
+            setSettingsOpen(true);
+          }}
+        />
+      )}
       {dialog && (
         <NewDocDialog
           initial={dialog}

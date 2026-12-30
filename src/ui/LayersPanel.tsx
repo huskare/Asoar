@@ -11,6 +11,7 @@ import { PresetThumb } from './PresetThumb';
 import { ContextMenu, SEP, type MenuItem } from './ContextMenu';
 import { DataPanel } from './DataPanel';
 import { activeStateOf, isPanel } from '../model/panel';
+import { isFloat } from '../model/float';
 
 const iconOf = (n: SceneNode): IconName => {
   switch (n.type) {
@@ -79,15 +80,26 @@ export function LayersPanel({
   const pages = store.doc.pages;
   const activePage = store.activePage();
   const components = store.components();
-  // 当前进入的组件（隔离态）；提前取成局部变量，避免 JSX 里对索引访问反复判空。
+  // 当前进入的容器（隔离态）；提前取成局部变量，避免 JSX 里对索引访问反复判空。
   const isoNode = store.isolationRootId ? store.doc.nodes[store.isolationRootId] ?? null : null;
+  // 第十七轮：隔离标签区分容器类型——浮窗容器 / 动态面板（进入的是当前状态）/ 组件 / 普通容器。
+  const isoParent = isoNode?.parentId ? store.doc.nodes[isoNode.parentId] : null;
+  const isoKind = !isoNode
+    ? '容器'
+    : isFloat(isoNode)
+      ? '浮窗容器'
+      : isoParent && isPanel(isoParent)
+        ? '动态面板'
+        : isoNode.isComponent
+          ? '组件'
+          : '容器';
 
   /**
    * 搜索命中集：只搜当前页（跨页搜会让人分不清命中在哪张画板上）。
    * 匹配范围包含名称与文本内容（例如找“立即转入”这个按钮），这比只匹配图层名有用得多。
    */
-  const hits = (() => {
-    if (!searching) return [];
+  const hitScan = (() => {
+    if (!searching) return { total: 0, list: [] as Array<{ node: SceneNode; frame: SceneNode | null }> };
     const q = query.trim().toLowerCase();
     const typeOk = (n: SceneNode) => {
       if (typeFilter === 'all') return true;
@@ -103,8 +115,16 @@ export function LayersPanel({
         out.push({ node: n, frame });
       }
     }
-    return out.slice(0, 120);
+    // 命中总数单独保留：超过 120 时要明说「仅显示前 120 条」，而不是悄悄截断。
+    return { total: out.length, list: out.slice(0, 120) };
   })();
+  const hits = hitScan.list;
+  const hitTotal = hitScan.total;
+  const [hitIdx, setHitIdx] = useState(0);
+  useEffect(() => {
+    setHitIdx(0);
+  }, [query, typeFilter]);
+  const hitActiveId = hits[hitIdx]?.node.id ?? null;
 
   useEffect(() => {
     if (!editing) return;
@@ -162,6 +182,8 @@ export function LayersPanel({
     return [
       { label: '重命名', onSelect: () => startRename(node) },
       { label: '复制', shortcut: 'Ctrl+C', onSelect: () => store.copySelection() },
+      { label: '复制名称', onSelect: () => store.copyNodeName(node.id) },
+      { label: '复制文字', onSelect: () => store.copyNodeText(node.id) },
       { label: '粘贴', shortcut: 'Ctrl+V', disabled: !store.canPaste(), onSelect: () => store.paste() },
       { label: '重复', shortcut: 'Ctrl+D', onSelect: () => store.duplicateSelection() },
       SEP,
@@ -223,6 +245,16 @@ export function LayersPanel({
           style={{ paddingLeft: 8 + Math.min(3, depth) * 14 }}
           role="treeitem"
           aria-selected={active}
+          tabIndex={0}
+          aria-expanded={expandable ? open : undefined}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              store.setSelection([node.id]);
+              anchorRef.current = node.id;
+            }
+          }}
           draggable={!node.locked && node.type !== 'frame'}
           onDragStart={(e) => {
             if (node.locked || node.type === 'frame') return;
@@ -309,6 +341,8 @@ export function LayersPanel({
               type="button"
               className="mini"
               style={{ width: 14, height: 14, marginLeft: -2 }}
+              aria-label={open ? '收起子图层' : '展开子图层'}
+              aria-expanded={open}
               onClick={(e) => {
                 e.stopPropagation();
                 toggle(node.id);
@@ -358,7 +392,20 @@ export function LayersPanel({
             <button
               type="button"
               className="mini"
+              title="复制名称"
+              aria-label="复制名称"
+              onClick={(e) => {
+                e.stopPropagation();
+                store.copyNodeName(node.id);
+              }}
+            >
+              <Icon name="copy" size={12} />
+            </button>
+            <button
+              type="button"
+              className="mini"
               title={node.locked ? '解锁' : '锁定'}
+              aria-label={node.locked ? '解锁' : '锁定'}
               onClick={(e) => {
                 e.stopPropagation();
                 store.toggleLocked(node.id);
@@ -370,6 +417,7 @@ export function LayersPanel({
               type="button"
               className="mini"
               title={node.visible ? '隐藏' : '显示'}
+              aria-label={node.visible ? '隐藏' : '显示'}
               onClick={(e) => {
                 e.stopPropagation();
                 store.toggleVisible(node.id);
@@ -409,7 +457,7 @@ export function LayersPanel({
         <>
           <div className="pages-head">
             <span>页面</span>
-            <button type="button" className="mini" title="新建页面" onClick={() => store.addPage()}>
+            <button type="button" className="mini" title="新建页面" aria-label="新建页面" onClick={() => store.addPage()}>
               <Icon name="plus" size={12} />
             </button>
           </div>
@@ -418,7 +466,17 @@ export function LayersPanel({
               <div
                 key={p.id}
                 className={`page-row${p.id === activePage.id ? ' on' : ''}`}
+                role="button"
+                tabIndex={0}
+                aria-current={p.id === activePage.id ? 'page' : undefined}
                 onClick={() => store.setActivePage(p.id)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    store.setActivePage(p.id);
+                  }
+                }}
                 onDoubleClick={() => startRenamePage(p)}
                 title="单击切换页面 · 双击重命名"
               >
@@ -444,6 +502,7 @@ export function LayersPanel({
                         type="button"
                         className="mini"
                         title="上移页面"
+                        aria-label="上移页面"
                         disabled={pages[0]?.id === p.id}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -456,6 +515,7 @@ export function LayersPanel({
                         type="button"
                         className="mini"
                         title="下移页面"
+                        aria-label="下移页面"
                         disabled={pages[pages.length - 1]?.id === p.id}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -468,6 +528,7 @@ export function LayersPanel({
                         type="button"
                         className="mini"
                         title={pages.length <= 1 ? '至少保留一个页面' : '删除页面（可撤销）'}
+                        aria-label="删除页面"
                         disabled={pages.length <= 1}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -490,15 +551,24 @@ export function LayersPanel({
               <input
                 value={query}
                 placeholder="搜索图层 / 文案"
+                aria-label="搜索图层 / 文案"
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
                     setQuery('');
                     setTypeFilter('all');
                   }
+                  // ↑ / ↓ 在命中列表里移动并同步选中；Enter 定位到当前命中。
+                  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hits.length > 0) {
+                    e.preventDefault();
+                    const next = (hitIdx + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length;
+                    setHitIdx(next);
+                    store.setSelection([hits[next].node.id]);
+                  }
                   if (e.key === 'Enter' && hits.length > 0) {
-                    store.setSelection([hits[0].node.id]);
-                    store.focusNode(hits[0].node.id);
+                    const hit = hits[hitIdx] ?? hits[0];
+                    store.setSelection([hit.node.id]);
+                    store.focusNode(hit.node.id);
                   }
                 }}
               />
@@ -507,6 +577,7 @@ export function LayersPanel({
                   type="button"
                   className="mini"
                   title="清空搜索"
+                  aria-label="清空搜索"
                   onClick={() => {
                     setQuery('');
                     setTypeFilter('all');
@@ -539,14 +610,14 @@ export function LayersPanel({
             </div>
           </div>
 
-          {/* 组件内部编辑态：给出明确身份与退出入口，避免用户忘记自己“在组件里面” */}
+          {/* 容器内部编辑态：给出明确身份与退出入口，避免用户忘记自己“在浮窗 / 动态面板 / 组件里面” */}
           {isoNode && (
             <div className="iso-bar">
-              <span className="iso-tag">组件内部</span>
+              <span className="iso-tag">{isoKind}内部</span>
               <span className="iso-name" title={isoNode.name}>
                 {isoNode.name}
               </span>
-              <button type="button" className="mini" title="退出组件（Esc）" onClick={() => store.exitIsolation()}>
+              <button type="button" className="mini" title={`退出${isoKind}（Esc）`} onClick={() => store.exitIsolation()}>
                 Esc 退出
               </button>
             </div>
@@ -556,7 +627,8 @@ export function LayersPanel({
             {searching ? (
               <div className="lay-hits" data-layer-hits="1">
                 <div className="page-grp">
-                  <Icon name="search" size={11} /> 命中 {hits.length} 个 · 回车定位
+                  <Icon name="search" size={11} /> 命中 {hitTotal} 个
+                  {hitTotal > hits.length ? `（仅显示前 ${hits.length} 条）` : ''} · ↑↓ 选择 / 回车定位
                 </div>
                 {hits.length === 0 ? (
                   <div className="prop-empty" style={{ padding: '10px' }}>
@@ -566,7 +638,7 @@ export function LayersPanel({
                   hits.map(({ node, frame }) => (
                     <div
                       key={node.id}
-                      className={`lay hit${store.selection.includes(node.id) ? ' on' : ''}`}
+                      className={`lay hit${store.selection.includes(node.id) || node.id === hitActiveId ? ' on' : ''}`}
                       onClick={() => store.setSelection([node.id])}
                       onDoubleClick={() => store.focusNode(node.id)}
                       title={`${frame?.name ?? ''} / ${node.name}（双击定位）`}
@@ -639,11 +711,12 @@ export function LayersPanel({
               className="inp"
               data-preset-search="1"
               placeholder="搜索组件名称"
+              aria-label="搜索组件名称"
               value={presetQuery}
               onChange={(e) => setPresetQuery(e.target.value)}
             />
             {presetQuery && (
-              <button type="button" className="mini" onClick={() => setPresetQuery('')} title="清空">
+              <button type="button" className="mini" onClick={() => setPresetQuery('')} title="清空" aria-label="清空组件搜索">
                 <Icon name="close" size={11} />
               </button>
             )}
@@ -718,6 +791,7 @@ export function LayersPanel({
                     type="button"
                     className="mini"
                     title="在当前画板插入实例"
+                    aria-label="在当前画板插入实例"
                     onClick={(e) => {
                       e.stopPropagation();
                       store.insertInstance(c.id);

@@ -288,7 +288,7 @@ app.whenReady().then(async () => {
       thumbs: document.querySelectorAll('.preset-card .preset-thumb-stage').length,
       search: !!document.querySelector('[data-preset-search]'),
     }))()`);
-    check('A1 40 个预设全部有缩略图', presets.cards === 40 && presets.thumbs === 40, presets);
+    check('A1 54 个预设全部有缩略图', presets.cards === 54 && presets.thumbs === 54, presets);
     await typeInto('[data-preset-search]', '按钮');
     await sleep(500);
     const search = await js(`(() => ({ n: document.querySelectorAll('.preset-card').length, names: [...document.querySelectorAll('.pc-name')].map((e) => e.textContent) }))()`);

@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar · 按钮控件优化清单（待确认）</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1080px;margin:0 auto;padding:34px 24px 120px}
+
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,170,255,.24),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9db4dd}
+  .hero h1{margin:10px 0 12px;font-size:28px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:680px;font-size:14.5px;color:#cdd9ec}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute)}
+
+  h2{font-size:19px;margin:38px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:12.5px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  .lead{color:var(--mute);margin:0 0 14px;font-size:13.5px}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+  .card + .card{margin-top:12px}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  tr:last-child td{border-bottom:none}
+  td.c,th.c{text-align:center}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;
+    background:#f2f5fb;border:1px solid #e4eaf4;border-radius:5px;padding:1px 5px;color:#2a3a58}
+  .yes{color:var(--ok);font-weight:700}
+  .no{color:var(--bad);font-weight:700}
+  .na{color:var(--mute2)}
+  .warn{color:var(--warn);font-weight:700}
+
+  .legend{font-size:12px;color:var(--mute);margin:10px 2px 0}
+  .legend b{margin-right:4px}
+
+  .grp{display:flex;align-items:center;gap:10px;margin:22px 0 10px}
+  .grp .tag{font-size:11px;font-weight:700;letter-spacing:.06em;padding:3px 10px;border-radius:999px}
+  .grp.p0 .tag{background:var(--badbg);color:var(--bad)}
+  .grp.p1 .tag{background:var(--warnbg);color:var(--warn)}
+  .grp.p2 .tag{background:#e8eefb;color:var(--brand2)}
+  .grp h3{margin:0;font-size:15px;letter-spacing:-.01em}
+  .grp span.sub{font-size:12px;color:var(--mute)}
+
+  .item{position:relative;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px 14px;margin-top:10px;transition:border-color .15s, box-shadow .15s}
+  .item.sel{border-color:#9db8f4;box-shadow:0 0 0 3px #e6eefc}
+  .item .top{display:flex;align-items:flex-start;gap:10px}
+  .item .cid{flex:0 0 auto;font-size:11px;font-weight:700;color:var(--brand2);background:#eef3fe;
+    border:1px solid #d7e3fb;border-radius:7px;padding:1px 7px;margin-top:3px;letter-spacing:.02em}
+  .item h4{margin:0;font-size:14.5px;line-height:1.5;letter-spacing:-.01em;flex:1}
+  .pick{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);
+    border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--soft);cursor:pointer;user-select:none}
+  .pick input{accent-color:var(--brand);margin:0}
+  .item.sel .pick{color:var(--brand2);border-color:#b9cdf6;background:#eef4ff;font-weight:600}
+  .item dl{margin:10px 0 0;display:grid;grid-template-columns:64px 1fr;gap:4px 10px;font-size:13px}
+  .item dt{color:var(--mute);font-size:12px;padding-top:1px}
+  .item dd{margin:0;color:var(--ink2)}
+  .item dd.ev{color:var(--mute);font-size:12.5px}
+  .item .meta{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+  .mchip{font-size:11.5px;border:1px solid var(--line);background:var(--soft);color:var(--mute);border-radius:7px;padding:1px 8px}
+  .mchip b{color:var(--ink2);font-weight:600}
+  .item .fake{color:var(--bad);font-weight:600}
+  .mock{margin:10px 0 0;background:#f7f9fd;border:1px dashed #d7e0ef;border-radius:12px;padding:12px 14px;display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--mute)}
+  .mock .mf{display:flex;flex-direction:column;gap:4px;min-width:150px}
+  .mock .mf span{font-size:11px}
+  .mock .box{background:#fff;border:1px solid #dbe3f0;border-radius:7px;padding:5px 9px;color:#333;font-size:12.5px;min-height:28px}
+  .mock .box.selv{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .mock .sw{width:34px;height:18px;border-radius:999px;background:var(--brand);position:relative;display:inline-block}
+  .mock .sw:after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+  .mock .dot{width:14px;height:14px;border-radius:50%;display:inline-block;vertical-align:-2px;margin-right:4px}
+  .mock .dot.on{background:var(--brand)}
+  .mock .dot.off{background:#fff;box-shadow:inset 0 0 0 1.5px #C9D2E2}
+  .mock .row2{display:grid;grid-template-columns:1fr 70px 22px;gap:4px 6px;align-items:center;max-width:520px}
+  .mock .row2 span.h{font-size:10.5px;color:var(--mute2)}
+  .mock .x{color:#c2ccdc;text-align:center}
+  .mock .cap{flex-basis:100%;padding-top:2px;border-top:1px dashed #dde5f2;font-size:11.5px;color:var(--mute2)}
+
+  .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .plan{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+  .plan.rec{border-color:#9db8f4;background:linear-gradient(180deg,#f5f9ff, #fff)}
+  .plan h4{margin:0 0 2px;font-size:14.5px}
+  .plan .pbadge{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;display:inline-block;margin-bottom:6px}
+  .plan:nth-child(1) .pbadge{background:var(--okbg);color:var(--ok)}
+  .plan:nth-child(2) .pbadge{background:#e8eefb;color:var(--brand2)}
+  .plan:nth-child(3) .pbadge{background:var(--warnbg);color:var(--warn)}
+  .plan p{margin:0 0 8px;font-size:12.5px;color:var(--mute);line-height:1.65}
+  .plan ul{margin:0;padding-left:18px;font-size:12.5px;color:var(--ink2);line-height:1.8}
+  .plan .eff{margin-top:10px;font-size:12px;color:var(--mute)}
+  .plan .eff b{color:var(--ink2)}
+
+  .ask{background:#fff;border:1px solid var(--line);border-radius:16px;padding:4px 18px 14px;margin-top:10px}
+  .q{padding:14px 0;border-bottom:1px dashed var(--line)}
+  .q:last-child{border-bottom:none}
+  .q .qh{display:flex;gap:9px;align-items:baseline;font-weight:600;font-size:13.5px}
+  .q .qn{flex:0 0 auto;width:20px;height:20px;border-radius:6px;background:var(--brand);color:#fff;
+    font-size:11px;display:inline-flex;align-items:center;justify-content:center}
+  .q p{margin:6px 0 8px;font-size:12.5px;color:var(--mute)}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .opt{font-size:12px;border:1px solid var(--line);background:var(--soft);border-radius:9px;padding:6px 11px;color:var(--ink2)}
+  .opt.rec{border-color:#bdd0f7;background:#eef4ff;color:var(--brand2);font-weight:600}
+
+  footer{margin-top:44px;font-size:12px;color:var(--mute2);text-align:center}
+
+  .selbar{position:fixed;right:18px;bottom:18px;background:#101a2e;color:#dbe5f7;
+    border-radius:14px;padding:8px 12px;font-size:12.5px;display:flex;gap:10px;align-items:center;
+    box-shadow:0 12px 30px rgba(15,25,50,.28);max-width:min(420px,calc(100vw - 36px))}
+  .selbar #selids{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
+  .selbar b{color:#fff}
+  .selbar button{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#e7eefc;
+    font-size:12px;border-radius:999px;padding:4px 12px;cursor:pointer}
+  .selbar button:hover{background:rgba(255,255,255,.16)}
+  @media (max-width:860px){
+    .kpis,.plans{grid-template-columns:1fr 1fr}
+    .plans .plan:last-child{grid-column:1 / -1}
+    .item dl{grid-template-columns:1fr}
+  }
+</style>
+
+<style>
+  .btnmock{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0 0;background:#f7f9fd;border:1px dashed #d7e0ef;border-radius:12px;padding:12px 14px}
+  .btnmock span.b{display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:1;border-radius:2px;white-space:nowrap}
+  .btnmock .b.primary{background:#2D87F8;color:#fff;height:30px;padding:0 12px}
+  .btnmock .b.secondary{background:#F7F7F7;border:1px solid #DEDEDE;color:#303133;height:30px;padding:0 12px}
+  .btnmock .b.danger{background:#E5484D;color:#fff;height:30px;padding:0 12px}
+  .btnmock .b.close{width:26px;height:26px;background:transparent;color:#909399;font-size:16px}
+  .btnmock .b.page{width:22px;height:22px;border:1px solid #E5E6EB;background:#fff;color:#606266}
+  .btnmock .b.page.on{background:#2D87F8;border-color:#2D87F8;color:#fff}
+  .btnmock .b.seg{height:24px;padding:0 10px;background:#F7F8FA;border:1px solid #E5E6EB;color:#606266}
+  .btnmock .b.seg.on{background:#2D87F8;border-color:#2D87F8;color:#fff}
+  .btnmock .cap{width:100%;font-size:11.5px;color:var(--mute2);padding-top:2px;border-top:1px dashed #dde5f2}
+  .kpis.five{grid-template-columns:repeat(5,1fr)}
+  @media (max-width:860px){.kpis.five{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">Asoar · 按钮控件 · 分析确认（未改代码）</div>
+    <h1>按钮，也做成控件：13 项候选 + CLN V4 的 65 颗按钮</h1>
+    <p>输入框、下拉、单选都搬进「控件」之后，按钮还停在「预设 + 连线」的老路上。这次把 CLN 产品档案 V4 的按钮全数盘点了一遍，对照「一颗按钮能遇到的所有情况」列了缺口与做法。<b>代码没动</b>——你选完方案我再开工。</p>
+    <div class="hint">数据来自 V4 工程实测（3 帧 + 4 浮窗）与 src/model·exporter 源码</div>
+  </header>
+
+  <div class="kpis five">
+    <div class="kpi"><b>65 颗</b><span>V4 里的按钮（不含表格文字链）</span></div>
+    <div class="kpi"><b>8 类</b><span>主 / 次 / 危险 / 危险文字 / 分页 / 分段 / 关闭 / chip</span></div>
+    <div class="kpi"><b>14 套</b><span>样式组合（描边·字色·字号·圆角各不同）</span></div>
+    <div class="kpi"><b>55 颗</b><span>散装 rect+text，没成组</span></div>
+    <div class="kpi"><b>0 个</b><span>按钮控件（ControlKind 只有 9 种表单类）</span></div>
+  </div>
+
+  <h2><span class="no">1</span>CLN V4 按钮盘点（实测）</h2>
+  <p class="lead">口径：同一行里「底框 rect + 文字 text」对齐成对的，算一颗按钮；表格操作列的文字链单独列。</p>
+  <div class="card">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:9%">形态</th>
+          <th class="c" style="width:5%">数量</th>
+          <th style="width:26%">代表</th>
+          <th style="width:21%">尺寸 · 圆角 · 字号</th>
+          <th style="width:15%">填充 / 文字</th>
+          <th style="width:24%">交互</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>主按钮</b></td><td class="c">9</td>
+          <td>新增产品 / 生成文件 / 发起内部请示流程 / 批量下载 / 保存 / 开始生成 ×2 / 确定</td>
+          <td>96×36 · 144×36 · 112×36 · 68×34；r0 或 r2；字 13–14</td>
+          <td>#2D87F8 + #FFFFFF</td>
+          <td>click 1 条（「生成文件」2 条，含 hover 展开菜单）</td>
+        </tr>
+        <tr>
+          <td><b>次按钮</b></td><td class="c">20</td>
+          <td>查询 / 重置 / 取消 / 返回 / 导入 / 批量抓取TITANS / 同步至TITANS / 抓取TITANS / ＋新增客户</td>
+          <td>h 28 · 30 · 34 · 36；r0 或 r2；字 13–14；描边 #DDDDDD/#DEDEDE</td>
+          <td>#F7F7F7 + #141A26/#333333/#303133/#343F46</td>
+          <td>每颗 1 条 click，挂在「按钮底」叶子上</td>
+        </tr>
+        <tr>
+          <td><b>危险按钮</b></td><td class="c">2</td>
+          <td>确认删除（列表 / 详情删除浮窗）</td>
+          <td>96×36；r2；字 13</td><td>#E5484D + #FFFFFF</td>
+          <td>click → show 提示</td>
+        </tr>
+        <tr>
+          <td><b>危险文字按钮</b></td><td class="c">1</td>
+          <td>删除（详情底栏）</td>
+          <td>68×34；r0；字 14</td><td>#F7F7F7 + #E5484D</td>
+          <td>click → 打开删除确认浮窗</td>
+        </tr>
+        <tr>
+          <td><b>分页按钮</b></td><td class="c">18</td>
+          <td>L.pager ×5 · G.pager ×3 · 生成文件弹窗 ×5 · 生成TITANS弹窗 ×5</td>
+          <td>36×36（页面）或 22×22（弹窗）；r0 或 r2；字 12 / 13 / 15</td>
+          <td>选中 #2E8BFF 或 #2D87F8 + #FFFFFF；未选 #FFFFFF + #E5E6EB</td>
+          <td>每颗 1 条 click</td>
+        </tr>
+        <tr>
+          <td><b>分段标签</b></td><td class="c">8</td>
+          <td>创设必备 / 创设核心 / 发行通知 / 存续公告（两个弹窗各 4）</td>
+          <td>78×28；r2；字 12</td>
+          <td>选中 #2D87F8 + #FFFFFF；未选 #F7F8FA + #E5E6EB</td>
+          <td>click → show/hide 面板 + 指示条</td>
+        </tr>
+        <tr>
+          <td><b>关闭图标按钮</b></td><td class="c">4</td>
+          <td>4 个弹窗右上「×」</td>
+          <td>28×28；r2；字 18</td><td>透明底 + #909399</td>
+          <td>click → float.close（另有整块关闭热区）</td>
+        </tr>
+        <tr>
+          <td><b>chip 标签</b></td><td class="c">3</td>
+          <td>广发CLN-南方1号 × / 南方2号 × / 稳健1号 ×</td>
+          <td>150×24；r2；字 12</td><td>#EEF5FF + #2D87F8</td>
+          <td>click → hide</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="legend"><b>另算：</b>表格操作列还有 <b>8 条文字链</b>（查看 / 删除 ×2 行；下载 / 重新生成 / 删除 / 发起用印；编辑 / 删除）——由 <code>table.actions</code> 渲染成 <code>&lt;span class="asr-tact"&gt;</code>，不是节点；另有 2 处「管理分组」+ 1 处客户行「删除」是纯文本 + 连线。页签（4 个主页签 + 4 个 TITANS 子页签）不算按钮，本次不动。</p>
+
+  <div class="btnmock">
+    <span class="b primary">新增产品</span>
+    <span class="b secondary">查询</span>
+    <span class="b secondary">批量抓取TITANS</span>
+    <span class="b danger">确认删除</span>
+    <span class="b close">×</span>
+    <span class="b seg on">创设必备</span>
+    <span class="b seg">创设核心</span>
+    <span class="b page on">1</span>
+    <span class="b page">2</span>
+    <span class="cap">V4 里的 8 种按钮形态（按 DOM 实测尺寸/颜色复刻）：同一套界面里藏着 14 种样式组合。</span>
+  </div>
+
+  <h2><span class="no">2</span>盘点出来的 7 个问题</h2>
+  <p class="lead">每条都有实测依据，不是猜的。</p>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:4%">#</th><th style="width:30%">现象</th><th>证据 / 影响</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><b>55 / 65 颗是散装「rect + text」</b>，没成组</td><td>只有 10 颗有组（<code>L.btn.*</code> 5 颗、<code>G.btn.*</code> 5 颗）；其余 55 颗直接挂在画板 / 底栏 / 浮窗下面。挪位置要选中两层，改文案要选对那层文字。</td></tr>
+        <tr><td>2</td><td><b>同一颗「次按钮」有 4 套写法</b>，全页 14 种样式组合</td><td>填充 <code>#F7F7F7</code> / <code>#F7F8FA</code> / <code>#FFFFFF</code> / <code>#EEF5FF</code>；描边 <code>#DDDDDD</code> / <code>#DEDEDE</code> / <code>#E5E6EB</code> / <code>#E3E8F0</code>；字色 12 种、字号 7 种（10–18）、圆角 4 种（0/2/8/12）、高度 8 种（18–48）。</td></tr>
+        <tr><td>3</td><td><b>两套蓝并存</b>：按钮 <code>#2D87F8</code>、页码选中 <code>#2E8BFF</code></td><td>而 Asoar 的品牌令牌是 <code>#3E6BE0</code>。改一个令牌，按钮不会跟着变（色值写死在节点字面量里）。</td></tr>
+        <tr><td>4</td><td><b>5 个「主组件」各自独立，没有实例</b></td><td><code>L.btn.query / reset / add / batchGrab / import</code> 都打了 <code>isComponent</code>，彼此不相干；同结构的 <code>G.btn.*</code> 5 颗连 <code>isComponent</code> 都没有。组件库里躺着 5 个「主按钮」。</td></tr>
+        <tr><td>5</td><td><b>连线全挂在「按钮底」叶子上</b></td><td>67 条 rect 连线里绝大部分是按钮底；组根 0 条。一旦控件化、静态层被原生按钮接管（隐藏），不迁移连线就丢交互——这是这次必须先解决的问题。</td></tr>
+        <tr><td>6</td><td><b>没有任何状态</b>：禁用 / 加载 / 悬停 / 按下 / 焦点</td><td>导出只有 <code>[data-link-id]{cursor:pointer}</code>；唯一的 hover 是「生成文件」用 trigger=hover 的连线模拟下拉菜单。</td></tr>
+        <tr><td>7</td><td><b>表格操作列的 8 条文字链改不动样式</b></td><td>由 <code>table.actions</code> 渲染成 <code>&lt;span class="asr-tact"&gt;</code>，颜色（<code>#3E6BE0</code> / <code>#E5484D</code>）和字号写死在导出器里。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">3</span>「一颗按钮能遇到的所有情况」对照表</h2>
+  <p class="lead">✔ 现在就有 · △ 有但没接到预设/按钮上 · ✗ 目前没有。</p>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:24%">情况</th><th class="c" style="width:10%">现状</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td><b>主按钮</b></td><td class="c yes">✔</td><td>预设 <code>btn-primary</code>：320×44、圆角 12、白字 14/700、带投影</td></tr>
+        <tr><td><b>次按钮</b></td><td class="c yes">✔</td><td>预设 <code>btn-secondary</code>：白底品牌描边</td></tr>
+        <tr><td><b>文字按钮</b></td><td class="c yes">✔</td><td>预设 <code>btn-text</code>：120×32 纯文字</td></tr>
+        <tr><td><b>幽灵 / 浅底</b></td><td class="c warn">△</td><td>命名样式 <code>btn-ghost</code> 有，预设没有</td></tr>
+        <tr><td><b>危险按钮</b></td><td class="c warn">△</td><td>命名样式 <code>btn-danger</code> 有，预设没有</td></tr>
+        <tr><td><b>链接按钮</b></td><td class="c no">✗</td><td>无</td></tr>
+        <tr><td><b>深色按钮</b></td><td class="c warn">△</td><td>命名样式 <code>btn-dark</code> 有</td></tr>
+        <tr><td><b>尺寸 22 / 28 / 34 / 44</b></td><td class="c no">✗</td><td>只有 44（主/次）与 32（文字）；V4 用的是 28/30/34/36</td></tr>
+        <tr><td><b>圆角自定义 / 胶囊</b></td><td class="c no">✗</td><td>写死 12（文字按钮 0）；V4 是 0 和 2</td></tr>
+        <tr><td><b>宽度：随文字 / 撑满</b></td><td class="c no">✗</td><td>预设固定 320 宽，改文案后要手拖</td></tr>
+        <tr><td><b>图标（左 / 右 / 纯图标）</b></td><td class="c no">✗</td><td>「＋ 新增客户」把 ＋ 写进文案；「×」是单独手摆的 28×28</td></tr>
+        <tr><td><b>状态：禁用 / 加载 / 选中</b></td><td class="c no">✗</td><td>画布与导出都没有</td></tr>
+        <tr><td><b>状态：悬停 / 按下 / 焦点</b></td><td class="c no">✗</td><td>导出只有 cursor:pointer</td></tr>
+        <tr><td><b>按钮组 / 分段 / 页码</b></td><td class="c no">✗</td><td>无；18 页码 + 8 分段全靠手摆 + show/hide</td></tr>
+        <tr><td><b>点击动作</b></td><td class="c yes">✔</td><td>连线系统（92 条连线中 67 条挂在 rect 上）</td></tr>
+        <tr><td><b>提交表单</b></td><td class="c warn">△</td><td>有 <code>submit</code> 动作，但只能手配连线，按钮上没入口</td></tr>
+        <tr><td><b>键盘 / 无障碍</b></td><td class="c no">✗</td><td>导出是 div + document click，Tab 聚焦不到</td></tr>
+        <tr><td><b>控件面板</b></td><td class="c no">✗</td><td><code>ControlKind</code> 只有 9 种表单类，按钮不在其中</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">4</span>13 项候选（可勾选）</h2>
+  <p class="lead">按优先级分三组。每张卡右上角点「加入本轮」，选完按右下角条里的复制按钮把结果发我就行。</p>
+
+  <div class="grp p0"><span class="tag">P0</span><h3>基础缺口：先把「按钮控件」立起来</h3><span class="sub">不做这个，后面都挂不上</span></div>
+
+  <article class="item" data-id="B1">
+    <div class="top">
+      <span class="cid">B1</span>
+      <h4>新增控件类型 <code>button</code> —— 按钮进「控件」体系：右栏面板 + 画布样式联动 + 导出原生按钮</h4>
+      <label class="pick"><input type="checkbox" data-id="B1" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>按钮只能是「预设 + 连线」的静态图层，底框和文字是两层，改样式得手改两层；<code>ControlKind</code> 9 种里没有按钮。</dd>
+      <dt>做法</dt><dd><code>ControlSpec</code> 加 <code>kind: 'button'</code>；<code>controlFromGroup</code> 认「按钮」预设；Inspector 加按钮面板；导出把静态层换成 <code>&lt;button class="asr-btn"&gt;</code>。</dd>
+      <dt>证据</dt><dd class="ev">types.ts 定义 9 种 ControlKind；presets 只有 3 个按钮预设。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>types/control/store/Inspector/exporter/schema/docs</b></span></div>
+  </article>
+
+  <article class="item" data-id="B2">
+    <div class="top">
+      <span class="cid">B2</span>
+      <h4>按钮变体 6 种：主 / 次 / 幽灵（浅底）/ 文字 / 危险 / 链接</h4>
+      <label class="pick"><input type="checkbox" data-id="B2" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>预设只有主 / 次 / 文字 3 个；命名样式有 5 个（primary/secondary/ghost/danger/dark）却没接到预设上；V4 里有 8 种形态。</dd>
+      <dt>做法</dt><dd><code>variant</code> 字段 + 预设族；命名样式和控件 variant 用同一套色值，避免“样式中心改了按钮不变”。</dd>
+      <dt>证据</dt><dd class="ev">styles.ts 种子 5 个按钮样式；presets 3 个按钮预设；V4 实测 8 类形态（14 种样式组合）。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>presets/control/store/Inspector</b></span></div>
+  </article>
+
+  <article class="item" data-id="B3">
+    <div class="top">
+      <span class="cid">B3</span>
+      <h4>尺寸 4 档 + 圆角 + 宽度模式（固定 / 随文字 / 撑满）</h4>
+      <label class="pick"><input type="checkbox" data-id="B3" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>预设写死 320×44（文字按钮 120×32）；V4 实际有 h 22/24/28/30/34/36 六种、字号 12/13/14/15、圆角 0/2。</dd>
+      <dt>做法</dt><dd><code>size: xs(22) / sm(28) / md(34) / lg(44)</code> 联动高·字号·左右内距；<code>radius</code> 可填数字或「胶囊」；<code>width</code> 固定 / 随文字（按字宽 + padding 自动算）/ <code>block</code> 撑满。</dd>
+      <dt>证据</dt><dd class="ev">V4 高度分布：36×26、28×16、22×10、34×9、24×3、30×1（其余 18/48 是标签与热区）。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>control/store/Inspector/exporter</b></span></div>
+  </article>
+
+  <article class="item" data-id="B4">
+    <div class="top">
+      <span class="cid">B4</span>
+      <h4>状态 5 种：禁用 / 加载 / 选中（画布可见）+ 悬停 / 按下 / 焦点（导出 CSS）</h4>
+      <label class="pick"><input type="checkbox" data-id="B4" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>没有任何状态字段；导出只有 <code>[data-link-id]{cursor:pointer}</code>；唯一的 hover 是「生成文件」靠 trigger=hover 的连线模拟下拉。</dd>
+      <dt>做法</dt><dd>复用 <code>disabled</code> 并扩展到按钮；新增 <code>loading</code>、<code>selected</code>；画布换色（与只读/禁用的灰化同一套机制）；导出注入 <code>.asr-btn:hover/:active/:focus-visible/:disabled</code> 样式。</dd>
+      <dt>证据</dt><dd class="ev">exporter.ts 里按钮就是 rect + text + data-link-id，无状态类名；disabled 目前只对表单类生效。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>types/store/Inspector/exporter</b></span></div>
+  </article>
+
+  <div class="grp p1"><span class="tag">P1</span><h3>把 CLN 里的按钮形态都包住</h3><span class="sub">图标、分段、动作、预设、令牌</span></div>
+
+  <article class="item" data-id="B5">
+    <div class="top">
+      <span class="cid">B5</span>
+      <h4>图标按钮：左图标 / 右图标 / 纯图标</h4>
+      <label class="pick"><input type="checkbox" data-id="B5" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>「＋ 新增客户」把 ＋ 直接写进文字；4 个弹窗的「×」是 28×28 单独手摆；分页「‹ ›」8 颗。</dd>
+      <dt>做法</dt><dd><code>icon</code>（字符或内置图标名）+ <code>iconPos: left/right</code> + <code>iconOnly</code>；画布多一个图标文字层，导出拼 icon span，间距随尺寸走。</dd>
+      <dt>证据</dt><dd class="ev">V4：关闭按钮 4 颗、分页箭头 8 颗、带前缀图标 1 颗。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>presets/control/store/Inspector/exporter</b></span></div>
+  </article>
+
+  <article class="item" data-id="B6">
+    <div class="top">
+      <span class="cid">B6</span>
+      <h4>按钮组 / 分段控件：一组互斥按钮，当前项随点切换</h4>
+      <label class="pick"><input type="checkbox" data-id="B6" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>8 个分段标签 + 18 个分页按钮都是散装 rect，靠 show/hide 连线硬切选中态（每条连线 then 里 show/hide 好几个图层）。</dd>
+      <dt>做法</dt><dd>按钮组模板：一组 <code>button</code> + 共享 <code>group</code> 字段 + <code>value</code>；点一颗自动换选中样式并写值（能接上轮 C9 的 onChange 联动）。</dd>
+      <dt>证据</dt><dd class="ev">V4 的 l_yg_gc0..3 / l_tt_gc0..3 各自 then 里 show/hide 全组图层。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>types/control/store/exporter/Inspector</b></span></div>
+  </article>
+
+  <article class="item" data-id="B7">
+    <div class="top">
+      <span class="cid">B7</span>
+      <h4>点击动作挂到控件上（67 条连线迁移）+ 提交表单入口</h4>
+      <label class="pick"><input type="checkbox" data-id="B7" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>所有按钮 click 连线挂在「按钮底」rect 叶子上（组根 0 条）。控件化后静态层隐藏，不迁连线 → 按钮点了没反应。</dd>
+      <dt>做法</dt><dd>转控件时把子层连线迁到控件根；导出把连线挂到 <code>&lt;button data-link-id&gt;</code> 上；运行时放行 <code>.asr-ctl</code> 里的 button 命中（现在 <code>hitAt</code> 遇到 formEl 直接 return null）；控件面板加「提交表单」开关。</dd>
+      <dt>证据</dt><dd class="ev">exporter <code>hitAt</code>：<code>if (isFormEl(el)) return null</code>；点击监听里 <code>closest('.asr-ctl')</code> 被跳过。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>store/exporter/runtime/ops</b></span></div>
+  </article>
+
+  <article class="item" data-id="B8">
+    <div class="top">
+      <span class="cid">B8</span>
+      <h4>按钮预设家族：组件面板 8 个预设，插入即按钮控件</h4>
+      <label class="pick"><input type="checkbox" data-id="B8" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>3 个按钮预设是 320×44 / r12，和 V4 的 34/36 高、直角按钮完全两个规格；组件面板里按钮还归在「基础」。</dd>
+      <dt>做法</dt><dd>新增：主按钮 / 次按钮 / 文字按钮 / 危险按钮 / 图标按钮 / 带图标按钮 / 分段按钮 / 页码按钮 —— 插入即 <code>button</code> 控件；旧的 3 个老预设保留兼容。</dd>
+      <dt>证据</dt><dd class="ev">presets.ts：btn-primary 320×44 r12；V4 主按钮 68/96/112/144×34–36 r0/r2。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>presets/control</b></span></div>
+  </article>
+
+  <article class="item" data-id="B9">
+    <div class="top">
+      <span class="cid">B9</span>
+      <h4>按钮颜色 / 圆角接设计令牌（消除两套蓝）</h4>
+      <label class="pick"><input type="checkbox" data-id="B9" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>预设写死 <code>#3E6BE0</code>（令牌 brand），V4 用 <code>#2D87F8</code> 与 <code>#2E8BFF</code> 两套蓝；改令牌不会自动改按钮。</dd>
+      <dt>做法</dt><dd>按钮 variant 的填充/描边/字色/圆角优先读令牌（brand / danger / radiusControl）；样式中心改一次，全文档按钮一起换。</dd>
+      <dt>证据</dt><dd class="ev">styles.ts 令牌表 brand=#3E6BE0；V4 主体按钮 #2D87F8、页码选中 #2E8BFF。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>control/store/styles</b></span></div>
+  </article>
+
+  <div class="grp p2"><span class="tag">P2</span><h3>打磨与收尾</h3><span class="sub">可访问性 · 表格操作列 · 状态预览 · V4 全量控件化</span></div>
+
+  <article class="item" data-id="B10">
+    <div class="top">
+      <span class="cid">B10</span>
+      <h4>可访问性 &amp; 语义：导出 <code>&lt;button&gt;</code>，键盘可聚焦、Enter/Space 触发</h4>
+      <label class="pick"><input type="checkbox" data-id="B10" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>按钮是 div + document click 监听；92 条连线全靠鼠标，Tab 聚焦不到。</dd>
+      <dt>做法</dt><dd><code>&lt;button type="button"&gt;</code> + <code>:focus-visible</code> 焦点环 + <code>aria-disabled</code> + Enter/Space 触发 runLink。</dd>
+      <dt>证据</dt><dd class="ev">exporter runtime 只有 click 事件委托，没有 keydown。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>exporter/runtime</b></span></div>
+  </article>
+
+  <article class="item" data-id="B11">
+    <div class="top">
+      <span class="cid">B11</span>
+      <h4>表格操作列文字按钮：统一配色 / 字号 / 危险色</h4>
+      <label class="pick"><input type="checkbox" data-id="B11" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>8 条「查看 / 删除 / 下载 / 重新生成 / 编辑」由 <code>table.actions</code> 渲染成 <code>&lt;span class="asr-tact"&gt;</code>，颜色字号写死在导出器里。</dd>
+      <dt>做法</dt><dd>表格加「操作列样式」配置：颜色 / 字号 / 间距 / 危险色开关（不改表格结构）。</dd>
+      <dt>证据</dt><dd class="ev">导出 HTML 里 <code>.asr-tact</code> 内联 color:#E5484D / #3E6BE0。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>types/table/exporter/TablePanel</b></span></div>
+  </article>
+
+  <article class="item" data-id="B12">
+    <div class="top">
+      <span class="cid">B12</span>
+      <h4>画布「状态预览」：右栏切禁用 / 加载 / 悬停 / 选中时画布即时看</h4>
+      <label class="pick"><input type="checkbox" data-id="B12" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>画布永远只显示默认态，要看禁用/悬停效果只能导出后开浏览器。</dd>
+      <dt>做法</dt><dd>右栏加「状态预览」分段（默认 / 悬停 / 按下 / 禁用 / 加载），只影响画布显示、不改文档。</dd>
+      <dt>证据</dt><dd class="ev">类似上轮只读切换的灰化机制，可复用。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>Inspector/canvas/store</b></span></div>
+  </article>
+
+  <article class="item" data-id="B13">
+    <div class="top">
+      <span class="cid">B13</span>
+      <h4>CLN V4 收尾：65 颗按钮全部控件化 + 合并 5 个重复主组件</h4>
+      <label class="pick"><input type="checkbox" data-id="B13" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>65 颗按钮里 55 颗散装；5 个 <code>L.btn.*</code> 主组件各自独立、无实例；表格文字链样式不统一。</dd>
+      <dt>做法</dt><dd>一起改成按钮控件：主 9 / 次 20 / 危险 2 / 危险文字 1 / 分页 18 / 分段 8 / 关闭 4 / chip 3；连线迁到控件根；重新导出 HTML + 说明文档第 23 节。</dd>
+      <dt>证据</dt><dd class="ev">备份 <code>CLN产品档案V4.as.bak-20261221-before-button</code>（动手时生成）。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>CLN产品档案V4.as / .html / -说明.md</b></span></div>
+  </article>
+
+  <h2><span class="no">5</span>三个打包方案</h2>
+  <p class="lead">也可以不选方案，直接按上面的勾选取。</p>
+  <div class="plans">
+    <div class="plan">
+      <span class="pbadge">方案 A · 小步</span>
+      <h4>先让按钮变成控件</h4>
+      <p>B1–B4。只做按钮控件的骨架与 4 个基础项。</p>
+      <ul>
+        <li>新控件 <code>button</code> + 右栏面板</li>
+        <li>6 变体 · 4 档尺寸 · 宽度模式</li>
+        <li>禁用 / 加载 / 选中 + 悬停样式</li>
+        <li>CLN：32 颗常规按钮控件化</li>
+      </ul>
+      <div class="eff">影响：<b>32 颗</b> · 改动面：<b>6 个文件</b></div>
+    </div>
+    <div class="plan rec">
+      <span class="pbadge">方案 B · 推荐</span>
+      <h4>能覆盖 V4 全部按钮形态</h4>
+      <p>A + B5–B9。图标、分段、动作迁移、预设族、令牌全上。</p>
+      <ul>
+        <li>图标按钮 / 分段按钮组 / 页码</li>
+        <li>点击动作迁移 + 提交表单</li>
+        <li>8 个按钮预设插入即控件</li>
+        <li>CLN：<b>全部 65 颗</b>控件化</li>
+      </ul>
+      <div class="eff">影响：<b>65 颗</b> · 改动面：<b>9 个文件</b></div>
+    </div>
+    <div class="plan">
+      <span class="pbadge">方案 C · 全量</span>
+      <h4>B + 打磨收尾</h4>
+      <p>再加可访问性、表格文字按钮、状态预览。</p>
+      <ul>
+        <li>键盘 / 语义 / 焦点环</li>
+        <li>表格操作列文字按钮配置</li>
+        <li>画布状态预览开关</li>
+        <li>CLN 收尾：合并主组件 + 文档</li>
+      </ul>
+      <div class="eff">影响：<b>65 颗 + 8 链</b> · 改动面：<b>13 个文件</b></div>
+    </div>
+  </div>
+
+  <h2><span class="no">6</span>要你拍板的 4 个小问题</h2>
+  <div class="ask">
+    <div class="q">
+      <div class="qh"><span class="qn">1</span>按钮的点击动作，放哪？</div>
+      <p>现在 67 条按钮连线都挂在「按钮底」这个 rect 叶子上。</p>
+      <div class="opts">
+        <div class="opt rec">A · 继续走连线（推荐）：转控件时自动把叶子连线迁到控件根，92 条连线零重画</div>
+        <div class="opt">B · 控件面板里单独配「点击动作」字段，连线不再管按钮</div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">2</span>外观口径：保留 V4 原样，还是统一到品牌令牌？</div>
+      <p>V4 的按钮是直角 r0 + #2D87F8 蓝；Asoar 令牌是 #3E6BE0 蓝、radiusControl 8。</p>
+      <div class="opts">
+        <div class="opt rec">A · 保留 V4 原色/直角（推荐）：只换控件声明，外观不动</div>
+        <div class="opt">B · 改用令牌：一次统一，但 V4 观感会变</div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">3</span>分页 / 分段 / 关闭按钮，纳进按钮控件还是单独做？</div>
+      <p>它们各自还有「当前选中第几页」「互斥切换」的逻辑。</p>
+      <div class="opts">
+        <div class="opt rec">A · 都进按钮控件（推荐）：用 selected + 按钮组表达，65 颗一次统一</div>
+        <div class="opt">B · 只做常规按钮（主/次/危险/文字），分页与分段留到以后</div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">4</span>悬停 / 加载这些状态，画布上要能看到吗？</div>
+      <p>画布目前永远只显示默认态。</p>
+      <div class="opts">
+        <div class="opt">A · 只在预览 / 导出生效，画布不动</div>
+        <div class="opt rec">B · 画布也给「状态预览」开关（B12）（推荐：改样式前能先看效果）</div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Asoar · 2026-12-21 · 分析确认页（代码未改动）；确认后按所选方案落地。</footer>
+</div>
+
+<div class="selbar">
+  <span>已选 <b id="seln">0</b> 项</span><span id="selids"></span>
+  <button type="button" id="copybtn">复制选择</button>
+</div>
+
+<script>
+(function () {
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.pick input[type=checkbox]'));
+  var seln = document.getElementById('seln');
+  var selids = document.getElementById('selids');
+  var copybtn = document.getElementById('copybtn');
+  function sync() {
+    var ids = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.getAttribute('data-id'); });
+    seln.textContent = ids.length;
+    selids.textContent = ids.length ? ids.join(' · ') : '';
+    boxes.forEach(function (b) {
+      var card = b.closest('.item');
+      if (card) card.classList.toggle('sel', b.checked);
+    });
+  }
+  boxes.forEach(function (b) { b.addEventListener('change', sync); });
+  copybtn.addEventListener('click', function () {
+    var ids = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.getAttribute('data-id'); });
+    var text = ids.length ? '本轮按钮做：' + ids.join('、') : '本轮还没勾选条目';
+    try { navigator.clipboard.writeText(text); } catch (e) {}
+    copybtn.textContent = '已复制';
+    setTimeout(function () { copybtn.textContent = '复制选择'; }, 1400);
+  });
+  sync();
+})();
+</script>
+</body>
+</html>

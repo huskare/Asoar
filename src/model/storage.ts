@@ -7,8 +7,20 @@ import { framesOf } from './geometry';
  */
 const DOC_KEY = 'asor.docs.v1';
 const RECENT_KEY = 'asor.recent.v1';
+const DRAFT_META_KEY = 'asor.draftmeta.v1';
+
+/**
+ * 草稿的“文件态”元数据：随草稿一起持久化，重开草稿时恢复顶栏状态。
+ * - fileDirty：草稿相对绑定的 .as 是否有未落盘修改（与 doc.meta.updatedAt 无关）；
+ * - savedAt：本次会话最近一次写入 .as 的时间戳（0 = 打开后尚未写入，不能假装“已保存”）。
+ */
+export interface DraftMeta {
+  fileDirty: boolean;
+  savedAt: number;
+}
 
 type DocMap = Record<string, AsoarDoc>;
+type DraftMetaMap = Record<string, DraftMeta>;
 
 function readMap(): DocMap {
   try {
@@ -21,13 +33,16 @@ function readMap(): DocMap {
   }
 }
 
-function writeMap(map: DocMap): void {
+function writeMap(map: DocMap): boolean {
   try {
     localStorage.setItem(DOC_KEY, JSON.stringify(map));
     localStorage.setItem(RECENT_KEY, JSON.stringify(summaries(map)));
+    return true;
   } catch (err) {
-    // 配额不足时不应阻断编辑：在控制台留痕即可，编辑器继续工作。
+    // 配额不足时不应阻断编辑，但要把失败回报给调用方（store 会在顶栏与提示条里告警），
+    // 不能再静默只留一条 console.warn —— 那会让用户以为“自动保存已开启”很安全。
     console.warn('[Asoar] 本地保存失败', err);
+    return false;
   }
 }
 
@@ -68,15 +83,58 @@ export function loadDoc(id: string): AsoarDoc | null {
   return structuredClone(doc);
 }
 
-export function saveDoc(doc: AsoarDoc, touch = true): void {
+export function saveDoc(doc: AsoarDoc, touch = true): boolean {
   const map = readMap();
   if (touch) doc.meta.updatedAt = new Date().toISOString();
   map[doc.id] = doc;
-  writeMap(map);
+  return writeMap(map);
 }
 
 export function deleteDoc(id: string): void {
   const map = readMap();
   delete map[id];
   writeMap(map);
+  deleteDraftMeta(id);
+}
+
+function readMetaMap(): DraftMetaMap {
+  try {
+    const raw = localStorage.getItem(DRAFT_META_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as DraftMetaMap;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeMetaMap(map: DraftMetaMap): void {
+  try {
+    if (Object.keys(map).length === 0) localStorage.removeItem(DRAFT_META_KEY);
+    else localStorage.setItem(DRAFT_META_KEY, JSON.stringify(map));
+  } catch (err) {
+    console.warn('[Asoar] 草稿状态保存失败', err);
+  }
+}
+
+export function loadDraftMeta(id: string): DraftMeta | null {
+  const m = readMetaMap()[id];
+  if (!m || typeof m !== 'object') return null;
+  return {
+    fileDirty: !!m.fileDirty,
+    savedAt: typeof m.savedAt === 'number' && Number.isFinite(m.savedAt) ? m.savedAt : 0,
+  };
+}
+
+export function saveDraftMeta(id: string, meta: DraftMeta): void {
+  const map = readMetaMap();
+  map[id] = { fileDirty: !!meta.fileDirty, savedAt: Number.isFinite(meta.savedAt) ? meta.savedAt : 0 };
+  writeMetaMap(map);
+}
+
+export function deleteDraftMeta(id: string): void {
+  const map = readMetaMap();
+  if (!(id in map)) return;
+  delete map[id];
+  writeMetaMap(map);
 }

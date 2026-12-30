@@ -1,11 +1,13 @@
 import readline from 'node:readline';
 import { Session } from '../cli/core/session';
 import { AsrError, toAsrError } from '../cli/core/errors';
+import { SERVER_INSTRUCTIONS } from './authoring';
 import { callTool, promptGet, promptList, readResource, resourceList, toolList, type McpCtx } from './tools';
+import { APP_VERSION } from '../shared/version';
 
 const MODERN = '2026-07-28';
 const LEGACY = ['2025-11-25', '2025-06-18', '2024-11-05'];
-const SERVER_INFO = { name: 'asoard', title: 'Asoar', version: '0.2.3' };
+const SERVER_INFO = { name: 'asoard', title: 'Asoar', version: APP_VERSION };
 
 export interface McpOptions {
   workspace: string;
@@ -93,9 +95,9 @@ export function startMcpServer(opts: McpOptions): void {
   function dispatch(method: string, params: Record<string, unknown>): unknown {
     switch (method) {
       case 'server/discover':
-        return { protocolVersion: MODERN, supportedVersions: [MODERN, ...LEGACY], capabilities: CAPS, serverInfo: SERVER_INFO };
+        return { protocolVersion: MODERN, supportedVersions: [MODERN, ...LEGACY], capabilities: CAPS, serverInfo: SERVER_INFO, instructions: SERVER_INSTRUCTIONS };
       case 'initialize':
-        return { protocolVersion: typeof params.protocolVersion === 'string' ? params.protocolVersion : LEGACY[1], capabilities: CAPS, serverInfo: SERVER_INFO };
+        return { protocolVersion: typeof params.protocolVersion === 'string' ? params.protocolVersion : LEGACY[1], capabilities: CAPS, serverInfo: SERVER_INFO, instructions: SERVER_INSTRUCTIONS };
       case 'ping':
         return {};
       case 'tools/list':

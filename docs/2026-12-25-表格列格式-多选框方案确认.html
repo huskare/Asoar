@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar · 表格列格式新增「多选框」方案确认</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;--violet:#5b3fd6;--violetbg:#efeaff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1080px;margin:0 auto;padding:34px 24px 90px}
+
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,170,255,.24),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9db4dd}
+  .hero h1{margin:10px 0 12px;font-size:28px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:780px;font-size:14.5px;color:#cdd9ec}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute)}
+  .kpi.brand b{color:var(--brand)}
+  .kpi.ok b{color:var(--ok)}
+  .kpi.warn b{color:var(--warn)}
+  @media (max-width:860px){.kpis{grid-template-columns:1fr 1fr}}
+
+  h2{font-size:19px;margin:38px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:12.5px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  h3{font-size:15px;margin:26px 0 4px;display:flex;align-items:center;gap:8px}
+  .lead{color:var(--mute);margin:0 0 14px;font-size:13.5px}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+  table.t{width:100%;border-collapse:collapse;font-size:13px}
+  table.t th,table.t td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  table.t th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  table.t tr:last-child td{border-bottom:none}
+  table.t td.c,table.t th.c{text-align:center}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;
+    background:#f2f5fb;border:1px solid #e4eaf4;border-radius:5px;padding:1px 5px;color:#2a3a58}
+  pre{margin:8px 0 0;background:#0f172a;color:#dbe6ff;border-radius:12px;padding:12px 14px;
+    font-size:12px;line-height:1.7;overflow-x:auto;white-space:pre}
+  pre .c{color:#8fa6c9}
+  pre .k{color:#9bd1ff}
+  pre .s{color:#b5e6a2}
+
+  .pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}
+  .p0{background:var(--badbg);color:var(--bad)}
+  .p1{background:var(--brand);color:#fff}
+  .p2{background:var(--grey);color:#4b5563}
+  .okp{background:var(--okbg);color:var(--ok)}
+  .warnp{background:var(--warnbg);color:var(--warn)}
+  .viop{background:var(--violetbg);color:var(--violet)}
+
+  .diag{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:12px}
+  @media (max-width:860px){.diag{grid-template-columns:1fr}}
+  .diag .d{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .diag .d > b{display:block;font-size:14px;margin-bottom:4px}
+  .diag .d p{margin:0;font-size:13px;color:var(--ink2)}
+  .diag .d p + p{margin-top:5px}
+
+  /* ---------- 可交互演示表 ---------- */
+  .demo{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px 18px;margin-top:12px}
+  .demo-bar{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:center;margin-bottom:12px;font-size:12.5px;color:var(--ink2)}
+  .demo-bar label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+  .demo-bar .sep{width:1px;height:16px;background:var(--line)}
+  .demo-wrap{border:1px solid #E3E8F0;border-radius:10px;overflow:hidden;background:#fff}
+  .demo-flags{float:left;margin:0 0 6px}
+  table.dgrid{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px}
+  table.dgrid th,table.dgrid td{padding:0 12px;height:44px;text-align:left;border-bottom:1px solid #EDF1F7;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400;color:#141A26;background:#fff}
+  table.dgrid thead th{background:#F7F9FC;color:#5E6B80;font-weight:600;height:42px}
+  table.dgrid tr:last-child td{border-bottom:none}
+  .dcb{appearance:none;-webkit-appearance:none;width:16px;height:16px;border-radius:4px;border:1.5px solid #C9D2E2;
+    background:#fff;display:inline-block;vertical-align:-3px;position:relative;cursor:pointer;margin:0;flex:0 0 16px;
+    transition:background .12s,border-color .12s}
+  .dcb:checked{background:#3E6BE0;border-color:#3E6BE0}
+  .dcb:checked:after{content:"";position:absolute;left:4px;top:1px;width:5px;height:9px;
+    border:solid #fff;border-width:0 1.8px 1.8px 0;transform:rotate(45deg)}
+  .dcb:indeterminate{background:#3E6BE0;border-color:#3E6BE0}
+  .dcb:indeterminate:after{content:"";position:absolute;left:3px;top:6px;width:8px;height:1.8px;background:#fff;border-radius:1px}
+  .dcb:disabled{opacity:.5;cursor:default}
+  .dcb[data-color="#0F9D67"]:checked{background:#0F9D67;border-color:#0F9D67}
+  .dh{display:inline-flex;align-items:center;gap:8px}
+  .dlabel{color:#141A26}
+  .show-label-off .dlabel{display:none}
+  .dstatus{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+  .dstatus i{width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 6px}
+  .st-ok{color:#12A05C}.st-warn{color:#B45309}.st-mute{color:#6B7789}
+  .tacts{display:inline-flex;gap:14px}
+  .tacts b{font-weight:400;color:#3E6BE0;cursor:pointer}
+  .tacts b.del{color:#E5484D}
+  .tacts b:hover{text-decoration:underline}
+  .demo-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mute)}
+  .demo-foot b{color:var(--brand)}
+  .demo-note{margin-top:12px;font-size:12.5px;color:var(--mute);line-height:1.7}
+
+  .item{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 16px;margin-top:10px;cursor:pointer;
+    transition:border-color .15s,background .15s}
+  .item:hover{border-color:#c8d5f5}
+  .item.on{border-color:var(--brand);background:#f7faff;box-shadow:0 0 0 3px rgba(62,107,224,.1)}
+  .item .hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .item .hd b{font-size:14px}
+  .item .hd .id{font-size:11.5px;color:var(--mute2);font-weight:700;letter-spacing:.04em}
+  .item.on .hd .id{color:var(--brand)}
+  .item p{margin:5px 0 0;font-size:13px;color:var(--ink2)}
+  .item .why{margin-top:6px;font-size:12.5px;color:var(--mute)}
+  .item .tick{display:none;margin-left:auto;color:#fff;background:var(--brand);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+  .item.on .tick{display:inline-block}
+
+  .choice{background:#fff;border:1px solid var(--line);border-radius:16px;padding:15px 18px;margin-top:10px;cursor:pointer;
+    transition:border-color .15s,box-shadow .15s}
+  .choice:hover{border-color:#c8d5f5}
+  .choice.on{border-color:var(--brand);box-shadow:0 0 0 3px rgba(62,107,224,.12);background:#f9fbff}
+  .choice .hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .choice .hd b{font-size:14.5px}
+  .choice p{margin:5px 0 0;font-size:13px;color:var(--ink2)}
+  .choice .meta{margin-top:6px;font-size:12px;color:var(--mute)}
+  .rec{background:var(--okbg);color:var(--ok);border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:600}
+
+  .foot{margin-top:30px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px;
+    font-size:12.5px;color:var(--mute);line-height:1.8}
+  .foot b{color:var(--ink2)}
+
+  .bar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;gap:14px;
+    padding:11px 22px;background:rgba(17,24,39,.94);color:#cdd9ec;font-size:13px}
+  .bar button{margin-left:auto;border:0;border-radius:9px;background:var(--brand);color:#fff;
+    font:600 13px/1 inherit;padding:10px 18px;cursor:pointer}
+  .bar button:hover{background:#315bd0}
+  .bar .st{font-size:12px;color:#8ea3c4;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hero">
+    <div class="eyebrow">Asoar · 表格组件 · 列特殊格式</div>
+    <h1>表格列格式新增「多选框」— 分析与落地计划</h1>
+    <p>现有 5 种列格式（纯文本 / 状态标签 / 操作链接 / 金额 / 日期）都遵循同一套口径：<b>原文只存一处、格式只改渲染</b>。新增第 6 种「多选框」不需要任何文档迁移，只需要把格式枚举、默认配置、画布/导出/弹窗三处渲染，以及面板 / CLI / MCP / schema 四处入口补齐。</p>
+    <div class="hint">基于 2026-12-25 当前代码实读 · 本页只做方案确认，<b>代码尚未改动</b></div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi brand"><b>5 → 6</b><span>列格式（新增 checkbox）</span></div>
+    <div class="kpi"><b>0 迁移</b><span>旧 .as 打开不变，字段全部可选</span></div>
+    <div class="kpi"><b>5 个配置项</b><span>checkedValues / showLabel / selectAll / interactive / color</span></div>
+    <div class="kpi warn"><b>约 12 处</b><span>核心模型 3 · 渲染 3 · 面板 1 · 入口 5</span></div>
+  </div>
+
+  <h2><span class="no">1</span>现状：列格式的体系长什么样</h2>
+  <p class="lead">好消息是：这个项目的列格式已经是「单一枚举 + 单一文案表 + 三处渲染」的收敛结构，加新格式很轻。</p>
+
+  <div class="diag">
+    <div class="d">
+      <b>① 类型与默认值 — <code>src/model/types.ts</code></b>
+      <p><code>TableColumnFormat = 'text' | 'status' | 'action' | 'amount' | 'date'</code>（L81）。<code>TableColumn.format</code> 缺省 <code>'text'</code>，新字段全部可选，所以旧文档零迁移。</p>
+    </div>
+    <div class="d">
+      <b>② 文案与规则 — <code>src/model/tableFormat.ts</code></b>
+      <p><code>TABLE_FORMAT_LABEL</code>（L33）是 UI 和提示的唯一文案表；<code>normalizeTableColumn</code>（L65）在切格式时补默认配置；<code>formatTableCell</code> / <code>statusCellStyle</code> / <code>autoFitWidthsFor</code>（L218）共用一套显示口径。</p>
+    </div>
+    <div class="d">
+      <b>③ 画布 — <code>src/canvas/contentLayer.ts</code></b>
+      <p>单元格本身就是 text 节点。状态圆点用 <code>data-tdot</code> + CSS 伪元素画（<code>app.css:5386</code>），操作列用 innerHTML 多段彩色文字。画布不改文档结构，只改元素外观。</p>
+    </div>
+    <div class="d">
+      <b>④ 导出 / 预览 — <code>src/export/exporter.ts</code></b>
+      <p><code>renderTableBlock</code> 里 <code>cellHtml</code>（L484）按 <code>format</code> 分支：状态列写圆点 + 颜色（L525），操作列写带 <code>data-link-id</code> 的 span（L540）。表格 CSS 在 L2163，翻页/排序运行时在 L2232。</p>
+    </div>
+    <div class="d">
+      <b>⑤ 编辑器入口 — <code>src/ui/TablePanel.tsx</code></b>
+      <p>右栏表格区「格式」下拉（L205）和「编辑数据」弹窗里的「特殊格式」6 按钮组（L1001–1005）；数据网格里状态列用同一套 <code>statusCellStyle</code>（L894）。</p>
+    </div>
+    <div class="d">
+      <b>⑥ AI / CLI 口径</b>
+      <p><code>cli/core/ops.ts</code> <code>table.column</code>（L601/625）、<code>mcp/authoring.ts</code> 枚举（L324）、<code>docs/ai-authoring.md</code>（L217/390）、<code>docs/as.schema.json</code>（L687）、<code>aiPlan.ts</code> FORMAT_LABEL（L68）。</p>
+    </div>
+  </div>
+
+  <h3>五种格式的共同约定</h3>
+  <div class="card" style="margin-top:8px">
+    <table class="t">
+      <thead><tr><th style="width:120px">格式</th><th>单元格原文</th><th>渲染来源</th><th style="width:200px">格式专属配置</th></tr></thead>
+      <tbody>
+        <tr><td><b>纯文本</b> <code>text</code></td><td>就是显示文案</td><td>原文</td><td>—</td></tr>
+        <tr><td><b>状态标签</b> <code>status</code></td><td>状态值（草稿 / 生效…）</td><td>按 <code>rules</code> 命中第一条 → 颜色 + 圆点 + 加粗</td><td><code>rules</code> / <code>dot</code></td></tr>
+        <tr><td><b>操作链接</b> <code>action</code></td><td>被忽略（不读原文）</td><td><code>actions</code> 逐段渲染，可绑定 <code>tableAction</code> 连线</td><td><code>actions</code> / <code>gap</code></td></tr>
+        <tr><td><b>金额</b> <code>amount</code></td><td>原始数值（7000）</td><td>千分位 + 小数位，仅展示</td><td><code>amount</code></td></tr>
+        <tr><td><b>日期</b> <code>date</code></td><td>原始日期（2026-10-16）</td><td>按格式重排，仅展示</td><td><code>dateFormat</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">2</span>「多选框」怎么设计</h2>
+  <p class="lead">沿用同一个原则：<b>原文不丢，勾选态由原文决定，格式只负责渲染</b>。同时补两件现有格式没有的东西——预览里能点、表头能全选。</p>
+
+  <div class="diag">
+    <div class="d">
+      <b>① 原文即勾选态 <span class="pill okp">零迁移</span></b>
+      <p>原文命中 <code>checkbox.checkedValues</code> → 勾选；否则未勾选。默认集合：<code>是 / ✓ / √ / 1 / true / 已选 / 选中 / y / yes</code>（trim + 忽略大小写）。</p>
+      <p>「选择列」直接用空原文 / 「否」就是全部未勾选，不需要特殊数据。</p>
+    </div>
+    <div class="d">
+      <b>② 画布 / 导出同一视觉</b>
+      <p>16×16 圆角 4 的框：未勾 = 白底 + <code>#C9D2E2</code> 描边；已勾 = 主色底 + 白勾。勾选色默认 <code>#3E6BE0</code>，可按列 <code>color</code> 配置。</p>
+      <p>画布用 <code>data-tchk</code> + 伪元素画（沿用状态圆点方案），导出用真实 <code>&lt;input type="checkbox"&gt;</code>，支持键盘与无障碍。</p>
+    </div>
+    <div class="d">
+      <b>③ 预览里可点 + 表头全选</b>
+      <p>导出 HTML 里点击单元格复选框即可切换（<code>interactive</code> 默认开，可关成只读）。表头有表头行时显示全选框，支持半选态（indeterminate）。</p>
+      <p>点击只改<b>运行时状态</b>，不回写 <code>.as</code> 原文、不改数据集——原型文件保持干净。</p>
+    </div>
+    <div class="d">
+      <b>④ 编辑数据弹窗里也能勾</b>
+      <p>该列单元格显示为「复选框 + 原文输入框」：点框在 <code>是 ↔ 否</code> 之间切换，输入框仍可改成任意原文（如 <code>✓</code>）。</p>
+      <p>粘贴 Excel 区域、绑定数据集、换主题、撤销重做全部沿用现有链路。</p>
+    </div>
+  </div>
+
+  <h3>演示：切换行为的静态样张（本页内可点，用来看效果）</h3>
+  <div class="demo">
+    <div class="demo-bar">
+      <label><input type="checkbox" id="swLabel" /> 框后显示原文（是否开票列）</label>
+      <span class="sep"></span>
+      <label><input type="checkbox" id="swAll" checked /> 表头全选</label>
+      <span class="sep"></span>
+      <label><input type="checkbox" id="swLive" checked /> 可点击切换</label>
+      <span class="sep"></span>
+      <span>提示：点表头全选框可以全选/取消当前页</span>
+    </div>
+    <div class="demo-wrap">
+      <table class="dgrid" id="demoTbl">
+        <colgroup>
+          <col style="width:52px" /><col style="width:130px" /><col style="width:128px" />
+          <col style="width:112px" /><col style="width:112px" /><col />
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="c"><input type="checkbox" class="dcb" id="allBox" aria-label="全选" /></th>
+            <th>订单号</th>
+            <th>是否开票</th>
+            <th>状态</th>
+            <th>金额</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="demoBody">
+          <tr>
+            <td class="c"><input type="checkbox" class="dcb dsel" aria-label="选择行" /></td>
+            <td>SO20261201</td>
+            <td><span class="dh"><input type="checkbox" class="dcb dhas" checked data-color="#0F9D67" aria-label="是否开票" /><span class="dlabel">是</span></span></td>
+            <td><span class="dstatus st-ok"><i></i>已生效</span></td>
+            <td style="font-variant-numeric:tabular-nums">1,280.00</td>
+            <td><span class="tacts"><b>查看</b><b class="del">删除</b></span></td>
+          </tr>
+          <tr>
+            <td class="c"><input type="checkbox" class="dcb dsel" aria-label="选择行" /></td>
+            <td>SO20261202</td>
+            <td><span class="dh"><input type="checkbox" class="dcb dhas" data-color="#0F9D67" aria-label="是否开票" /><span class="dlabel">否</span></span></td>
+            <td><span class="dstatus st-warn"><i></i>待确认</span></td>
+            <td style="font-variant-numeric:tabular-nums">860.00</td>
+            <td><span class="tacts"><b>查看</b><b class="del">删除</b></span></td>
+          </tr>
+          <tr>
+            <td class="c"><input type="checkbox" class="dcb dsel" aria-label="选择行" /></td>
+            <td>SO20261203</td>
+            <td><span class="dh"><input type="checkbox" class="dcb dhas" checked data-color="#0F9D67" aria-label="是否开票" /><span class="dlabel">是</span></span></td>
+            <td><span class="dstatus st-ok"><i></i>已生效</span></td>
+            <td style="font-variant-numeric:tabular-nums">2,400.00</td>
+            <td><span class="tacts"><b>查看</b><b class="del">删除</b></span></td>
+          </tr>
+          <tr>
+            <td class="c"><input type="checkbox" class="dcb dsel" aria-label="选择行" /></td>
+            <td>SO20261204</td>
+            <td><span class="dh"><input type="checkbox" class="dcb dhas" data-color="#0F9D67" aria-label="是否开票" /><span class="dlabel">否</span></span></td>
+            <td><span class="dstatus st-mute"><i></i>草稿</span></td>
+            <td style="font-variant-numeric:tabular-nums">520.00</td>
+            <td><span class="tacts"><b>查看</b><b class="del">删除</b></span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="demo-foot">
+      <span>第 1 列 = 纯选择列（表头全选 + 半选）；第 3 列 = 数据驱动勾选列（showLabel 可开关）</span>
+      <span>已选 <b id="demoCount">0</b> 项</span>
+    </div>
+    <div class="demo-note">
+      演示只覆盖「画布/导出视觉 + 表头全选 + 数据驱动勾选」；真实导出用原生 <code>&lt;input type="checkbox"&gt;</code> 并带 <code>data-cb</code> / <code>data-cv</code> 标记，由表格运行时统一维护。
+    </div>
+  </div>
+
+  <h3>列配置（新增字段，全部可选）</h3>
+  <div class="card" style="margin-top:8px">
+    <table class="t">
+      <thead><tr><th style="width:132px">字段（<code>TableColumn.checkbox</code>）</th><th style="width:110px">默认</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td><code>checkedValues</code></td><td>是、✓、√、1、true、已选、选中、y、yes</td><td>哪些原文算「已勾选」（trim + 忽略大小写）；留空用默认集合</td></tr>
+        <tr><td><code>showLabel</code></td><td><code>false</code></td><td>框后是否显示原文（是 / 否，或自定义文案）；默认只显示框</td></tr>
+        <tr><td><code>selectAll</code></td><td><code>true</code></td><td>有表头时表头显示全选框（作用于当前页可见行，支持半选）</td></tr>
+        <tr><td><code>interactive</code></td><td><code>true</code></td><td>预览 / 导出可点击切换；<code>false</code> 为只读展示</td></tr>
+        <tr><td><code>color</code></td><td><code>#3E6BE0</code></td><td>勾选主色（底色 + 边框 + 白勾）；不填回落到列 <code>color</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <pre><span class="c">// src/model/types.ts</span>
+export type TableColumnFormat = <span class="s">'text' | 'status' | 'action' | 'amount' | 'date' | 'checkbox'</span>;
+
+export interface TableCheckboxOptions {
+  <span class="k">checkedValues?</span>: string[];   <span class="c">// 缺省 = DEFAULT_CHECKED_VALUES</span>
+  <span class="k">showLabel?</span>: boolean;        <span class="c">// 缺省 false</span>
+  <span class="k">selectAll?</span>: boolean;        <span class="c">// 缺省 true</span>
+  <span class="k">interactive?</span>: boolean;      <span class="c">// 缺省 true</span>
+  <span class="k">color?</span>: string;             <span class="c">// 缺省 #3E6BE0</span>
+}
+
+export interface TableColumn {
+  <span class="c">/* …现有字段… */</span>
+  <span class="k">checkbox?</span>: TableCheckboxOptions;   <span class="c">// format = 'checkbox'</span>
+}
+
+<span class="c">// AI / CLI：table.column 的 columns[] 里直接用</span>
+{ <span class="k">"op"</span>: <span class="s">"table.column"</span>, <span class="k">"table"</span>: <span class="s">"$1"</span>, <span class="k">"columns"</span>: [
+  { <span class="k">"col"</span>: 0, <span class="k">"format"</span>: <span class="s">"checkbox"</span>, <span class="k">"w"</span>: 64,
+    <span class="k">"checkbox"</span>: { <span class="k">"checkedValues"</span>: [<span class="s">"是"</span>,<span class="s">"✓"</span>,<span class="s">"1"</span>], <span class="k">"showLabel"</span>: false, <span class="k">"selectAll"</span>: true } }
+] }</pre>
+
+  <h2><span class="no">3</span>落地清单：改哪里、怎么改</h2>
+  <p class="lead">预计 12 处改动，核心模型 3 处、渲染 3 处、编辑器 1 处、AI/CLI/文档 5 处。</p>
+  <div class="card" style="margin-top:10px">
+    <table class="t">
+      <thead><tr><th style="width:250px">文件</th><th style="width:74px">层</th><th>改动</th></tr></thead>
+      <tbody>
+        <tr><td><code>src/model/types.ts</code></td><td><span class="pill p1">模型</span></td><td>格式联合类型加 <code>'checkbox'</code>；新增 <code>TableCheckboxOptions</code>；<code>TableColumn.checkbox?</code></td></tr>
+        <tr><td><code>src/model/tableFormat.ts</code></td><td><span class="pill p1">模型</span></td><td>文案表加「多选框」；<code>DEFAULT_CHECKED_VALUES</code>；<code>normalizeTableColumn</code> 补默认；<code>isCheckedCell</code> / <code>checkboxCellStyle</code>；<code>cloneTableColumn</code> 深拷贝；<code>autoFitWidthsFor</code> 按 16 + 8 + 文字 + padX×2 计算；<code>cellDisplayText</code> 口径</td></tr>
+        <tr><td><code>src/model/table.ts</code></td><td><span class="pill p1">模型</span></td><td>layout 里 checkbox 列的正文色 / 字重（未勾用主题正文色，showLabel 时勾选用配置色）</td></tr>
+        <tr><td><code>src/canvas/contentLayer.ts</code></td><td><span class="pill p2">渲染</span></td><td><code>paintNode</code> 单元格分支加 checkbox：写 <code>data-tchk="1|0"</code> / 表头 <code>data-tchk="all"</code>，不展示原文时置空文案；编辑态仍显示原文；通过 CSS 变量传勾选色</td></tr>
+        <tr><td><code>src/styles/app.css</code></td><td><span class="pill p2">渲染</span></td><td><code>.as-text-node[data-tchk]</code> 伪元素画 16×16 框 + 对勾（背景 SVG，避开 overflow 三角的 <code>::after</code>）</td></tr>
+        <tr><td><code>src/export/exporter.ts</code></td><td><span class="pill p2">渲染</span></td><td>① <code>cellHtml</code>：数据行输出 <code>&lt;input type="checkbox" class="asr-cb"&gt;</code>（附 <code>data-cv</code> / <code>data-raw</code> / <code>disabled</code>；showLabel 时加文字）；表头输出全选框 + 标题；② TABLE_CSS 加 <code>.asr-cb</code> 样式；③ 运行时：change 切换、表头全选 / 半选、翻页/排序后重算状态，全选只作用于当前页；④ <code>sortBy</code> 的 <code>val()</code> 优先读 <code>data-cv</code>；⑤ <code>rowContextOf</code> 对无文字单元格回落实 <code>data-raw</code></td></tr>
+        <tr><td><code>src/ui/TablePanel.tsx</code></td><td><span class="pill p2">编辑器</span></td><td>「特殊格式」按钮组加第 6 个「多选框」；下方配置区（勾选值输入、显示原文 / 表头全选 / 可点击切换开关、勾选色）；数据网格里该列显示「复选框 + 原文输入」，点框在 是 ↔ 否 间切换；右栏下拉自动跟随文案表</td></tr>
+        <tr><td><code>src/cli/core/ops.ts</code></td><td><span class="pill viop">入口</span></td><td><code>table.column</code> 透传 <code>checkbox</code> 对象（同 <code>amount</code> 写法）</td></tr>
+        <tr><td><code>src/mcp/authoring.ts</code></td><td><span class="pill viop">入口</span></td><td>format 枚举加 <code>checkbox</code>；新增 <code>checkbox</code> 参数说明与 notes；summary 补「多选框」</td></tr>
+        <tr><td><code>docs/ai-authoring.md</code> · <code>docs/as.schema.json</code></td><td><span class="pill viop">入口</span></td><td>列格式列表 / 模型草图 / schema 枚举与 <code>checkbox</code> 字段同步</td></tr>
+        <tr><td><code>src/model/aiPlan.ts</code></td><td><span class="pill viop">入口</span></td><td><code>FORMAT_LABEL</code> 加 <code>checkbox: '多选框'</code></td></tr>
+        <tr><td><code>scripts/verify-table.cjs</code></td><td><span class="pill okp">验收</span></td><td>新增断言：切格式默认值、画布 <code>data-tchk</code>、导出 HTML 含表头全选与行勾选、运行时切换、翻页全选范围、智能列宽</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">4</span>边界：第一版做什么、不做什么</h2>
+  <div class="diag">
+    <div class="d">
+      <b>做 <span class="pill okp">本版</span></b>
+      <p>· 列格式 + 画布 / 导出 / 弹窗三处渲染一致<br/>· 预览点击切换 + 表头全选（当前页）+ 半选态<br/>· 分页 / 排序 / 行上下文 / 智能宽度兼容<br/>· 面板配置 + CLI / MCP / schema / AI 口径</p>
+    </div>
+    <div class="d">
+      <b>不做 <span class="pill p2">留到第二期</span></b>
+      <p>· 勾选状态不回写 <code>.as</code> 与数据集（运行时状态）<br/>· 不做「选中行 → 批量删除 / 变量 / 条件」联动<br/>· 不做跨页全选（表头全选 = 当前页）<br/>· 画布只静态展示，不在画布上点击<br/>· 数据集不加「勾选」字段类型（是/否仍按文本）</p>
+    </div>
+    <div class="d">
+      <b>兼容性</b>
+      <p>旧文档没有 <code>checkbox</code> 字段 → 行为完全不变；其他 5 种格式的渲染分支不动；<code>TableColumn</code> 新字段可选，读旧 <code>.as</code> 不报错；未知字段保留策略不变。</p>
+    </div>
+    <div class="d">
+      <b>风险点</b>
+      <p>① 表头全选与开启翻页后的「点表头排序」共用 <code>th</code> 点击 → 全选框点击要 <code>stopPropagation</code>；② checkbox 列没有文字时行上下文 <code>{{字段}}</code> 会变空 → 用 <code>data-raw</code> 兜底；③ 画布 CSS 里 <code>::after</code> 已被「装不下」三角占用 → 对勾用背景 SVG。</p>
+    </div>
+  </div>
+
+  <h2><span class="no">5</span>验证计划</h2>
+  <div class="card">
+    <table class="t">
+      <thead><tr><th style="width:60px">#</th><th style="width:220px">场景</th><th>通过标准</th></tr></thead>
+      <tbody>
+        <tr><td>01</td><td>旧文档零变化</td><td>未设 checkbox 字段的表格打开 / 导出逐字节不变</td></tr>
+        <tr><td>02</td><td>切格式</td><td>面板把列切到「多选框」→ 自动补默认配置，撤销一步可回</td></tr>
+        <tr><td>03</td><td>画布与导出一致</td><td>勾选原文命中集合 → 主色框 + 白勾；未命中 → 白底灰边；showLabel 与文字间距一致</td></tr>
+        <tr><td>04</td><td>预览可点</td><td>点行内框切换；表头全选 / 取消 / 半选态正确；interactive=false 时不可点</td></tr>
+        <tr><td>05</td><td>分页 / 排序</td><td>表头全选只作用于当前页；翻页后各自状态保留；排序后勾选态跟行；<code>data-cv</code> 参与排序</td></tr>
+        <tr><td>06</td><td>编辑数据弹窗</td><td>checkbox 列显示「框 + 原文输入」，点框 是↔否，应用后只产生一条撤销记录</td></tr>
+        <tr><td>07</td><td>AI / CLI 口径</td><td><code>table.column {format:"checkbox", checkbox:{…}}</code> 生效；schema 校验通过；guide 可查</td></tr>
+        <tr><td>08</td><td>构建</td><td><code>npm run typecheck</code> + <code>npm run build</code> 通过；<code>verify:table</code> 新增断言全过</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">6</span>确认项：勾选后点底部「复制确认」发我</h2>
+  <p class="lead">下面 4 个口径和 1 个范围选择；默认已勾选推荐项，不改也可以。</p>
+
+  <div class="item on" data-pick data-id="D1">
+    <div class="hd"><span class="id">D1</span><b>勾选判定默认值：是 / ✓ / √ / 1 / true / 已选 / 选中 / y / yes</b><span class="pill p1">建议</span><span class="tick">已勾选</span></div>
+    <p>trim + 忽略大小写；面板里可自行改这个集合（比如「有 / 无」就加上「有」）。</p>
+  </div>
+  <div class="item on" data-pick data-id="D2">
+    <div class="hd"><span class="id">D2</span><b>表头全选只作用于「当前页可见行」</b><span class="pill p1">建议</span><span class="tick">已勾选</span></div>
+    <p>有翻页条时全选 = 本页全选，翻页后各页勾选状态各自保留；不做跨页全选（留第二期）。</p>
+  </div>
+  <div class="item on" data-pick data-id="D3">
+    <div class="hd"><span class="id">D3</span><b>预览点击只改运行时状态，不回写 <code>.as</code></b><span class="pill p1">建议</span><span class="tick">已勾选</span></div>
+    <p>与「金额 / 日期只改展示」同一原则：原型文件里的原文 / 数据集保持不变，重新打开预览回到数据初始态。</p>
+  </div>
+  <div class="item on" data-pick data-id="D4">
+    <div class="hd"><span class="id">D4</span><b>默认只显示框（<code>showLabel: false</code>）</b><span class="pill p1">建议</span><span class="tick">已勾选</span></div>
+    <p>需要「☑ 是 / ☐ 否」这种展示时，在列配置里打开「显示原文」开关即可。</p>
+  </div>
+  <div class="item on" data-pick data-id="D5">
+    <div class="hd"><span class="id">D5</span><b>第一版不做「选中行 → 批量操作」联动</b><span class="pill p2">范围</span><span class="tick">已勾选</span></div>
+    <p>只把勾选框 + 全选做扎实；以后需要批量删除 / 按选中行写变量，再单开一轮接入动作队列。</p>
+  </div>
+
+  <h3>范围三选一</h3>
+  <div class="choice" data-choice="plan" data-value="A" onclick="pickChoice(this)">
+    <div class="hd"><b>方案 A · 展示即用（约半天）</b><span class="pill p2">最小</span></div>
+    <p>格式枚举 + 画布 / 导出静态勾选框 + 面板格式与配置 + 数据弹窗 + CLI / MCP / schema 口径 + 智能列宽。</p>
+    <div class="meta">不含预览点击、表头全选、运行时状态</div>
+  </div>
+  <div class="choice on" data-choice="plan" data-value="B" onclick="pickChoice(this)">
+    <div class="hd"><b>方案 B · A + 预览可点 + 表头全选（约 1 天）</b><span class="rec">推荐</span></div>
+    <p>在 A 的基础上加复选框 runtime（点击切换、全选 / 半选、翻页与排序兼容）与只读开关；完整覆盖「选择列 + 数据勾选列」两种用法。</p>
+    <div class="meta">多做的事：exporter 运行时 + 表格 CSS + sort/rowContext 兼容 + verify 断言</div>
+  </div>
+  <div class="choice" data-choice="plan" data-value="C" onclick="pickChoice(this)">
+    <div class="hd"><b>方案 C · 全量（约 1.5–2 天）</b><span class="pill p2">第二期一起做</span></div>
+    <p>B + 选中行集合联动批量操作（变量 / 条件 / 动作作用域）+ 跨页全选 + 数据集「勾选」字段类型与推断。</p>
+    <div class="meta">改动面扩到动作队列与数据集，验证轮次也更多</div>
+  </div>
+
+  <div class="foot">
+    <b>说明</b>：本页为方案确认，<b>代码未改</b>。现状结论来自对 <code>src/model/types.ts</code>、<code>src/model/tableFormat.ts</code>、<code>src/canvas/contentLayer.ts</code>、<code>src/export/exporter.ts</code>、<code>src/ui/TablePanel.tsx</code>、<code>src/cli/core/ops.ts</code>、<code>src/mcp/authoring.ts</code>、<code>docs/as.schema.json</code> 的实读。<br/>
+    <b>一句话</b>：现有格式体系已经收敛成「枚举 + 默认值 + 三处渲染 + 四处入口」，加「多选框」是一次低风险增量；确认口径后按方案 B 开做。
+  </div>
+
+  <div class="bar">
+    <span>已勾选 <b id="pickedCount" style="color:#fff">5</b> 项 · 方案 <b id="planPick" style="color:#fff">B</b></span>
+    <span class="st" id="copyState">点卡片可勾选 / 取消；方案点一下即可</span>
+    <button type="button" onclick="copySummary()">复制确认</button>
+  </div>
+</div>
+
+<script>
+  /* ---------- 确认区交互 ---------- */
+  var picked = {};
+  document.querySelectorAll('[data-pick]').forEach(function(el){
+    var id = el.getAttribute('data-id');
+    if (el.classList.contains('on')) picked[id] = true;
+    el.addEventListener('click', function(){
+      if (picked[id]) { delete picked[id]; el.classList.remove('on'); }
+      else { picked[id] = true; el.classList.add('on'); }
+      document.getElementById('pickedCount').textContent = Object.keys(picked).length;
+    });
+  });
+  var planVal = 'B';
+  function pickChoice(el){
+    document.querySelectorAll('[data-choice="plan"]').forEach(function(c){ c.classList.remove('on'); });
+    el.classList.add('on');
+    planVal = el.getAttribute('data-value');
+    document.getElementById('planPick').textContent = planVal;
+  }
+  function copySummary(){
+    var order = ['D1','D2','D3','D4','D5'];
+    var keys = order.filter(function(k){ return picked[k]; });
+    var txt = '表格多选框方案确认：方案=' + planVal + '；勾选=' + (keys.length ? keys.join(', ') : '无')
+      + '（D1 默认勾选值 / D2 全选=当前页 / D3 不回写 / D4 默认只显示框 / D5 不做批量联动）';
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function(){
+      document.getElementById('copyState').textContent = '已复制：' + txt;
+    }, function(){ document.getElementById('copyState').textContent = txt; });
+    else document.getElementById('copyState').textContent = txt;
+  }
+
+  /* ---------- 演示表交互 ---------- */
+  var tbl = document.getElementById('demoTbl');
+  var allBox = document.getElementById('allBox');
+  var body = document.getElementById('demoBody');
+  function sels(){ return Array.prototype.slice.call(body.querySelectorAll('.dsel')); }
+  function refreshAll(){
+    var list = sels(), on = list.filter(function(c){ return c.checked; }).length;
+    allBox.checked = on > 0 && on === list.length;
+    allBox.indeterminate = on > 0 && on < list.length;
+    allBox.disabled = !document.getElementById('swLive').checked;
+    document.getElementById('demoCount').textContent = String(on);
+  }
+  body.addEventListener('change', function(e){
+    if (e.target && e.target.classList.contains('dsel')) refreshAll();
+  });
+  allBox.addEventListener('change', function(){
+    var on = allBox.checked;
+    sels().forEach(function(c){ c.checked = on; });
+    refreshAll();
+  });
+  document.getElementById('swLabel').addEventListener('change', function(e){
+    tbl.classList.toggle('show-label-off', !e.target.checked);
+  });
+  document.getElementById('swAll').addEventListener('change', function(e){
+    allBox.style.visibility = e.target.checked ? '' : 'hidden';
+  });
+  document.getElementById('swLive').addEventListener('change', function(e){
+    var live = e.target.checked;
+    document.querySelectorAll('#demoTbl .dcb').forEach(function(c){
+      if (c === allBox) return;
+      c.disabled = !live;
+    });
+    refreshAll();
+  });
+  /* 默认：演示里「显示原文」是开着的（对应表里 是/否），切到关就是纯框 */
+  document.getElementById('swLabel').checked = true;
+  refreshAll();
+</script>
+</body>
+</html>

@@ -147,6 +147,7 @@ export function TextEditor({ store }: { store: EditorStore }): JSX.Element | nul
         color={t.color}
         onLive={(v) => store.updateText(node.id, { color: v })}
       />
+      <span className="te-hint" data-te-hint="1">Enter 完成 · Shift+Enter 换行</span>
       <button type="button" className="te-done" data-te="done" onClick={() => finish(false)}>
         完成
       </button>
@@ -173,8 +174,8 @@ export function TextEditor({ store }: { store: EditorStore }): JSX.Element | nul
       }}
       onChange={(e) => {
         setValue(e.target.value);
-        t.content = e.target.value;
-        // T0：autoH 文本逐字撑高（这里直改 content，没走 applyPatch）。
+        store.liveEditTextContent(node.id, e.target.value);
+        // T0：autoH 文本逐字撑高。
         store.syncTextHeight(node.id);
         store.markChanged();
         store.touch();

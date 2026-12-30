@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import type { AsoarDoc } from '../../model/types';
-import { decodeProject, encodeProject } from '../../model/projectFile';
+import { decodeProject, encodeProject, shouldWriteCompact } from '../../model/projectFile';
 import { AsrError } from './errors';
 import { asDocPath, ensureDirFor, ensureInside } from './paths';
 
@@ -58,10 +58,65 @@ export function readDoc(workspace: string, file: string): LoadedDoc {
   return { doc, absPath: abs, bytes: Buffer.byteLength(raw), hash: hashDoc(doc), legacy: decoded.legacy };
 }
 
+/** 现有文件是不是紧凑单行（没有换行）：是就照旧写紧凑，不因一次 asoard 保存就把别人的紧凑文件改成 pretty。 */
+function existingIsCompact(abs: string): boolean {
+  try {
+    const fd = fs.openSync(abs, 'r');
+    const buf = Buffer.alloc(400);
+    const n = fs.readSync(fd, buf, 0, 400, 0);
+    fs.closeSync(fd);
+    return n > 0 && !buf.subarray(0, n).toString('utf8').includes('\n');
+  } catch {
+    return false;
+  }
+}
+
+/** 读任意工程 JSON：`.as` / `.asr.json` / 快照 `.json`（N-02：`asoard diff` 直接能比留档）。 */
+export function readDocLoose(workspace: string, file: string): LoadedDoc {
+  const abs = ensureInside(workspace, file);
+  if (!/\.(as|asr\.json|json)$/i.test(abs)) {
+    throw new AsrError('E_VALIDATE', `要比较的文件必须是 .as / .asr.json / 快照 .json：${file}`, { hint: '例如 proto/settle.as 或 .asoard/snapshots/xxx.json' });
+  }
+  if (!fs.existsSync(abs)) throw new AsrError('E_NOT_FOUND', `文件不存在：${file}`);
+  const raw = fs.readFileSync(abs, 'utf8');
+  let decoded: ReturnType<typeof decodeProject>;
+  try {
+    decoded = decodeProject(raw);
+  } catch (err) {
+    throw new AsrError('E_PARSE', (err as Error).message, { hint: '检查文件是否被手工改坏' });
+  }
+  validateDocShape(decoded.doc);
+  return { doc: decoded.doc, absPath: abs, bytes: Buffer.byteLength(raw), hash: hashDoc(decoded.doc), legacy: decoded.legacy };
+}
+
+/** N-02：该文件的快照清单（旧 → 新），返回值相对 workspace。 */
+export function snapshotFiles(workspace: string, file: string): string[] {
+  try {
+    const dir = ensureInside(workspace, '.asoard/snapshots');
+    if (!fs.existsSync(dir)) return [];
+    const base = path.basename(asDocPath(workspace, file));
+    return fs
+      .readdirSync(dir)
+      .filter((f) => f.startsWith(`${base}.`) && f.endsWith('.json'))
+      .sort()
+      .map((f) => `.asoard/snapshots/${f}`);
+  } catch {
+    return [];
+  }
+}
+
+/** 最近一份留档（没有就返回 null）。 */
+export function lastSnapshot(workspace: string, file: string): string | null {
+  const list = snapshotFiles(workspace, file);
+  return list.length ? list[list.length - 1] : null;
+}
+
 export function writeDoc(workspace: string, file: string, doc: AsoarDoc): { bytes: number; hash: string } {
   const abs = asDocPath(workspace, file);
   ensureDirFor(abs);
-  const out = encodeProject(doc);
+  // O3：节点默认值不落盘（→ 体积 −22%）；BUG-01：紧凑/pritty 的判定与桌面端共用（shouldWriteCompact）——
+  // 大工程（≥ 200 节点）一律紧凑，小工程沿用现有文件风格。
+  const out = encodeProject(doc, { compact: shouldWriteCompact(doc, { existingCompact: existingIsCompact(abs) }) });
   const tmp = `${abs}.${process.pid}.tmp`;
   const fd = fs.openSync(tmp, 'w');
   try {

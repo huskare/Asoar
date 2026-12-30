@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Asoar · 第二十五轮 · 原型复盘可优化清单（待确认）</title>
+<style>
+  :root{
+    --ink:#111827;--ink2:#1f2937;--mute:#6b7280;--mute2:#9aa3b2;
+    --line:#e5e9f2;--soft:#f6f8fc;--brand:#3E6BE0;--brand2:#2547a8;
+    --ok:#0f9d67;--okbg:#e9f8f0;--warn:#b45309;--warnbg:#fdf3e3;
+    --bad:#d92d20;--badbg:#fdeceb;--grey:#eef1f6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f5fa;color:var(--ink);
+    font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .page{max-width:1080px;margin:0 auto;padding:34px 24px 120px}
+
+  .hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 34px 28px;color:#fff;
+    background:linear-gradient(135deg,#131b2c 0%,#22355c 55%,#31538f 100%)}
+  .hero:after{content:"";position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;
+    background:radial-gradient(circle,rgba(120,170,255,.24),transparent 70%)}
+  .hero .eyebrow{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#9db4dd}
+  .hero h1{margin:10px 0 12px;font-size:28px;line-height:1.35;letter-spacing:-.01em}
+  .hero p{margin:0;max-width:700px;font-size:14.5px;color:#cdd9ec}
+  .hero .hint{margin-top:18px;display:inline-flex;gap:8px;align-items:center;font-size:12.5px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;color:#e5edff}
+
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.01em;margin-bottom:2px}
+  .kpi span{font-size:12px;color:var(--mute)}
+
+  h2{font-size:19px;margin:38px 0 6px;letter-spacing:-.01em}
+  h2 .no{display:inline-flex;width:24px;height:24px;border-radius:8px;background:var(--brand);color:#fff;
+    font-size:12.5px;align-items:center;justify-content:center;margin-right:9px;vertical-align:2px;font-weight:600}
+  .lead{color:var(--mute);margin:0 0 14px;font-size:13.5px}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+  .card + .card{margin-top:12px}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:12px;background:var(--soft)}
+  tr:last-child td{border-bottom:none}
+  td.c,th.c{text-align:center}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;
+    background:#f2f5fb;border:1px solid #e4eaf4;border-radius:5px;padding:1px 5px;color:#2a3a58}
+  .yes{color:var(--ok);font-weight:700}
+  .no{color:var(--bad);font-weight:700}
+  .na{color:var(--mute2)}
+  .warn{color:var(--warn);font-weight:700}
+
+  .legend{font-size:12px;color:var(--mute);margin:10px 2px 0}
+  .legend b{margin-right:4px}
+
+  .grp{display:flex;align-items:center;gap:10px;margin:22px 0 10px}
+  .grp .tag{font-size:11px;font-weight:700;letter-spacing:.06em;padding:3px 10px;border-radius:999px}
+  .grp.p0 .tag{background:var(--badbg);color:var(--bad)}
+  .grp.p1 .tag{background:var(--warnbg);color:var(--warn)}
+  .grp.p2 .tag{background:#e8eefb;color:var(--brand2)}
+  .grp.p3 .tag{background:var(--okbg);color:var(--ok)}
+  .grp h3{margin:0;font-size:15px;letter-spacing:-.01em}
+  .grp span.sub{font-size:12px;color:var(--mute)}
+
+  .item{position:relative;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px 14px;margin-top:10px;transition:border-color .15s, box-shadow .15s}
+  .item.sel{border-color:#9db8f4;box-shadow:0 0 0 3px #e6eefc}
+  .item .top{display:flex;align-items:flex-start;gap:10px}
+  .item .cid{flex:0 0 auto;font-size:11px;font-weight:700;color:var(--brand2);background:#eef3fe;
+    border:1px solid #d7e3fb;border-radius:7px;padding:1px 7px;margin-top:3px;letter-spacing:.02em}
+  .item h4{margin:0;font-size:14.5px;line-height:1.5;letter-spacing:-.01em;flex:1}
+  .pick{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);
+    border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--soft);cursor:pointer;user-select:none}
+  .pick input{accent-color:var(--brand);margin:0}
+  .item.sel .pick{color:var(--brand2);border-color:#b9cdf6;background:#eef4ff;font-weight:600}
+  .item dl{margin:10px 0 0;display:grid;grid-template-columns:64px 1fr;gap:4px 10px;font-size:13px}
+  .item dt{color:var(--mute);font-size:12px;padding-top:1px}
+  .item dd{margin:0;color:var(--ink2)}
+  .item dd.ev{color:var(--mute);font-size:12.5px}
+  .item .meta{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+  .mchip{font-size:11.5px;border:1px solid var(--line);background:var(--soft);color:var(--mute);border-radius:7px;padding:1px 8px}
+  .mchip b{color:var(--ink2);font-weight:600}
+
+  .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .plan{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+  .plan.rec{border-color:#9db8f4;background:linear-gradient(180deg,#f5f9ff, #fff)}
+  .plan h4{margin:0 0 2px;font-size:14.5px}
+  .plan .pbadge{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;display:inline-block;margin-bottom:6px}
+  .plan:nth-child(1) .pbadge{background:var(--okbg);color:var(--ok)}
+  .plan:nth-child(2) .pbadge{background:#e8eefb;color:var(--brand2)}
+  .plan:nth-child(3) .pbadge{background:var(--warnbg);color:var(--warn)}
+  .plan p{margin:0 0 8px;font-size:12.5px;color:var(--mute);line-height:1.65}
+  .plan ul{margin:0;padding-left:18px;font-size:12.5px;color:var(--ink2);line-height:1.8}
+  .plan .eff{margin-top:10px;font-size:12px;color:var(--mute)}
+  .plan .eff b{color:var(--ink2)}
+
+  .ask{background:#fff;border:1px solid var(--line);border-radius:16px;padding:4px 18px 14px;margin-top:10px}
+  .q{padding:14px 0;border-bottom:1px dashed var(--line)}
+  .q:last-child{border-bottom:none}
+  .q .qh{display:flex;gap:9px;align-items:baseline;font-weight:600;font-size:13.5px}
+  .q .qn{flex:0 0 auto;width:20px;height:20px;border-radius:6px;background:var(--brand);color:#fff;
+    font-size:11px;display:inline-flex;align-items:center;justify-content:center}
+  .q p{margin:6px 0 8px;font-size:12.5px;color:var(--mute)}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .opt{font-size:12px;border:1px solid var(--line);background:var(--soft);border-radius:9px;padding:6px 11px;color:var(--ink2)}
+  .opt.rec{border-color:#bdd0f7;background:#eef4ff;color:var(--brand2);font-weight:600}
+
+  .howto{margin:14px 0 0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 18px;font-size:12.5px;color:var(--mute);line-height:1.9}
+  .howto b{color:var(--ink2)}
+
+  footer{margin-top:44px;font-size:12px;color:var(--mute2);text-align:center}
+
+  .selbar{position:fixed;right:18px;bottom:18px;background:#101a2e;color:#dbe5f7;
+    border-radius:14px;padding:8px 12px;font-size:12.5px;display:flex;gap:10px;align-items:center;
+    box-shadow:0 12px 30px rgba(15,25,50,.28);max-width:min(420px,calc(100vw - 36px))}
+  .selbar #selids{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
+  .selbar b{color:#fff}
+  .selbar button{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#e7eefc;
+    font-size:12px;border-radius:999px;padding:4px 12px;cursor:pointer}
+  .selbar button:hover{background:rgba(255,255,255,.16)}
+  @media (max-width:860px){
+    .kpis,.plans{grid-template-columns:1fr 1fr}
+    .plans .plan:last-child{grid-column:1 / -1}
+    .item dl{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="eyebrow">Asoar · 第二十五轮 · 原型复盘（分析确认 · 未改代码）</div>
+    <h1>第一个完整跑完的原型，照出 Asoar 还剩 17 处可补</h1>
+    <p>CLN 产品档案 V4 从需求到交付走完了全程：3 帧 / 6 浮窗 / 166 个控件 / 89 条连线 / 1709 个节点。这一轮不按功能清单排，而是把 V4 里「被迫绕路」的地方倒推回 Asoar 的缺口——<b>5 处运行时硬缺陷、5 处表格与控件缺口、4 处编辑器批量能力、3 处门禁收尾</b>。代码没动，你选完方案我再开工。</p>
+    <div class="hint">数据来自 CLN产品档案V4.as 实测 + 说明文档第 6 节 / 第 22–24 节 + src/export/exporter.ts 源码</div>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><b>1709 节点 · 3 帧 · 6 浮窗</b><span>924 文本 / 363 矩 / 225 组 / 163 线；3 个表格、4 个数据集</span></div>
+    <div class="kpi"><b>854 步显隐</b><span>89 条连线带出 · 92 个目标 · 17 条「点一下 24 步」· 单条最多 24 步</span></div>
+    <div class="kpi"><b>166 个控件</b><span>input 96（text 42 · select 26 · date 17 · number 7 · textarea 4）· button 62 · checkbox 8</span></div>
+    <div class="kpi"><b>122 母版 · 0 实例</b><span>109 个是控件组 · 13 个普通块；三帧侧栏各画 42 叶</span></div>
+    <div class="kpi"><b>36 个游离色 · 1 个令牌</b><span>26 色文字 / 67 种文字组合 / 两套蓝 #2D87F8 与 #2E8BFF</span></div>
+    <div class="kpi"><b>gate 2 阻断 · 1 警告</b><span>悬空引用 4 处 + 缺参链接 1 条；36 色不在令牌表</span></div>
+  </div>
+
+  <h2><span class="no">1</span>CLN V4 体检单（实测）</h2>
+  <p class="lead">口径：直接读 <code>CLN产品档案V4.as</code> 的 nodes / prototype.links / datasets，外加 <code>asoard gate</code> 输出。</p>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:13%">维度</th><th style="width:47%">实测数字</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td><b>规模</b></td><td>1709 节点 · 3 帧 · 6 浮窗 · 3 页</td><td>帧尺寸：列表 2940×812（page 模式）· 详情 4110×2496 · 文件生成 2672×2487</td></tr>
+        <tr><td><b>图元</b></td><td>text 924 · rect 363 · group 225 · line 163 · ellipse 31</td><td>组嵌套最深 5 层；顶层节点 27 个</td></tr>
+        <tr><td><b>交互</b></td><td>89 条连线 · 854 步后续动作</td><td>hide 668 · show 125 · settext 32 · setstate 6；主动作：show 59 · float.close 14 · navigate 8 · float.open 6 · hide 2</td></tr>
+        <tr><td><b>显隐</b></td><td>92 个不同目标 · 17 条连线 24 步 · 4 个目标已被删</td><td>最长的一条是「点页签 → setstate 2 步 + 连 hide 16 个 toast」</td></tr>
+        <tr><td><b>控件</b></td><td>166 个（input 96 · button 62 · checkbox 8）</td><td>按钮 6 变体：ghost 27 / primary 15 / secondary 14 / text 4 / danger 2</td></tr>
+        <tr><td><b>表格</b></td><td>3 个（列表 12 列 · 文件 15 列 · 分组 4 列）· 绑 3 个数据集</td><td>列表 pageSize 10 / 数据集 24 行 → 只显示第 1 页；18 颗分页按钮 + 8 条 <code>tableAction</code></td></tr>
+        <tr><td><b>数据集</b></td><td>4 个（24 / 5 / 4 / 10 行）· 1 个没人引用</td><td><code>CLN操作记录</code>（5 行）零引用，操作记录页 43 个叶子还是静态画出来的；字段键全是 f1..f15</td></tr>
+        <tr><td><b>组件</b></td><td>isComponent 122 · instanceOf 0</td><td>109 个是控件组（被一起打了母版），13 个普通块；样式面板写着「122 个组件/实例」</td></tr>
+        <tr><td><b>样式</b></td><td>23 种填充 · 20 种描边 · 26 种文字色 · 8 档字号 · 67 种文字组合</td><td>令牌只有 1 个 brand；#303133 / #333333 / #555555 / #606266 四种灰并存，#6B7688 / #6B7789 也不统一</td></tr>
+        <tr><td><b>隐藏 / 重名</b></td><td>visible:false 205 个 · 重名：字段标签 77 · 下拉箭头 71 · 输入框底 66 · 占位文案 66</td><td>103 条文案在 ≥3 帧重复出现（「*」59 次、「删除 查看」10 次）</td></tr>
+        <tr><td><b>门禁</b></td><td>阻断 2 项 · 警告 1 项 · 体积 921.7 KB / 5 MB</td><td>阻断同根：<code>l_yg_gc0..3</code> 指向已删节点 <code>n_gv_genYg_gc_ind0</code>；警告：36 个色值不在令牌表</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">2</span>原型被迫绕的路 → Asoar 的根因</h2>
+  <p class="lead">V4 交付说明第 6 节与第 24 节记录了好几处「平台的限制与处理」。把每处绕法对回源码，就是下面 8 条根因。</p>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:4%">#</th><th style="width:46%">V4 里怎么绕的（实测）</th><th>根因（Asoar 侧）</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>页签切换靠 <code>setstate</code> + 18 步 hide；TITANS 4 个子页签整组 show/hide（22 个叶子）；弹窗子页签同理</td><td>组根 / 面板根 <code>show・hide・toggle</code> 静默无效：导出只有叶子有 <code>data-nid</code>，面板只有 <code>data-pid</code>；右栏却能把组/面板选成目标</td></tr>
+        <tr><td>2</td><td>列表删除遮罩裁成半屏（x220 y148 2720×664），不然筛选框占位文字会「透」在遮罩上</td><td>原生控件覆盖层固定拼在帧子树最后、无 z-index → 普通层遮罩压不住它</td></tr>
+        <tr><td>3</td><td>21 条进入详情帧的连线全部 <code>transition: none</code>，转场动效全丢</td><td>入场动画 <code>.t-in</code>（fill:both）留下 identity transform，成了 <code>position:fixed</code> 的包含块</td></tr>
+        <tr><td>4</td><td>面板与面板内叶子 x 统一 -8 校正</td><td><code>pinViewport</code> 横向补 8px 外壳内边距（<code>pad = shell ? 8 : 0</code>），和 page 左对齐帧的基准对不上</td></tr>
+        <tr><td>5</td><td>「可搜索多选下拉」只能默认常展开，说「收起会留透底残影」</td><td>控件根 <code>.asr-ctl</code> 没有 <code>data-nid</code>，显隐找不到它；且 <code>select</code> 是原生单选、不能搜索</td></tr>
+        <tr><td>6</td><td>详情帧被迫改成 1884×2310 的 page 模式</td><td>画布对非 page 帧按帧矩形裁剪、不滚面板 → 2054px 的产品信息在 728 高的帧里只能看到 1/3</td></tr>
+        <tr><td>7</td><td>每次改造都写 <code>asoard run</code> 脚本（v4_list / v4_detail / fix_page…）</td><td>编辑器里没有批量替换文案 / 批量改样式的入口</td></tr>
+        <tr><td>8</td><td>三帧各画一份 42 叶的侧栏，改一个菜单要改三遍</td><td>组件实例没起作用：122 个母版打了标，0 个实例</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="no">3</span>17 条候选（可勾选）</h2>
+  <p class="lead">按优先级分四组；每条都带实测依据。右上角点「加入本轮」，选完点右下角「复制选择」贴回聊天即可。</p>
+
+  <div class="howto">
+    <b>怎么读：</b>每条卡有「现状 / 做法 / 证据」三行，<b>改动面</b>是预计要碰的文件。<b>P0</b> = 运行时硬缺陷（修完能拆掉绕路）；<b>P1</b> = 表格与控件缺口（V4 只能静态演示的部分）；<b>P2</b> = 编辑器批量与整理；<b>P3</b> = 门禁与收尾。
+  </div>
+
+  <div class="grp p0"><span class="tag">P0</span><h3>运行时硬缺陷：V4 被逼绕路的根</h3><span class="sub">修完这几条，V4 的脚本化绕路就能拆掉</span></div>
+
+  <article class="item" data-id="R1">
+    <div class="top">
+      <span class="cid">R1</span>
+      <h4>「级联显隐」：组根 / 面板根 也能当 show · hide · toggle 的目标</h4>
+      <label class="pick"><input type="checkbox" data-id="R1" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>导出时组不生成 DOM（<code>renderNode</code> 遇 group 直接返回空串）、面板只有 <code>data-pid</code> 没有 <code>data-nid</code>；运行时 <code>nodeEl()</code> 只查 <code>[data-nid]</code> → 右栏能选到组/面板，选了不生效也不报错。所以 V4 只能把目标拆成叶子：<b>854 步</b> show/hide、<b>92</b> 个目标、17 条连线一点 <b>24 步</b>；<code>l_v4_dtab_1</code> 的主动作 <code>show</code> 面板本身就是空转。</dd>
+      <dt>做法</dt><dd>导出为组 / 面板 / 浮窗注入「容器 → 后代」映射（或挂 <code>data-scope</code>）；运行时 show/hide/toggle 命中容器就作用到全部后代（含控件覆盖层）。右栏选项标「可显隐」，gate 对「目标不可显隐」告警。</dd>
+      <dt>证据</dt><dd class="ev">exporter.ts <code>if (node.type === 'group') return ''</code>；<code>renderPanelBlock</code> 返回 <code>data-pid</code>；runtime <code>nodeEl = queryEl('[data-nid=…]')</code>；V4：854 步 / 24 步 / 92 目标。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>exporter · runtime · PrototypePanel</b></span><span class="mchip">预期 <b>V4 可瘦身约 800 步</b></span></div>
+  </article>
+
+  <article class="item" data-id="R2">
+    <div class="top">
+      <span class="cid">R2</span>
+      <h4>原生控件参与显隐：控件根 <code>.asr-ctl</code> 补 <code>data-nid</code></h4>
+      <label class="pick"><input type="checkbox" data-id="R2" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>控件根只有 <code>data-ctl</code>，没有 <code>data-nid</code> → show/hide 找不到它。第 24 轮的「可搜索多选下拉」只能默认常展开（收起会留「透底」残影）；弹窗、toast 里的控件同理。</dd>
+      <dt>做法</dt><dd>控件根加 <code>data-nid</code>（或复用 R1 的容器映射），级联显隐时把控件根当节点本身；<code>hiddenByPanel</code> 同口径。</dd>
+      <dt>证据</dt><dd class="ev">exporter.ts <code>renderControl</code> 根元素无 data-nid；说明 §24.2「未加 show/hide 开合连线…收起会留透底残影」。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>exporter · runtime</b></span></div>
+  </article>
+
+  <article class="item" data-id="R3">
+    <div class="top">
+      <span class="cid">R3</span>
+      <h4>控件覆盖层的 z 序：让普通层遮罩压得住控件</h4>
+      <label class="pick"><input type="checkbox" data-id="R3" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>控件覆盖层固定拼在帧子树最后、<code>.asr-ctl</code> 无 z-index → 位置永远在普通遮罩之上，列表筛选框的占位文字会透在遮罩上。</dd>
+      <dt>做法</dt><dd>控件根按所属节点的层叠次序参与排序（或遮罩层 z-index 提到控件之上、控件跟随 <code>zIndex</code>）；遮罩打开时其下控件同步降层。</dd>
+      <dt>证据</dt><dd class="ev">exporter.ts <code>parts.push(...controlNodes…)</code> 注释「控件覆盖层排在子树最后」；说明 §6.6（遮罩只能裁成 x220 y148 2720×664）。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>exporter · runtime</b></span></div>
+  </article>
+
+  <article class="item" data-id="R4">
+    <div class="top">
+      <span class="cid">R4</span>
+      <h4>转场期间 fixed 层不再失效（恢复 V4 丢掉的转场动效）</h4>
+      <label class="pick"><input type="checkbox" data-id="R4" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>页面帧入场动画 <code>.t-in</code>（<code>animation-fill-mode:both</code>）留下 identity transform，成为 <code>position:fixed</code> 的包含块 → 悬浮底栏 / 视口居中瞬间失准。V4 因此把 <b>21 条</b>进详情帧的连线全设 <code>transition:none</code>；r17 只在动画结束后摘 <code>.t-in</code>，动画那 220ms 仍会跳。</dd>
+      <dt>做法</dt><dd>动画放到不包含 fixed 层的子元素上（或 <code>fill-mode:backwards</code> + 结束立刻归位）；fixed 浮层在动画期间做位移补偿。</dd>
+      <dt>证据</dt><dd class="ev">exporter.ts <code>.asr-frame.t-in{animation:asrIn … both}</code>；说明 §6.5；V4 的 21 条 navigate 无转场。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>exporter · runtime</b></span><span class="mchip">预期 <b>21 条连线可恢复转场</b></span></div>
+  </article>
+
+  <article class="item" data-id="R5">
+    <div class="top">
+      <span class="cid">R5</span>
+      <h4>pinViewport 横向基准统一：去掉手工 -8 偏移</h4>
+      <label class="pick"><input type="checkbox" data-id="R5" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd><code>pad = shell ? 8 : 0</code> 是给外壳 padding 补的横向值，但 page 左对齐 / 居中帧的内容基准不同 → V4 只能把面板与面板内叶子 x 统一 -8 校正。</dd>
+      <dt>做法</dt><dd>固定层按「外壳 padding 盒」算一次统一基准，或补偿改走 CSS 变量、与页面对齐方式联动；导出与预览同口径。</dd>
+      <dt>证据</dt><dd class="ev">exporter.ts <code>const pad = shell ? 8 : 0;</code>；说明 §6.5「page 模式下 pinViewport 面板 left 会多补 8px 外壳内边距」。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>exporter</b></span></div>
+  </article>
+
+  <div class="grp p1"><span class="tag">P1</span><h3>表格与控件缺口：V4 只能「静态演示」的部分</h3><span class="sub">翻页、行上下文、可搜索多选、容器滚动</span></div>
+
+  <article class="item" data-id="R6">
+    <div class="top">
+      <span class="cid">R6</span>
+      <h4>表格内置翻页（+ 排序）：把 18 颗分页按钮接上</h4>
+      <label class="pick"><input type="checkbox" data-id="R6" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>表格有 <code>pageSize</code> / <code>pageIndex</code>，但导出只用一个静态切片：列表 <b>24 行</b>只显示 <b>10 行</b>；18 颗分页按钮（‹ 1 2 3 › ×4）没有一条翻页动作，点一下只弹提示。</dd>
+      <dt>做法</dt><dd>表格块按数据集生成 pager（上一页 / 页码 / 下一页 / 共 N 条）；<code>tableAction</code> 增 <code>prev</code> <code>next</code> <code>page:n</code> <code>sort:字段</code>；右栏「显示分页条」开关。</dd>
+      <dt>证据</dt><dd class="ev">exporter 无 <code>pageIndex</code> 引用（只在 store 编辑期用）；L.table pageSize 10 / 数据集 24 行；pager 连线只 show 提示。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>types · table · exporter · TablePanel · runtime</b></span></div>
+  </article>
+
+  <article class="item" data-id="R7">
+    <div class="top">
+      <span class="cid">R7</span>
+      <h4>表格行动作带「当前行上下文」：弹窗 / toast 能写当前行字段</h4>
+      <label class="pick"><input type="checkbox" data-id="R7" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd><code>settext</code> 只做 <code>{{变量}}</code> 插值（<code>paintVars</code>），拿不到行数据 → 两个删除弹窗都写死「确认删除「26广发证券CLN024」？」，点哪一行都一样。</dd>
+      <dt>做法</dt><dd>行内动作（<code>table.actions</code> 连线）执行时把该行字段注入上下文：<code>{{字段}}</code> 优先取当前行，变量兜底；toast 同样能引用。</dd>
+      <dt>证据</dt><dd class="ev">exporter.ts <code>function applySetText</code>；V4 <code>D.dlg.delete</code> / <code>L.dlg.delete</code> 文案写死。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>exporter · runtime · types</b></span></div>
+  </article>
+
+  <article class="item" data-id="R8">
+    <div class="top">
+      <span class="cid">R8</span>
+      <h4>下拉多选 + 可搜索（select 的变体）</h4>
+      <label class="pick"><input type="checkbox" data-id="R8" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd><code>inputType=select</code> 是原生 <code>&lt;select&gt;</code>：单选、不可搜索 → 第 24 轮「协议类型可搜索多选」用「chips + 真 input + 10 个复选」拼了一个。</dd>
+      <dt>做法</dt><dd>控件 <code>select</code> 加 <code>multiple</code>（chips 回显 + 全选）与 <code>filterable</code>（下拉内 input 过滤）；导出走自定义浮层（可被显隐、Esc / 外点关闭）。</dd>
+      <dt>证据</dt><dd class="ev">说明 §24.1「inputType=select 为原生单选，不支持多选 + 搜索过滤」；V4 <code>n_gv_groupMgr</code> 的 ms_panel 组合。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>types · control · exporter · Inspector</b></span></div>
+  </article>
+
+  <article class="item" data-id="R9">
+    <div class="top">
+      <span class="cid">R9</span>
+      <h4>容器独立滚动：组 / 卡片 / 弹窗内容区可设滚动容器</h4>
+      <label class="pick"><input type="checkbox" data-id="R9" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>右栏提示「滚动作用在当前帧上（导出是绝对定位的扁平结构，组 / 卡片暂不支持独立滚动层）」→ 弹窗里的长列表（产品 10 行、文件 10 行、协议 10 项）只能靠整页滚或缩行高。</dd>
+      <dt>做法</dt><dd>给容器（group / 面板状态 / 浮窗）加 <code>scrollY</code> / <code>scrollX</code> 开关 + 固定高度，导出 <code>overflow:auto</code>；面板已有 <code>panel.scroll</code> 复用同一套。</dd>
+      <dt>证据</dt><dd class="ev">PrototypePanel.tsx 提示文案；说明 §14 生成弹窗列表区。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>types · exporter · PrototypePanel · canvas</b></span></div>
+  </article>
+
+  <article class="item" data-id="R10">
+    <div class="top">
+      <span class="cid">R10</span>
+      <h4>编辑器里能看到「滚动区」的全部内容</h4>
+      <label class="pick"><input type="checkbox" data-id="R10" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>画布对非 page 帧按帧矩形裁剪、不滚面板 → 详情页 2054px 的产品信息在 728 高的固定帧里只能看到 1/3，V4 只能整页改成 page 模式。</dd>
+      <dt>做法</dt><dd>画布「展开滚动区」开关：滚动帧 / 滚动面板按内容包围盒整块画出，溢出部分 40% 透明；或对溢出层做「半透明幽灵」显示。</dd>
+      <dt>证据</dt><dd class="ev">说明 §6.3；canvas 按 <code>frame.visible</code> 与帧矩形裁剪。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>CanvasView · store</b></span></div>
+  </article>
+
+  <div class="grp p2"><span class="tag">P2</span><h3>编辑器里的批量与整理（V4 全靠脚本改）</h3><span class="sub">母版 / 批量替换 / 隐藏层 / 重名</span></div>
+
+  <article class="item" data-id="R11">
+    <div class="top">
+      <span class="cid">R11</span>
+      <h4>组件真的用起来：清掉 122 个「伪母版」+ 侧栏母版化</h4>
+      <label class="pick"><input type="checkbox" data-id="R11" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>122 个 <code>isComponent</code>（109 个是控件组、13 个普通块）但实例 <b>0</b> 个 → 样式面板写着「122 个组件/实例」；三帧侧栏各 42 叶（共 126 叶）各画一份，改一处菜单要改三遍。</dd>
+      <dt>做法</dt><dd>① 控件组不再打 <code>isComponent</code>（控件本身就是组件）；② 样式 / 图层可按来源过滤；③ 侧栏（42 叶）做成 1 个母版 + 3 个实例。</dd>
+      <dt>证据</dt><dd class="ev">.as 实测 isComponent 122 / instanceOf 0；<code>L.side.*</code> 三帧各 42 叶。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>store · Inspector · StylePanel</b> + CLN V4</span></div>
+  </article>
+
+  <article class="item" data-id="R12">
+    <div class="top">
+      <span class="cid">R12</span>
+      <h4>编辑器内批量替换：文案 / 色值 / 字号 / 圆角</h4>
+      <label class="pick"><input type="checkbox" data-id="R12" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>924 条文字里 103 条文案在 ≥3 帧重复（「*」59 次、「删除 查看」10 次）；V4 每次改文案 / 字号都是写 <code>asoard run</code> 脚本 → 编辑器里没有入口。</dd>
+      <dt>做法</dt><dd>顶栏「查找替换」面板：范围（本页 / 本帧 / 全文 / 同组分）、匹配（文案 / 同色 / 同字号 / 同名）→ 预览命中数 → 一次事务可撤销。</dd>
+      <dt>证据</dt><dd class="ev">.as 文本重复统计；说明 §22–24 的脚本清单。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>Inspector · Editor · store</b></span></div>
+  </article>
+
+  <article class="item" data-id="R13">
+    <div class="top">
+      <span class="cid">R13</span>
+      <h4>隐藏层「幽灵显示」：205 个默认隐藏的层在画布上看不到</h4>
+      <label class="pick"><input type="checkbox" data-id="R13" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>205 个 <code>visible:false</code> 节点（TITANS / 操作记录整块内容、各 toast、遮罩）在画布完全不画，要改只能去图层面板里按名字找、看不到位置。</dd>
+      <dt>做法</dt><dd>画布「显示隐藏层」开关：隐藏层画 35% 透明 + 虚线框、默认不参与点选（Alt 点选）；对互斥显隐组可以一组一组切着看。</dd>
+      <dt>证据</dt><dd class="ev">.as visible:false 205；canvas <code>if (!n.visible …) continue</code>。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>CanvasView · store</b></span></div>
+  </article>
+
+  <article class="item" data-id="R14">
+    <div class="top">
+      <span class="cid">R14</span>
+      <h4>重名图层治理：字段标签 77 · 下拉箭头 71 · 输入框底 66</h4>
+      <label class="pick"><input type="checkbox" data-id="R14" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>同级重名扎堆（字段标签 77 / 下拉箭头 71 / 输入框底 66 / 占位文案 66 / 必填标识 59）；智能动画遇重名只匹配第一个（有 <code>name-duplicate</code> 告警）。</dd>
+      <dt>做法</dt><dd>同名检测清单（按帧 / 按组）+ 一键编号（字段标签 1…77）+ 图层搜索支持「组路径」定位（<code>A.基础信息 / 字段标签 3</code>）。</dd>
+      <dt>证据</dt><dd class="ev">.as 名称统计；prototype.ts <code>name-duplicate</code>。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>LayersPanel · Inspector · prototype</b></span></div>
+  </article>
+
+  <div class="grp p3"><span class="tag">P3</span><h3>门禁与收尾：数字不大，但一直挂着</h3><span class="sub">悬空引用 / 色归一 / 孤儿数据集</span></div>
+
+  <article class="item" data-id="R15">
+    <div class="top">
+      <span class="cid">R15</span>
+      <h4>悬空引用一键清理：gate 两个阻断项同一个根</h4>
+      <label class="pick"><input type="checkbox" data-id="R15" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>gate 两个阻断项就一个根：<code>l_yg_gc0..3</code> 指向已删节点 <code>n_gv_genYg_gc_ind0</code>（4 处 show/hide 引用）+ 1 条连线缺参（就是 <code>l_yg_gc0</code>）。</dd>
+      <dt>做法</dt><dd>gate 悬空项给「删除这条连线 / 这个步骤」；新增 <code>asoard fix --prune</code>；右栏死交互面板同样给修复按钮。</dd>
+      <dt>证据</dt><dd class="ev"><code>asoard gate CLN产品档案V4.as</code>：links 1 条、interactions 4 处；4 条连线的目标都是同一个已删节点。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>gate · cli · PrototypePanel</b></span></div>
+  </article>
+
+  <article class="item" data-id="R16">
+    <div class="top">
+      <span class="cid">R16</span>
+      <h4>样式归一：近似色合并 + 令牌 / 命名样式生成</h4>
+      <label class="pick"><input type="checkbox" data-id="R16" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>36 个色值不在令牌表（gate 警告）；文本 26 色含近似（#303133 / #333333 / #555555 / #606266；#6B7688 / #6B7789）；两套蓝 #2D87F8 / #2E8BFF；67 种文字样式组合；令牌只有 1 个 brand。</dd>
+      <dt>做法</dt><dd>样式中心加「样式审计」：相似色聚类（ΔRGB 阈值）→ 合并建议 → 一键成令牌 / 命名样式，预览受影响图层数。</dd>
+      <dt>证据</dt><dd class="ev">gate stray-style 36 个；.as 颜色 / 字号统计。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>styles · store · StylePanel</b></span></div>
+  </article>
+
+  <article class="item" data-id="R17">
+    <div class="top">
+      <span class="cid">R17</span>
+      <h4>孤儿数据集 + 字段名：CLN操作记录 5 行没人用，字段键还是 f1..f15</h4>
+      <label class="pick"><input type="checkbox" data-id="R17" />加入本轮</label>
+    </div>
+    <dl>
+      <dt>现状</dt><dd>4 个数据集里 <code>CLN操作记录</code>（5 行）没有任何表格引用（操作记录页 43 个叶子还是静态画出来的）；字段键是 f1..f15，<code>table.fieldMap</code> 是 f2 这类，读不懂。</dd>
+      <dt>做法</dt><dd>gate 加「数据集未引用」警告；数据集面板显示引用计数 +「绑定到表格」；字段键支持改名（同步 <code>fieldMap</code> / 模板）。</dd>
+      <dt>证据</dt><dd class="ev">.as 数据集引用实测；操作记录页未建 table 节点。</dd>
+    </dl>
+    <div class="meta"><span class="mchip">改动面 <b>gate · DataPanel · table</b></span></div>
+  </article>
+
+  <h2><span class="no">4</span>三个打包方案</h2>
+  <p class="lead">也可以不选方案，直接按上面的勾选取。</p>
+  <div class="plans">
+    <div class="plan">
+      <span class="pbadge">方案 A · 止血</span>
+      <h4>把绕路拆掉</h4>
+      <p>R1–R5。只修 5 个运行时硬缺陷。</p>
+      <ul>
+        <li>组 / 面板 / 控件 都可显隐</li>
+        <li>控件不再压遮罩</li>
+        <li>转场期间 fixed 不失准</li>
+        <li>pinViewport 基准统一</li>
+      </ul>
+      <div class="eff">影响：<b>V4 854 步 → 约 30 步</b> · 改动面 <b>exporter + runtime</b></div>
+    </div>
+    <div class="plan rec">
+      <span class="pbadge">方案 B · 推荐</span>
+      <h4>再把「静态演示」变活</h4>
+      <p>A + R6–R10。表格翻页 / 行上下文 / 可搜索多选 / 容器滚动 / 滚动区看得见。</p>
+      <ul>
+        <li>表格自带 pager + 排序</li>
+        <li>弹窗 / toast 能写当前行</li>
+        <li>select 多选 + 可搜索</li>
+        <li>容器独立滚动 + 画布展开</li>
+      </ul>
+      <div class="eff">影响：<b>18 颗分页 + 3 张表 + 1 个多选</b> · 改动面 <b>10 个文件</b></div>
+    </div>
+    <div class="plan">
+      <span class="pbadge">方案 C · 全量</span>
+      <h4>B + 编辑器批量 + 守门 + V4 收尾</h4>
+      <p>再加 R11–R17：母版化 / 批量替换 / 幽灵隐藏层 / 重名 / 悬空引用 / 色归一 / 孤儿数据集。</p>
+      <ul>
+        <li>清 122 个伪母版 + 侧栏母版化</li>
+        <li>批量查找替换面板</li>
+        <li>gate 两个阻断清到 0</li>
+        <li>近似色合并 + 令牌生成</li>
+      </ul>
+      <div class="eff">影响：<b>V4 全量 + 编辑器</b> · 改动面 <b>17 个文件</b></div>
+    </div>
+  </div>
+
+  <h2><span class="no">5</span>要你拍板的 5 个小问题</h2>
+  <div class="ask">
+    <div class="q">
+      <div class="qh"><span class="qn">1</span>这一轮的重点放哪？</div>
+      <p>V4 里最费工夫的绕路都在 P0；P1 是体验缺口。</p>
+      <div class="opts">
+        <div class="opt rec">A · 先止血：P0 的 R1–R5（推荐）</div>
+        <div class="opt">B · 直接做 P1 表格能力（R6–R10）</div>
+        <div class="opt">C · 全量 R1–R17</div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">2</span>级联显隐（R1）怎么落地？</div>
+      <p>目标不同，风险和表现差很多。</p>
+      <div class="opts">
+        <div class="opt rec">A · 导出注入「容器 → 后代」映射、运行时级联（推荐：旧文档零迁移）</div>
+        <div class="opt">B · 让组 / 面板真的生成一层 DOM 包裹（结构直观，但导出布局风险大）</div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">3</span>表格翻页（R6）怎么做？</div>
+      <p>V4 现在有 18 颗手摆的分页按钮。</p>
+      <div class="opts">
+        <div class="opt rec">A · 表格自带 pager 条（右栏开关，不用手摆按钮）（推荐）</div>
+        <div class="opt">B · 只加 <code>page / prev / next</code> 动作，按钮继续手摆接线</div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">4</span>CLN V4 要不要跟着一起收尾？</div>
+      <p>这一轮改完 Asoar，V4 里的绕路要不要顺手拆掉。</p>
+      <div class="opts">
+        <div class="opt rec">A · 同步：清悬空引用 · 显隐瘦身 · 侧栏母版化 · 操作记录绑表（推荐）</div>
+        <div class="opt">B · 只改 Asoar，V4 下一轮再动</div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="qh"><span class="qn">5</span>近似色合并（R16）的尺度？</div>
+      <p>合并会改动 V4 的观感。</p>
+      <div class="opts">
+        <div class="opt rec">A · 只出建议清单，不动文档（推荐）</div>
+        <div class="opt">B · 直接合并 + 写令牌（先看对比再定）</div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Asoar · 2026-12-22 · 第二十五轮 · 原型复盘分析确认页（代码未改动）；确认后按所选方案落地。</footer>
+</div>
+
+<div class="selbar">
+  <span>已选 <b id="seln">0</b> 项</span><span id="selids"></span>
+  <button type="button" id="copybtn">复制选择</button>
+</div>
+
+<script>
+(function () {
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.pick input[type=checkbox]'));
+  var seln = document.getElementById('seln');
+  var selids = document.getElementById('selids');
+  var copybtn = document.getElementById('copybtn');
+  function sync() {
+    var ids = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.getAttribute('data-id'); });
+    seln.textContent = ids.length;
+    selids.textContent = ids.length ? ids.join(' · ') : '';
+    boxes.forEach(function (b) {
+      var card = b.closest('.item');
+      if (card) card.classList.toggle('sel', b.checked);
+    });
+  }
+  boxes.forEach(function (b) { b.addEventListener('change', sync); });
+  copybtn.addEventListener('click', function () {
+    var ids = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.getAttribute('data-id'); });
+    var text = ids.length ? '本轮复盘做：' + ids.join('、') : '本轮还没勾选条目';
+    try { navigator.clipboard.writeText(text); } catch (e) {}
+    copybtn.textContent = '已复制';
+    setTimeout(function () { copybtn.textContent = '复制选择'; }, 1400);
+  });
+  sync();
+})();
+</script>
+</body>
+</html>
